@@ -788,6 +788,7 @@
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></symbol>
   <symbol id="i-restore" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v4h4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/></symbol>
   <symbol id="i-swap" viewBox="0 0 24 24"><path d="M5 8h13l-3-3M19 16H6l3 3"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
 </svg>
@@ -1016,7 +1017,7 @@
 
 <script>
   // Keep this in sync with CACHE_NAME in sw.js when bumping versions.
-  const APP_VERSION = "gym-app-cache-v75";
+  const APP_VERSION = "gym-app-cache-v76";
 
   const PROGRAM_KEY = "gymapp_program_v1"; // legacy single program (pre-v59), migrated then removed
   const PROGRAMS_KEY = "gymapp_programs_v1";
@@ -1747,6 +1748,7 @@
     if (viewSource === "queue") {
       items.push({ label: "Delete from Queue", icon: "trash", danger: true, action: "delete-queue-workout" });
     } else if (viewSource === "history") {
+      items.push({ label: "Repeat Workout", icon: "copy", action: "repeat-workout" });
       items.push({ label: "Restore to Queue", icon: "restore", action: "restore-to-queue" });
       items.push({ label: "Delete from History", icon: "trash", danger: true, action: "delete-from-history" });
     }
@@ -3454,6 +3456,11 @@
         "Reset Timer",
         true
       );
+    } else if (action === "repeat-workout") {
+      repeatWithUndo(viewId, () => {
+        setActiveToNextQueued();
+        showScreen("workout");
+      });
     } else if (action === "restore-to-queue") {
       restoreWithUndo(viewId, () => {
         setActiveToNextQueued();
@@ -3553,6 +3560,70 @@
       if (viewSource === "queue" && viewId === id) setActiveToNextQueued();
       showScreen(currentScreen);
     });
+  }
+
+  // Repeat Workout (spec "Repeat Workout"): a copy of a History workout
+  // becomes Today's Workout; the History entry stays. No dialog; Undo
+  // takes the copy out and gives the old Today's Workout back its paused
+  // timer and set count. Values are the logged ones (GymLog keeps no
+  // separate plan; Roadmap 1.9).
+  function repeatWithUndo(id, after) {
+    if (blockIfTimerRunning()) return;
+    const src = history.find(w => w.id === id);
+    if (!src) return;
+    const orders = new Map(queue.map(w => [w.id, w.order]));
+    const prevToday = todaysWorkout();
+    const prevState = prevToday ? { timer: prevToday.timer, progress: prevToday.progress } : null;
+    const putBack = () => {
+      queue = queue.filter(w => w !== copy);
+      queue.forEach(w => { if (orders.has(w.id)) w.order = orders.get(w.id); });
+      sortedQueue().forEach((w, i) => { w.order = i; });
+      if (prevToday && prevState && queue.includes(prevToday)) {
+        if (prevState.timer) prevToday.timer = prevState.timer;
+        if (prevState.progress) prevToday.progress = prevState.progress;
+      }
+    };
+    const copy = copyWorkoutForQueue(src);
+    const q = sortedQueue();
+    q.unshift(copy);
+    q.forEach((x, i) => { x.order = i; });
+    queue = q;
+    if (!saveQueue()) { putBack(); return; } // nothing changes
+    after();
+    showMessage(`Repeated to Today: "${src.label || "Workout"}"`, "Undo", () => {
+      if (!queue.includes(copy)) return; // finished or deleted since
+      if (blockIfTimerRunning()) return;
+      putBack();
+      saveQueue();
+      if (viewSource === "queue" && viewId === copy.id) setActiveToNextQueued();
+      showScreen(currentScreen);
+    });
+  }
+
+  // An independent queued copy of a workout: new ids (a superset pair
+  // gets a new shared id), ad-hoc, and no comment, note, duration, timer
+  // or set count.
+  function copyWorkoutForQueue(src) {
+    const groupIds = new Map();
+    const exercises = (Array.isArray(src.exercises) ? src.exercises : []).map(ex => {
+      const c = { ...ex, id: newId("ex") };
+      if (ex.supersetId) {
+        if (!groupIds.has(ex.supersetId)) groupIds.set(ex.supersetId, newId("grp"));
+        c.supersetId = groupIds.get(ex.supersetId);
+      }
+      return c;
+    });
+    const w = {
+      id: newId("wk"),
+      programId: null,
+      label: src.label,
+      date: null,
+      status: "queued",
+      order: 0,
+      exercises
+    };
+    if (src.description) w.description = src.description;
+    return w;
   }
 
   // Moves a completed workout back into the active queue, preserving all
@@ -4722,6 +4793,7 @@
       title: w.label || "Workout",
       sub: [formatDateDisplay(w.date), workoutListSub(w, false)].filter(Boolean).join(" · "),
       options: [
+        { label: "Repeat Workout", icon: "copy", onSelect: () => repeatWithUndo(id, renderHistoryList) },
         { label: "Restore to Queue", icon: "restore", onSelect: () => restoreWithUndo(id, renderHistoryList) },
         { label: "Delete from History", icon: "trash", danger: true, onSelect: () => confirmDeleteFromHistory(id, () => {
           if (viewSource === "history" && viewId === id) setActiveToNextQueued();

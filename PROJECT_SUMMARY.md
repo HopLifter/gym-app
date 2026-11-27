@@ -5,8 +5,40 @@ section wins over an older one, and the code wins over both. "Live
 setup", "Why these tech choices" and "Known limitations" further down are
 kept current.
 
+## Repeat Workout (v76, 27 November 2026)
+`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v76`. Spec:
+`docs/specs/Feature Spec Repeat Workout.md`. No data model change. Approved by the
+user, committed and published; snapshot `20261127`. Waits for the phone
+test.
+
+- **What:** `Repeat Workout` (new `i-copy` icon) sits above `Restore to
+  Queue` in both History ⋮ menus (History list row, Past Workout header).
+  It puts a **copy** of the workout at the front of the queue, so it is
+  Today's Workout; the History entry stays. Restore to Queue still
+  **moves** the workout.
+- **The copy** (`copyWorkoutForQueue()`): new workout and exercise ids, a
+  new shared `supersetId` per pair, `programId: null` (ad-hoc, so it never
+  keeps a program Current and End Current Program does not delete it),
+  same label, description, exercise values and exercise notes. No
+  `comment`, `note`, `durationSec`, `timer` or `progress`.
+- **Logged values, not targets:** GymLog keeps one value per field, so the
+  copy has what was done. Roadmap 1.9 (Planned vs. Actual) would let it
+  copy the plan; noted there.
+- **Flow** (`repeatWithUndo()`, modelled on `restoreWithUndo()`):
+  `blockIfTimerRunning()` first; no dialog; the old Today's moves to
+  second and loses its paused timer and set count (`saveQueue()` →
+  `clearStaleWorkoutTimers()`). Message `Repeated to Today: "X"` with
+  Undo, which removes the copy and gives the old Today's its timer and set
+  count back. From the History list you stay there; from the Past Workout
+  header you land on the copy.
+- **Tested** in the desktop browser with the restored baseline backup:
+  both entry points, copy fields and independence (editing the copy leaves
+  History alone), superset re-pairing, blocked while running, paused timer
+  reset and Undo, empty queue, two repeats, finishing the copy adds a new
+  History entry, menu layout at 375 px. Not tested on the phone.
+
 ## Phone-test fixes after v74 (v75, 17 November 2026)
-`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v75`. Changes from the
+`CACHE_NAME` and `APP_VERSION` were `gym-app-cache-v75` (now v76). Changes from the
 user's phone test of v74. No data model change. Committed and published
 at the user's request; snapshot `20261117_V3`. Waits for the phone test.
 
@@ -545,7 +577,7 @@ no subscriptions.
 - Section headings below that say "session" were written at different
   times. Use `git log` for the real dates.
 - No backend/server — all data lives in the browser's localStorage on the phone
-- Cache version: `gym-app-cache-v75` — **bump this every time `index.html`
+- Cache version: `gym-app-cache-v76` — **bump this every time `index.html`
   changes**, or the phone will keep serving the old cached copy. This is
   the single most common thing to forget when wrapping up a session.
   There's also an `APP_VERSION` constant near the top of `index.html`'s

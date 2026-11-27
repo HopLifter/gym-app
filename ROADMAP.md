@@ -1,7 +1,7 @@
 # GymLog – Future Features & Epics Roadmap
 
 **Status:** Exploratory backlog  
-**Last updated:** 17 November 2026 (v75: fixes from the v74 phone test; GymLog UI/UX overhaul stops 8 and 9, v73 and v74, epic built; RPE whole numbers in GymLog and the builder; ideas "Get files onto a managed iPhone", "Exercise variants as their own names" and "Repeat a workout" added to section 6); 15 November 2026 (Program Builder UI/UX overhaul; ideas "kg loads from a template" and "the Exercise List as a global list" added to Epic 2.1); 8 November 2026 (Program Builder Phase 2 steps 1 to 4 built; real use starts); 6 November 2026 (Program Builder Phase 2 spec drafted; coach feedback on the Program Builder added to Epic 2.1); 5 November 2026 (Program Builder Phase 1 implemented and moved into this repo; 1.7 implemented, v62; smaller ideas merged in as section 6)  
+**Last updated:** 27 November 2026 (v76: "Repeat a workout" built; note added to 1.9); 17 November 2026 (v75: fixes from the v74 phone test; GymLog UI/UX overhaul stops 8 and 9, v73 and v74, epic built; RPE whole numbers in GymLog and the builder; ideas "Get files onto a managed iPhone", "Exercise variants as their own names" and "Repeat a workout" added to section 6); 15 November 2026 (Program Builder UI/UX overhaul; ideas "kg loads from a template" and "the Exercise List as a global list" added to Epic 2.1); 8 November 2026 (Program Builder Phase 2 steps 1 to 4 built; real use starts); 6 November 2026 (Program Builder Phase 2 spec drafted; coach feedback on the Program Builder added to Epic 2.1); 5 November 2026 (Program Builder Phase 1 implemented and moved into this repo; 1.7 implemented, v62; smaller ideas merged in as section 6)  
 **Purpose:** Capture future feature ideas, larger development initiatives (Epics), and their intended value before writing detailed requirements specifications.
 
 ## 1. Individual Features
@@ -112,6 +112,9 @@ These are relatively independent features that can be designed and implemented s
 - Store planned and actual values separately, instead of overwriting the plan.
 - Show the difference in Past Workouts.
 - Include both in backups, so the Program Builder can analyze them.
+- Once built, Repeat Workout (v76) should copy the planned values, so a
+  repeat starts from the original targets. Today it copies the logged
+  values, because the plan is not kept.
 - Status: idea. Depends on 1.8.
 
 **Complexity:** 3/5  
@@ -360,4 +363,6 @@ Small or unscheduled ideas that came out of building GymLog. They are not ordere
   data model change.
 - **Repeat a workout** (idea, 17 November 2026): copy a workout from
   History or from the Queue and add the copy to the Queue, for example to
-  do the same workout again.
+  do the same workout again. **From History: built in v76** (27 November
+  2026, spec `docs/specs/Feature Spec Repeat Workout.md`); the copy
+  becomes Today's Workout. Copying from the Queue is not built.
