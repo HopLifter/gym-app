@@ -1,6 +1,6 @@
 # Feature Spec: Repeat Workout
 
-**Status:** Implemented in v76 (27 November 2026)
+**Status:** Implemented in v76 (27 November 2026); From the Queue implemented in v77 (27 November 2026)
 **Roadmap:** section 6, "Repeat a workout"
 **Data model change:** none
 
@@ -59,10 +59,32 @@ gives the previous Today's Workout back its paused timer and set count
 (same as Restore's Undo). It does nothing if the copy has since been
 finished or deleted, and it is blocked while the workout timer runs.
 
+## From the Queue (v77)
+`Repeat Workout` also sits in the Queue row ⋮ menu (after Move Down) and
+in the workout header ⋮ for a queued workout (above Delete from Queue).
+
+- The copy is made by the same `copyWorkoutForQueue()` (ad-hoc, new ids,
+  no comment, timer or set count). It has the workout's current values.
+- It goes **directly behind** the original; orders are renumbered.
+- Today's Workout never changes, so there is no timer check: a running
+  workout timer keeps running.
+- No dialog. Message bar: `Repeated: "<label>"` with **Undo**, which
+  removes the copy. Undo does nothing if the copy has been finished or
+  deleted, and is blocked while the timer runs if the copy has since
+  become Today's Workout.
+- You stay where you are (the Queue list, or the workout you were viewing).
+
+Acceptance tests (v77):
+12. Queue row ⋮ → Repeat Workout: the copy is directly after the
+    original and shows Ad-hoc; "workouts left" is unchanged.
+13. Header ⋮ on Today's Workout with the timer running: the copy is
+    second, the timer keeps running, and you stay on Today.
+14. Undo removes the copy and puts the old order back.
+
 ## Not in scope
-- Repeating from the Queue (the roadmap idea mentions it; not needed now).
+- Choosing where in the queue the copy goes from History (it always
+  becomes Today's).
 - Keeping the original targets (Roadmap 1.9).
-- Choosing where in the queue the copy goes.
 
 ## Acceptance tests
 1. History list ⋮ → Repeat Workout: the copy is Today's Workout; the

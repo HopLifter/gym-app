@@ -1017,7 +1017,7 @@
 
 <script>
   // Keep this in sync with CACHE_NAME in sw.js when bumping versions.
-  const APP_VERSION = "gym-app-cache-v76";
+  const APP_VERSION = "gym-app-cache-v77";
 
   const PROGRAM_KEY = "gymapp_program_v1"; // legacy single program (pre-v59), migrated then removed
   const PROGRAMS_KEY = "gymapp_programs_v1";
@@ -1746,6 +1746,7 @@
       items.push({ label: "Reset Workout Timer", icon: "restore", action: "reset-timer" });
     }
     if (viewSource === "queue") {
+      items.push({ label: "Repeat Workout", icon: "copy", action: "repeat-queued" });
       items.push({ label: "Delete from Queue", icon: "trash", danger: true, action: "delete-queue-workout" });
     } else if (viewSource === "history") {
       items.push({ label: "Repeat Workout", icon: "copy", action: "repeat-workout" });
@@ -3456,6 +3457,8 @@
         "Reset Timer",
         true
       );
+    } else if (action === "repeat-queued") {
+      repeatQueuedWithUndo(viewId, () => showScreen("workout"));
     } else if (action === "repeat-workout") {
       repeatWithUndo(viewId, () => {
         setActiveToNextQueued();
@@ -3594,6 +3597,38 @@
       if (!queue.includes(copy)) return; // finished or deleted since
       if (blockIfTimerRunning()) return;
       putBack();
+      saveQueue();
+      if (viewSource === "queue" && viewId === copy.id) setActiveToNextQueued();
+      showScreen(currentScreen);
+    });
+  }
+
+  // Repeat Workout from the Queue (v77): a copy of a queued workout goes
+  // directly behind it. Today's Workout never changes (the copy is at
+  // least second), so it works while the workout timer runs. The copy
+  // has the workout's current values. Undo takes the copy out.
+  function repeatQueuedWithUndo(id, after) {
+    const q = sortedQueue();
+    const idx = q.findIndex(w => w.id === id);
+    if (idx === -1) return;
+    const src = q[idx];
+    const orders = new Map(queue.map(w => [w.id, w.order]));
+    const putBack = () => {
+      queue = queue.filter(w => w !== copy);
+      queue.forEach(w => { if (orders.has(w.id)) w.order = orders.get(w.id); });
+    };
+    const copy = copyWorkoutForQueue(src);
+    q.splice(idx + 1, 0, copy);
+    q.forEach((x, i) => { x.order = i; });
+    queue = q;
+    if (!saveQueue()) { putBack(); return; } // nothing changes
+    after();
+    showMessage(`Repeated: "${src.label || "Workout"}"`, "Undo", () => {
+      if (!queue.includes(copy)) return; // finished or deleted since
+      // Undo would change Today's Workout if the copy has moved to first.
+      if (sortedQueue()[0] === copy && blockIfTimerRunning()) return;
+      putBack();
+      sortedQueue().forEach((w, i) => { w.order = i; });
       saveQueue();
       if (viewSource === "queue" && viewId === copy.id) setActiveToNextQueued();
       showScreen(currentScreen);
@@ -4747,6 +4782,7 @@
       options: [
         { label: "Move Up", icon: "up", disabled: idx === 0, onSelect: () => moveQueueItem(id, -1) },
         { label: "Move Down", icon: "down", disabled: idx === q.length - 1, onSelect: () => moveQueueItem(id, 1) },
+        { label: "Repeat Workout", icon: "copy", onSelect: () => repeatQueuedWithUndo(id, () => { renderProgramBar(); renderQueueList(); }) },
         { label: "Delete from Queue", icon: "trash", danger: true, onSelect: () => confirmDeleteFromQueue(id, () => {
           if (viewId === id) setActiveToNextQueued();
           renderProgramBar();

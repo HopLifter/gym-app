@@ -5,8 +5,34 @@ section wins over an older one, and the code wins over both. "Live
 setup", "Why these tech choices" and "Known limitations" further down are
 kept current.
 
+## Repeat Workout from the Queue (v77, 27 November 2026)
+`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v77`. Spec:
+`docs/specs/Feature Spec Repeat Workout.md` (section "From the Queue").
+No data model change. Approved by the user, committed and published;
+snapshot `20261127_V2`. Waits for the phone test.
+
+- **What:** `Repeat Workout` is now also in the Queue row ⋮ menu (after
+  Move Down) and in the workout header ⋮ for any queued workout (above
+  Delete from Queue). It puts a copy (`copyWorkoutForQueue()`, the same
+  as v76: ad-hoc, new ids, no comment or timer) **directly behind** the
+  original. The copy has the workout's current values.
+- **Flow** (`repeatQueuedWithUndo()`): Today's Workout never changes,
+  because the copy is at least second, so there is no timer check and a
+  running timer keeps running. No dialog. Message `Repeated: "X"` with
+  Undo, which removes the copy (blocked only if the copy has since become
+  Today's and the timer runs). You stay where you are.
+- **Decided with the user:** copy goes right after the original; Ad-hoc,
+  not part of the program; in both menus.
+- **Tested** in the desktop browser with the restored baseline backup:
+  Queue row and header entry points, order and "Ad-hoc" label, "2
+  workouts left" unchanged, copy values equal and ids new, Undo, running
+  timer untouched. Not tested on the phone.
+- **Roadmap clean-up:** "Usage stats" marked done (v73, Exercise List
+  rows); the heaviest weight on the progress screen noted under
+  "personal records".
+
 ## Repeat Workout (v76, 27 November 2026)
-`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v76`. Spec:
+`CACHE_NAME` and `APP_VERSION` were `gym-app-cache-v76` (now v77). Spec:
 `docs/specs/Feature Spec Repeat Workout.md`. No data model change. Approved by the
 user, committed and published; snapshot `20261127`. Waits for the phone
 test.
@@ -577,7 +603,7 @@ no subscriptions.
 - Section headings below that say "session" were written at different
   times. Use `git log` for the real dates.
 - No backend/server — all data lives in the browser's localStorage on the phone
-- Cache version: `gym-app-cache-v76` — **bump this every time `index.html`
+- Cache version: `gym-app-cache-v77` — **bump this every time `index.html`
   changes**, or the phone will keep serving the old cached copy. This is
   the single most common thing to forget when wrapping up a session.
   There's also an `APP_VERSION` constant near the top of `index.html`'s
