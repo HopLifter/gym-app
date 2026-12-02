@@ -5,8 +5,77 @@ section wins over an older one, and the code wins over both. "Live
 setup", "Why these tech choices" and "Known limitations" further down are
 kept current.
 
+## Set Groups and a compact exercise row (Roadmap 1.8, v78, 2 December 2026)
+`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v78`. Spec:
+`docs/specs/Feature Spec 1.8 Set Groups.md`. Mockup (approved after three
+rounds): `docs/mockups/GymLog Set Groups and Compact Row - Options.html`.
+Tested and approved by the user, committed and published; snapshot
+`20261202`. Waits for the phone test.
+
+- **Rethought 1.8:** instead of logging every set, an exercise can hold
+  **set groups**: the main line plus extra lines, each with its own sets,
+  reps and weight ("4 × 8 @ 70 kg, then 1 × 5 @ 80 kg"). RPE, Rest and
+  Notes stay one per exercise (user decision).
+- **Data model:** one optional field, `extraGroups: [{ sets, reps, weight }]`.
+  The main line stays in the exercise's own `sets` / `reps` / `weight`.
+  Absent = no groups; an exercise without groups is saved exactly as
+  before (`tidyExtraGroups()` deletes an empty array), so no migration.
+  Helpers: `extraGroupsOf()` (read, bad entries skipped),
+  `ensureExtraGroups()` (change, cleans in place so indexes match the
+  screen), `exerciseGroups()` (main line + extras), `copyExtraGroups()`
+  (copies never share group objects), `groupSetCount()`,
+  `groupIndexOfSet()`.
+- **Set count:** `setsTotal()` is the sum of all lines (a line without Sets
+  counts 1). Supersets keep their rule (one shared count, as many rounds as
+  the larger exercise).
+- **Compact open row:** header 48 px; Sets · Reps · Weight in one grid row
+  of 40 px fields (`groupRowHTML()`, `.ex-grid`, labels only on the main
+  line); each set group one more row with a ✕ (`.grp-x`); RPE and Rest as
+  small fields with the label beside them (`.ex-minor`, option A); Notes
+  one line that grows (`autoSize` on render and input). The − and +
+  buttons are gone (`stepperHTML`, `STEP_SIZE`, the `step` action, the
+  `i-minus` icon removed). An open superset pair now fits between the
+  header and the set bar on a 390 × 844 phone (measured: 254 + 214 px with
+  one extra group, was 292 px per exercise).
+- **Add New Set Group** (exercise ⋮, after Change Exercise): a new line
+  with 1 set and the reps and weight of the line above; focus on its
+  Weight. **✕** removes a line at once; message "Set group removed" with
+  Undo (`removeSetGroup()`).
+- **Today's Workout marks** (`groupMarks()`): a line whose sets are all
+  counted is grey (`.done`); in the active exercise or pair, each exercise
+  underlines the line of its next set in the accent colour (`.next`), also
+  with only one line. `refreshGroupMarks()` updates marks and counts in
+  place when Sets is typed (no re-render, the keyboard stays).
+- **Set bar hint** (`nextGroupHint()`): when the next set starts a new group,
+  the bar text is "Next: 5 × 80 kg · Incline Bench" in the accent colour,
+  without "set 4 of 5" (the pips show it). Values first because a 390 px
+  phone cuts the end (changed from the mockup during testing).
+- **Summaries:** closed rows (`exerciseSummaryHTML()`) and the ⋮ sheet
+  subtitle (`exerciseSummaryText()`, `.sheet-sub` is `pre-line`) list the
+  groups underneath one another, RPE on the last, then the note on its own
+  italic line for **every** exercise. Picker and import check use one line,
+  groups joined with ", " (`exerciseSummary()`). Recent, the progress screen
+  (heaviest group = the day's top, "Best" on that line) and condensed
+  History (one table row per group, name on the first, RPE and Rest on the
+  last) show one line per group.
+- **Export Gym Log:** one row per group; Comments, Rest and RPE on the last
+  row; the "(Superset A)" tag on every row.
+- **Copies:** the picker copies the last session's set groups;
+  `copyWorkoutForQueue()` (Repeat Workout) copies them, not shares them.
+- **Not changed:** the import format and the Program Builder (builder files
+  still bring each group as its own exercise; follow-up "Export set groups
+  as one exercise" in ROADMAP Epic 2.1).
+- **Tested** in the desktop browser at 390 × 844 with the restored baseline
+  backup: superset of Incline Bench (4 × 8 @ 70 + 1 × 5 @ 80) and Tricep
+  Pulldowns (5 sets); menu order; Add New Set Group and focus; typing Sets
+  updates counts; marks after sets 1 to 5; hint after a reload; ✕ and
+  Undo; closed rows and notes; Finish; condensed History; Export rows;
+  progress top and Best; Recent; Repeat copy is independent; picker copy.
+  Not tested on the phone. The preview pane cannot register the service
+  worker (same file as before apart from the name).
+
 ## Repeat Workout from the Queue (v77, 27 November 2026)
-`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v77`. Spec:
+`CACHE_NAME` and `APP_VERSION` were `gym-app-cache-v77` (now v78). Spec:
 `docs/specs/Feature Spec Repeat Workout.md` (section "From the Queue").
 No data model change. Approved by the user, committed and published;
 snapshot `20261127_V2`. Waits for the phone test.
@@ -1398,7 +1467,9 @@ data and old backups load unchanged.
   first). `durationSec` is the workout timer's total, absent if never started.
 - `gymapp_exercise_list_v1` — flat array of strings, the standardized
   exercise list. Always kept sorted alphabetically by the code that writes it.
-- Each exercise: `{ id, name, sets, reps, weight, rpe, rest, notes, supersetId }`.
+- Each exercise: `{ id, name, sets, reps, weight, rpe, rest, notes, supersetId, extraGroups? }`.
+  `extraGroups` (v78, Roadmap 1.8) is an optional array of set groups
+  `{ sets, reps, weight }` after the main line; absent = none.
   `rest` is stored **in seconds** internally (see Rest Timer note below).
   `sets`/`reps`/`weight`/`rpe`/`rest` can individually be `""` (an empty
   field the user cleared) — the condensed History view renders any of

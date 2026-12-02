@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GymLog Set Groups and Compact Row - Options</title>
+<style>
+  :root {
+    --bg: #0B0D0C;
+    --raised: #1A1E1B;
+    --line: #343A35;
+    --control: #5E675F;
+    --text: #EDEEEA;
+    --text-2: #A3ABA3;
+    --accent: #C6FF3D;
+    --danger: #FF7566;
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+    --r-control: 8px; --r-sheet: 16px;
+    --f-label: 13px; --f-body: 16px; --f-name: 18px; --f-title: 24px; --f-timer: 34px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #000; color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, "Segoe UI", sans-serif;
+    font-size: var(--f-body); line-height: 1.35;
+    padding: var(--s5) 0 64px;
+  }
+  svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* Mockup page furniture (not part of the app) */
+  .doc { max-width: 430px; margin: 0 auto; padding: 0 var(--s4); }
+  .doc h2 { font-size: 20px; margin: 48px 0 var(--s2); }
+  .doc h2:first-child { margin-top: 0; }
+  .doc p, .doc li { color: var(--text-2); font-size: 14px; margin: 0 0 var(--s3); }
+  .doc ul { padding-left: 20px; margin: 0 0 var(--s3); }
+  .doc b { color: var(--text); }
+  .doc table { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--text-2); margin: 0 0 var(--s3); }
+  .doc td, .doc th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: left; }
+  .doc th { color: var(--text); font-weight: 600; }
+  /* 750 px: the usable height of a 390 × 844 iPhone web app (without the status bar and home bar). */
+  .phone { max-width: 430px; height: 750px; margin: 0 auto var(--s4); background: var(--bg); outline: 1px solid #222; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+  .screen { flex: 1; padding: 0 var(--s4); overflow: hidden; position: relative; }
+  .fold { position: absolute; left: 0; right: 0; bottom: 0; height: 0; }
+  .note-tag { position: absolute; right: var(--s2); bottom: var(--s2); background: var(--danger); color: #0B0D0C; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 4px; z-index: 2; }
+
+  /* ---- Shared app parts ---- */
+  .label { font-size: var(--f-label); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
+  .exercise { border-bottom: 1px solid var(--line); position: relative; }
+  .exercise.active::before { content: ""; position: absolute; left: -30px; top: 0; bottom: 0; width: 3px; background: var(--accent); }
+  .ex-row { display: flex; align-items: center; gap: var(--s3); min-height: 64px; padding: var(--s3) 0; }
+  .ex-main { flex: 1; min-width: 0; }
+  .ex-name { display: block; font-size: var(--f-name); font-weight: 600; }
+  .ex-sub { display: block; font-size: 14px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ex-count { flex-shrink: 0; font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .ex-count.done { color: var(--accent); display: flex; }
+  .ex-count.done svg { width: 20px; height: 20px; }
+  .icon-btn { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--text-2); flex-shrink: 0; }
+  .superset-group { border-left: 2px solid var(--control); padding-left: var(--s3); }
+  .superset-label { font-size: var(--f-label); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); padding-top: var(--s3); }
+  .inp { width: 100%; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; border-bottom: 2px solid var(--control); display: flex; align-items: center; justify-content: center; }
+  .notes { color: var(--text-2); border-bottom: 1px solid var(--control); }
+
+  /* ---- NOW (v77): sizes copied from index.html ---- */
+  .now .exercise.open { padding-bottom: var(--s4); }
+  .now .ex-head { display: flex; align-items: center; gap: var(--s2); min-height: 56px; }
+  .now .ex-head .ex-name { flex: 1; }
+  .now .ex-head .hist { margin-right: -16px; }
+  .now .ex-fields { display: flex; gap: var(--s4); margin-bottom: var(--s3); }
+  .now .ex-field { flex: 1; min-width: 0; }
+  .now .ex-field .label { display: block; margin-bottom: var(--s1); }
+  .now .stepper { display: flex; align-items: center; height: 48px; border-bottom: 2px solid var(--control); }
+  .now .stepper .pm { width: 44px; height: 48px; display: flex; align-items: center; justify-content: center; color: var(--text-2); }
+  .now .stepper .val { flex: 1; text-align: center; font-size: 22px; font-weight: 700; }
+  .now .inp { height: 48px; font-size: 20px; }
+  .now .notes { min-height: 60px; padding: var(--s2) 0; font-size: var(--f-body); }
+  .now .superset-group .exercise.open + .exercise.open { padding-top: var(--s2); }
+
+  /* ---- PROPOSED compact row ---- */
+  .cmp .exercise.open { padding-bottom: var(--s3); }
+  .cmp .ex-head { display: flex; align-items: center; gap: var(--s2); min-height: 48px; }
+  .cmp .ex-head .ex-name { flex: 1; }
+  .cmp .ex-head .hist { margin-right: -16px; }
+  /* One grid for the main line and every set group, so the columns line up. */
+  .cmp .grid { display: grid; grid-template-columns: 1fr 1fr 1.35fr 32px; column-gap: var(--s3); align-items: end; }
+  .cmp .grid .label { font-size: 12px; margin-bottom: 2px; }
+  .cmp .inp { height: 40px; font-size: 20px; }
+  .cmp .x { height: 40px; display: flex; align-items: center; justify-content: center; color: var(--text-2); }
+  .cmp .x svg { width: 18px; height: 18px; }
+  .cmp .grp { margin-top: var(--s2); }
+  .cmp .done .inp { color: var(--text-2); border-bottom-color: var(--line); }
+  .cmp .now-set .inp { border-bottom-color: var(--accent); }
+  /* RPE and Rest, option A (used in screens 2, 4 and 5): small fields, left. */
+  .cmp .second { display: flex; gap: var(--s5); margin-top: var(--s2); }
+  .cmp .pair { display: flex; align-items: center; gap: var(--s2); }
+  .cmp .pair .label { font-size: 12px; white-space: nowrap; }
+  .cmp .pair .inp { height: 32px; width: 52px; font-size: 16px; }
+  /* Option B: one line of text, the values are the tap targets. */
+  .rr-line { display: flex; align-items: center; gap: var(--s5); min-height: 36px; margin-top: var(--s1); font-size: 15px; color: var(--text-2); }
+  .rr-line b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; border-bottom: 1px dashed var(--control); padding: 0 2px; }
+  /* Option C: RPE, Rest and Notes share one line. */
+  .third { display: flex; align-items: flex-end; gap: var(--s3); margin-top: var(--s2); }
+  .third .mini .label { display: block; font-size: 12px; margin-bottom: 2px; }
+  .third .mini .inp { height: 32px; width: 48px; font-size: 16px; }
+  .third .notes { flex: 1; margin-top: 0; min-height: 32px; padding: 6px 0; }
+  .cmp .notes { min-height: 36px; padding: var(--s2) 0; font-size: 15px; margin-top: var(--s2); }
+  .cmp .superset-group .exercise.open + .exercise.open { padding-top: var(--s1); }
+
+  /* Set bar and tabs */
+  .bar { background: var(--raised); border-top: 1px solid var(--line); padding: var(--s3) var(--s4); display: flex; align-items: center; gap: var(--s3); position: relative; }
+  .bar-prog { position: absolute; left: 0; top: -1px; height: 3px; background: var(--accent); }
+  .bar-info { flex: 1; min-width: 0; }
+  .bar-time { font-size: var(--f-timer); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .bar-what { font-size: 14px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-what b { color: var(--text); font-weight: 600; }
+  .bar-what .acc { color: var(--accent); font-weight: 600; }
+  .pips { display: flex; gap: 4px; margin-top: 6px; }
+  .pips i { width: 16px; height: 4px; border-radius: 2px; background: var(--control); }
+  .pips i.on { background: var(--accent); }
+  .pause { width: 44px; height: 56px; display: flex; align-items: center; justify-content: center; color: var(--text-2); margin-right: -8px; }
+  .btn { height: 56px; border-radius: var(--r-control); display: flex; align-items: center; justify-content: center; font-size: var(--f-body); font-weight: 700; padding: 0 var(--s4); white-space: nowrap; }
+  .btn.primary { background: var(--accent); color: #0B0D0C; }
+  .tabs { display: flex; background: var(--bg); border-top: 1px solid var(--line); position: relative; z-index: 3; }
+  .tab { flex: 1; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 600; color: var(--text-2); }
+  .tab svg { width: 22px; height: 22px; }
+  .tab.on { color: var(--accent); }
+
+  /* Bottom sheet */
+  .scrim { position: absolute; inset: 0; background: rgba(0,0,0,0.62); z-index: 4; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--raised); border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) var(--s4) var(--s4); }
+  .grab { width: 36px; height: 4px; border-radius: 2px; background: var(--control); margin: 0 auto var(--s3); }
+  .sheet-title { font-size: var(--f-name); font-weight: 700; margin-bottom: 2px; }
+  .sheet-sub { font-size: 14px; color: var(--text-2); padding-bottom: var(--s3); border-bottom: 1px solid var(--line); }
+  .opt { min-height: 56px; display: flex; align-items: center; gap: var(--s3); font-size: var(--f-body); font-weight: 600; border-bottom: 1px solid var(--line); }
+  .opt svg { color: var(--text-2); }
+  .opt.danger, .opt.danger svg { color: var(--danger); }
+  .opt.cancel { justify-content: center; border-bottom: 0; color: var(--text-2); }
+  .ex-sub.multi { white-space: normal; }
+  .ex-sub.multi .note { font-style: italic; }
+  .ex-sub.multi span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Condensed History (Past Workout): sizes copied from index.html */
+  .c-cols { display: grid; grid-template-columns: 2.3fr 0.95fr 0.7fr 0.55fr 0.85fr; column-gap: 4px; align-items: center; }
+  .c-head { padding: 14px 0 8px; border-bottom: 1px solid var(--line); margin-bottom: 2px; align-items: end; }
+  .c-head span { font-size: 9px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-2); font-weight: 700; line-height: 1.25; }
+  .c-entry { padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .c-wrap { position: relative; }
+  .c-wrap .c-entry { border-bottom: 1px dashed var(--line); }
+  .c-wrap .c-entry:last-child { border-bottom: 1px solid var(--line); }
+  .c-wrap::after { content: ""; position: absolute; top: 2px; bottom: 2px; right: -9px; width: 3px; background: var(--control); border-radius: 2px; }
+  .c-name { font-size: 13.5px; font-weight: 700; line-height: 1.3; }
+  .c-row span { font-size: 12.5px; }
+  .c-row + .c-row { margin-top: 2px; }
+  .c-wt { font-weight: 700; }
+  .c-note { margin-top: 4px; font-size: 11px; color: var(--text-2); font-style: italic; }
+</style>
+</head>
+<body>
+<svg style="display:none">
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="i-hist" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+  <symbol id="i-today" viewBox="0 0 24 24"><path d="M4 9v6M8 6v12M16 6v12M20 9v6M8 12h8"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></symbol>
+  <symbol id="i-set" viewBox="0 0 24 24"><path d="M5 8h14M5 16h14"/><circle cx="9" cy="8" r="2"/><circle cx="15" cy="16" r="2"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M8 9v6"/></symbol>
+</svg>
+
+<div class="doc">
+  <h2>Set groups and a compact exercise row</h2>
+  <p>Roadmap 1.8, rethought on 1 December 2026. Instead of logging every set, an exercise can hold <b>set groups</b>: the main line plus extra lines, each with its own sets, reps and weight. Example: Bench 4 × 5 @ 90 kg, then 1 × 3 @ 105 kg.</p>
+  <p>With it comes a <b>compact open row</b>, so both exercises of an open superset fit on the screen.</p>
+
+  <h2>Decided</h2>
+  <ul>
+    <li>Sets, Reps and Weight on one row. RPE and Rest underneath.</li>
+    <li>No − and + buttons. Tap a value and type it.</li>
+    <li>The ⋮ menu gets <b>Add New Set Group</b>.</li>
+    <li>RPE and Rest stay one per exercise.</li>
+    <li>Supersets keep today's rule: a pair shares one set count and one rest time, and runs as many rounds as its larger exercise.</li>
+    <li>The import format does not change in this step. The Program Builder works as it does today.</li>
+  </ul>
+
+  <h2>Proposals (approved 2 December 2026, with the changes below)</h2>
+  <p><b>Round 2 changes:</b> no accent on the menu option (screen 3); no "Next: set 5" text, and the matching line of the other superset exercise is highlighted too (screens 4 and 5); set groups go underneath one another, with RPE on the last group (screen 6); three options for smaller RPE and Rest (screen 7).</p>
+  <p><b>Round 3 changes:</b> the option is called "Add New Set Group" (title case, like the other options); the line of the next set is highlighted in every active exercise, also without set groups (screens 2, 4 and 5); in closed rows the note goes on its own line under the set groups; RPE and Rest use option A, small fields.</p>
+  <ul>
+    <li><b>C1. Compact sizes.</b> Header 56 → 48 px. Value fields 48 → 40 px. RPE and Rest smaller, with the label next to the value (no label line): small fields, option A. Notes 1 line that grows as you type (now 2 lines). Less space between rows. Taps stay comfortable: the ⋮ and history buttons keep their 44 px.</li>
+    <li><b>C2. One column grid.</b> The main line and every set group use the same columns, so the numbers line up.</li>
+    <li><b>G1. A new group starts as a copy.</b> "Add New Set Group" adds a line under the last one with <b>1 set</b> and the same reps and weight as the line above, and opens the keypad on Weight. The exercise's set count goes up by 1.</li>
+    <li><b>G2. Remove with ✕.</b> Each extra line has a ✕. The main line has none. No dialog: the message bar shows "Set group removed" with Undo.</li>
+    <li><b>G3. Where you are.</b> On Today's Workout, a group whose sets are all done turns grey. In the active exercise or pair, each exercise underlines the line of its next set in the accent colour (both exercises of a superset), also when it has only one line.</li>
+    <li><b>G4. Set bar hint.</b> When the next set starts a new group, the set bar names it: "Next: Bench 3 × 105 kg". You see it while resting, in time to change the plates.</li>
+    <li><b>G5. Summaries.</b> Closed rows and the ⋮ sheet list the groups underneath one another, with RPE on the last group's line; the note goes on its own line underneath. Condensed History gets one row per group, with RPE and Rest on the last.</li>
+  </ul>
+
+  <h2>Height of an open row (estimate)</h2>
+  <table>
+    <tr><th>Part</th><th>Now</th><th>Proposed</th></tr>
+    <tr><td>Header</td><td>56</td><td>48</td></tr>
+    <tr><td>Sets · Reps · Weight</td><td>65 + 12 (Reps, Weight)</td><td>56 + 0</td></tr>
+    <tr><td>RPE · Rest</td><td>65 + 12 (with Sets)</td><td>32 + 8</td></tr>
+    <tr><td>Notes</td><td>60</td><td>36 + 8</td></tr>
+    <tr><td>Bottom space</td><td>16</td><td>12</td></tr>
+    <tr><th>One exercise</th><th>292 px (measured in v77)</th><th>≈ 208 px</th></tr>
+    <tr><th>Superset pair, open</th><th>≈ 610 px</th><th>≈ 445 px</th></tr>
+    <tr><td>Each extra set group</td><td>–</td><td>+ 48 px</td></tr>
+  </table>
+  <p>On a 390 × 844 iPhone, the room between the top of the screen and the set bar is about 610 px (less while the rest timer shows). When you open a pair, the app scrolls it to the top (as now). The phone frames below use that real height.</p>
+</div>
+
+<!-- 1 -->
+<div class="doc"><h2>1. Now (v77): superset open</h2>
+  <p>Wk2 D1, Bench + Concentration Curls open, scrolled to the top of the pair, resting after set 2. The pair just fills the screen and Curls' notes are under the set bar: there is no room for anything more, and a set group would push Curls further down.</p></div>
+<div class="phone now">
+  <div class="screen">
+    <div class="superset-group">
+      <div class="superset-label">Superset</div>
+      <div class="exercise open active">
+        <div class="ex-head">
+          <span class="ex-name">Bench</span>
+          <span class="ex-count">0/5</span>
+          <span class="icon-btn hist"><svg><use href="#i-hist"/></svg></span>
+          <span class="icon-btn"><svg><use href="#i-more"/></svg></span>
+        </div>
+        <div class="ex-fields">
+          <div class="ex-field"><span class="label">Reps</span><div class="stepper"><span class="pm"><svg><use href="#i-minus"/></svg></span><span class="val num">5</span><span class="pm"><svg><use href="#i-plus"/></svg></span></div></div>
+          <div class="ex-field"><span class="label">Weight (kg)</span><div class="stepper"><span class="pm"><svg><use href="#i-minus"/></svg></span><span class="val num">90</span><span class="pm"><svg><use href="#i-plus"/></svg></span></div></div>
+        </div>
+        <div class="ex-fields">
+          <div class="ex-field"><span class="label">Sets</span><div class="inp">5</div></div>
+          <div class="ex-field"><span class="label">RPE</span><div class="inp">8</div></div>
+          <div class="ex-field"><span class="label">Rest (min)</span><div class="inp">2</div></div>
+        </div>
+        <div class="notes">Paused first rep</div>
+      </div>
+      <div class="exercise open active">
+        <div class="ex-head">
+          <span class="ex-name">Concentration Curls</span>
+          <span class="ex-count">0/5</span>
+          <span class="icon-btn hist"><svg><use href="#i-hist"/></svg></span>
+          <span class="icon-btn"><svg><use href="#i-more"/></svg></span>
+        </div>
+        <div class="ex-fields">
+          <div class="ex-field"><span class="label">Reps</span><div class="stepper"><span class="pm"><svg><use href="#i-minus"/></svg></span><span class="val num">10</span><span class="pm"><svg><use href="#i-plus"/></svg></span></div></div>
+          <div class="ex-field"><span class="label">Weight (kg)</span><div class="stepper"><span class="pm"><svg><use href="#i-minus"/></svg></span><span class="val num">14</span><span class="pm"><svg><use href="#i-plus"/></svg></span></div></div>
+        </div>
+        <div class="ex-fields">
+          <div class="ex-field"><span class="label">Sets</span><div class="inp">5</div></div>
+          <div class="ex-field"><span class="label">RPE</span><div class="inp">8</div></div>
+          <div class="ex-field"><span class="label">Rest (min)</span><div class="inp">2</div></div>
+        </div>
+        <div class="notes">Notes</div>
+      </div>
+    </div>
+    <span class="note-tag">Curls cut off</span>
+  </div>
+  <div class="bar">
+    <div class="bar-info">
+      <div class="bar-time">1:14</div>
+      <div class="bar-what"><b>Bench + Concentration Curls</b> · set 2 of 5</div>
+      <div class="pips"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+    </div>
+    <span class="pause"><svg><use href="#i-pause"/></svg></span>
+    <div class="btn primary">Start Set 3</div>
+  </div>
+  <div class="tabs">
+    <div class="tab on"><svg><use href="#i-today"/></svg>Today</div>
+    <div class="tab"><svg><use href="#i-queue"/></svg>Queue</div>
+    <div class="tab"><svg><use href="#i-hist"/></svg>History</div>
+    <div class="tab"><svg><use href="#i-set"/></svg>Settings</div>
+  </div>
+</div>
+
+<!-- 2 -->
+<div class="doc"><h2>2. Proposed: compact row, superset open</h2>
+  <p>Same workout and scroll position, before set 1 (no timer yet; screens 4 and 5 show it with the timer). Sets × Reps × Weight read as one line, RPE and Rest sit underneath with their labels beside them, notes take one line. Both exercises fit, with room for one extra set group. The pair is the active exercise, so the line of its next set is underlined in the accent colour (G3).</p></div>
+<div class="phone cmp">
+  <div class="screen">
+    <div class="superset-group">
+      <div class="superset-label">Superset</div>
+      <div class="exercise open active">
+        <div class="ex-head">
+          <span class="ex-name">Bench</span>
+          <span class="ex-count">0/5</span>
+          <span class="icon-btn hist"><svg><use href="#i-hist"/></svg></span>
+          <span class="icon-btn"><svg><use href="#i-more"/></svg></span>
+        </div>
+        <div class="grid now-set">
+          <div><div class="label">Sets</div><div class="inp">5</div></div>
+          <div><div class="label">Reps</div><div class="inp">5</div></div>
+          <div><div class="label">Weight (kg)</div><div class="inp">90</div></div>
+          <div></div>
+        </div>
+        <div class="second">
+          <div class="pair"><span class="label">RPE</span><div class="inp">8</div></div>
+          <div class="pair"><span class="label">Rest (min)</span><div class="inp">2</div></div>
+        </div>
+        <div class="notes">Paused first rep</div>
+      </div>
+      <div class="exercise open active">
+        <div class="ex-head">
+          <span class="ex-name">Concentration Curls</span>
+          <span class="ex-count">0/5</span>
+          <span class="icon-btn hist"><svg><use href="#i-hist"/></svg></span>
+          <span class="icon-btn"><svg><use href="#i-more"/></svg></span>
+        </div>
+        <div class="grid now-set">
+          <div><div class="label">Sets</div><div class="inp">5</div></div>
+          <div><div class="label">Reps</div><div class="inp">10</div></div>
+          <div><div class="label">Weight (kg)</div><div class="inp">14</div></div>
+          <div></div>
+        </div>
+        <div class="second">
+          <div class="pair"><span class="label">RPE</span><div class="inp">8</div></div>
+          <div class="pair"><span class="label">Rest (min)</span><div class="inp">2</div></div>
+        </div>
+        <div class="notes">Notes</div>
+      </div>
+    </div>
+    <div class="exercise">
+      <div class="ex-row"><span class="ex-main"><span class="ex-name">Face Pulls</span><span class="ex-sub num">3 × 15 · 20 kg</span></span><span class="ex-count">0/3</span></div>
+    </div>
+  </div>
+  <div class="bar">
+    <div class="bar-info">
+      <div class="bar-what"><b>Bench + Concentration Curls</b> · 5 sets</div>
+      <div class="pips"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="btn primary">Start Set 1</div>
+  </div>
+  <div class="tabs">
+    <div class="tab on"><svg><use href="#i-today"/></svg>Today</div>
+    <div class="tab"><svg><use href="#i-queue"/></svg>Queue</div>
+    <div class="tab"><svg><use href="#i-hist"/></svg>History</div>
+    <div class="tab"><svg><use href="#i-set"/></svg>Settings</div>
+  </div>
+</div>
+
+<!-- 3 -->
+<div class="doc"><h2>3. ⋮ menu: Add New Set Group</h2>
+  <p>The new option sits after Change Exercise, in the same plain style as the other options (no accent). Bench here still has one line: 5 × 5 · 90 kg.</p></div>
+<div class="phone cmp">
+  <div class="screen">
+    <div class="superset-group">
+      <div class="superset-label">Superset</div>
+      <div class="exercise open active">
+        <div class="ex-head"><span class="ex-name">Bench</span><span class="ex-count">0/5</span><span class="icon-btn hist"><svg><use href="#i-hist"/></svg></span><span class="icon-btn"><svg><use href="#i-more"/></svg></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="scrim"></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="sheet-title">Bench</div>
+    <div class="sheet-sub">5 × 5 · 90 kg · RPE 8 · Paused first rep</div>
+    <div class="opt"><svg><use href="#i-play"/></svg>Start This Exercise</div>
+    <div class="opt"><svg><use href="#i-swap"/></svg>Change Exercise</div>
+    <div class="opt"><svg><use href="#i-plus"/></svg>Add New Set Group</div>
+    <div class="opt"><svg><use href="#i-up"/></svg>Move Up</div>
+    <div class="opt"><svg><use href="#i-down"/></svg>Move Down</div>
+    <div class="opt"><svg><use href="#i-link"/></svg>Remove Superset</div>
+    <div class="opt danger"><svg><use href="#i-trash"/></svg>Delete</div>
+    <div class="opt cancel">Cancel</div>
+  </div>
+</div>
+
+<!-- 4 -->
+<div class="doc"><h2>4. Bench with a second set group, during set 2</h2>
+  <p>You changed the main line to 4 sets and the new group to 1 × 3 · 105 kg. Bench now has 4 + 1 = 5 sets, the same as Curls, so the pair runs 5 rounds. Resting after set 2.</p>
+  <p>The extra line has no labels: it uses the columns of the line above. The ✕ removes it.</p>
+  <p><b>Highlight (G3):</b> each exercise of the pair underlines the line of its next set in the accent colour: Bench's 90 kg line and Curls' only line. An exercise with only one line gets the highlight too, whenever it is the active exercise.</p></div>
+<div class="phone cmp">
+  <div class="screen">
+    <div class="superset-group">
+      <div class="superset-label">Superset</div>
+      <div class="exercise open active">
+        <div class="ex-head"><span class="ex-name">Bench</span><span class="ex-count">2/5</span><span class="icon-btn hist"><svg><use href="#i-hist"/></svg></span><span class="icon-btn"><svg><use href="#i-more"/></svg></span></div>
+        <div class="grid now-set">
+          <div><div class="label">Sets</div><div class="inp">4</div></div>
+          <div><div class="label">Reps</div><div class="inp">5</div></div>
+          <div><div class="label">Weight (kg)</div><div class="inp">90</div></div>
+          <div></div>
+        </div>
+        <div class="grid grp">
+          <div class="inp">1</div><div class="inp">3</div><div class="inp">105</div>
+          <div class="x"><svg><use href="#i-x"/></svg></div>
+        </div>
+        <div class="second">
+          <div class="pair"><span class="label">RPE</span><div class="inp">8</div></div>
+          <div class="pair"><span class="label">Rest (min)</span><div class="inp">2</div></div>
+        </div>
+        <div class="notes">Paused first rep</div>
+      </div>
+      <div class="exercise open active">
+        <div class="ex-head"><span class="ex-name">Concentration Curls</span><span class="ex-count">2/5</span><span class="icon-btn hist"><svg><use href="#i-hist"/></svg></span><span class="icon-btn"><svg><use href="#i-more"/></svg></span></div>
+        <div class="grid now-set">
+          <div><div class="label">Sets</div><div class="inp">5</div></div>
+          <div><div class="label">Reps</div><div class="inp">10</div></div>
+          <div><div class="label">Weight (kg)</div><div class="inp">14</div></div>
+          <div></div>
+        </div>
+        <div class="second">
+          <div class="pair"><span class="label">RPE</span><div class="inp">8</div></div>
+          <div class="pair"><span class="label">Rest (min)</span><div class="inp">2</div></div>
+        </div>
+        <div class="notes">Notes</div>
+      </div>
+    </div>
+  </div>
+  <div class="bar">
+    <span class="bar-prog" style="width:62%"></span>
+    <div class="bar-info">
+      <div class="bar-time">1:14</div>
+      <div class="bar-what"><b>Bench + Concentration Curls</b> · set 2 of 5</div>
+      <div class="pips"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+    </div>
+    <span class="pause"><svg><use href="#i-pause"/></svg></span>
+    <div class="btn primary">Start Set 3</div>
+  </div>
+  <div class="tabs">
+    <div class="tab on"><svg><use href="#i-today"/></svg>Today</div>
+    <div class="tab"><svg><use href="#i-queue"/></svg>Queue</div>
+    <div class="tab"><svg><use href="#i-hist"/></svg>History</div>
+    <div class="tab"><svg><use href="#i-set"/></svg>Settings</div>
+  </div>
+</div>
+
+<!-- 5 -->
+<div class="doc"><h2>5. Resting after set 4: the heavy set is next</h2>
+  <p>Bench's 90 kg line is done and turns grey. The highlight moves to the 105 kg line; Curls' line stays highlighted, because set 5 of Curls is on it too. The set bar names the change (G4), so you can load the plates while you rest.</p></div>
+<div class="phone cmp">
+  <div class="screen">
+    <div class="superset-group">
+      <div class="superset-label">Superset</div>
+      <div class="exercise open active">
+        <div class="ex-head"><span class="ex-name">Bench</span><span class="ex-count">4/5</span><span class="icon-btn hist"><svg><use href="#i-hist"/></svg></span><span class="icon-btn"><svg><use href="#i-more"/></svg></span></div>
+        <div class="grid done">
+          <div><div class="label">Sets</div><div class="inp">4</div></div>
+          <div><div class="label">Reps</div><div class="inp">5</div></div>
+          <div><div class="label">Weight (kg)</div><div class="inp">90</div></div>
+          <div></div>
+        </div>
+        <div class="grid grp now-set">
+          <div class="inp">1</div><div class="inp">3</div><div class="inp">105</div>
+          <div class="x"><svg><use href="#i-x"/></svg></div>
+        </div>
+        <div class="second">
+          <div class="pair"><span class="label">RPE</span><div class="inp">8</div></div>
+          <div class="pair"><span class="label">Rest (min)</span><div class="inp">2</div></div>
+        </div>
+        <div class="notes">Paused first rep</div>
+      </div>
+      <div class="exercise open active">
+        <div class="ex-head"><span class="ex-name">Concentration Curls</span><span class="ex-count">4/5</span><span class="icon-btn hist"><svg><use href="#i-hist"/></svg></span><span class="icon-btn"><svg><use href="#i-more"/></svg></span></div>
+        <div class="grid now-set">
+          <div><div class="label">Sets</div><div class="inp">5</div></div>
+          <div><div class="label">Reps</div><div class="inp">10</div></div>
+          <div><div class="label">Weight (kg)</div><div class="inp">14</div></div>
+          <div></div>
+        </div>
+        <div class="second">
+          <div class="pair"><span class="label">RPE</span><div class="inp">8</div></div>
+          <div class="pair"><span class="label">Rest (min)</span><div class="inp">2</div></div>
+        </div>
+        <div class="notes">Notes</div>
+      </div>
+    </div>
+  </div>
+  <div class="bar">
+    <span class="bar-prog" style="width:35%"></span>
+    <div class="bar-info">
+      <div class="bar-time">0:42</div>
+      <div class="bar-what"><span class="acc">Next: Bench 3 × 105 kg</span> · set 4 of 5</div>
+      <div class="pips"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+    </div>
+    <span class="pause"><svg><use href="#i-pause"/></svg></span>
+    <div class="btn primary">Start Set 5</div>
+  </div>
+  <div class="tabs">
+    <div class="tab on"><svg><use href="#i-today"/></svg>Today</div>
+    <div class="tab"><svg><use href="#i-queue"/></svg>Queue</div>
+    <div class="tab"><svg><use href="#i-hist"/></svg>History</div>
+    <div class="tab"><svg><use href="#i-set"/></svg>Settings</div>
+  </div>
+</div>
+
+<!-- 6 -->
+<div class="doc"><h2>6. Closed rows and condensed History</h2>
+  <p>Set groups go underneath one another, with RPE on the last group's line. The note goes on its own line under them, for every exercise (not only those with set groups). The ⋮ sheet's subtitle uses the same lines.</p>
+  <p>Condensed History keeps its table. An extra group is one more row under the exercise, with the name cell empty. RPE and Rest show on the last group's row only. The progress screen uses the heaviest group (105 kg) as that day's point.</p></div>
+<div class="phone cmp">
+  <div class="screen">
+    <div class="exercise"><div class="ex-row"><span class="ex-main"><span class="ex-name">Squats</span><span class="ex-sub num">3 × 5 · 140 kg · RPE 8</span></span><span class="ex-count done"><svg><use href="#i-check"/></svg></span></div></div>
+    <div class="superset-group">
+      <div class="superset-label">Superset</div>
+      <div class="exercise"><div class="ex-row"><span class="ex-main"><span class="ex-name">Bench</span><span class="ex-sub multi num"><span>4 × 5 · 90 kg</span><span>1 × 3 · 105 kg · RPE 8</span><span class="note">Paused first rep</span></span></span><span class="ex-count done"><svg><use href="#i-check"/></svg></span></div></div>
+      <div class="exercise"><div class="ex-row"><span class="ex-main"><span class="ex-name">Concentration Curls</span><span class="ex-sub num">5 × 10 · 14 kg · RPE 8</span></span><span class="ex-count done"><svg><use href="#i-check"/></svg></span></div></div>
+    </div>
+    <div class="exercise"><div class="ex-row"><span class="ex-main"><span class="ex-name">Face Pulls</span><span class="ex-sub num">3 × 15 · 20 kg</span></span><span class="ex-count">0/3</span></div></div>
+
+    <div class="superset-label" style="padding-top:var(--s6)">History · Past Workout (condensed)</div>
+    <div style="padding-right:12px">
+      <div class="c-cols c-head"><span>Exercise</span><span>Sets ×<br>Reps</span><span>Wt<br>(kg)</span><span>RPE</span><span>Rest<br>(min)</span></div>
+      <div class="c-entry">
+        <div class="c-cols c-row"><span class="c-name">Squats</span><span>3×5</span><span class="c-wt">140</span><span>8</span><span>3</span></div>
+      </div>
+      <div class="c-wrap">
+        <div class="c-entry">
+          <div class="c-cols c-row"><span class="c-name">Bench</span><span>4×5</span><span class="c-wt">90</span><span></span><span></span></div>
+          <div class="c-cols c-row"><span></span><span>1×3</span><span class="c-wt">105</span><span>8</span><span>2</span></div>
+          <div class="c-note">"Paused first rep"</div>
+        </div>
+        <div class="c-entry">
+          <div class="c-cols c-row"><span class="c-name">Concentration Curls</span><span>5×10</span><span class="c-wt">14</span><span>8</span><span>2</span></div>
+        </div>
+      </div>
+      <div class="c-entry">
+        <div class="c-cols c-row"><span class="c-name">Face Pulls</span><span>3×15</span><span class="c-wt">20</span><span>–</span><span>1</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="tabs">
+    <div class="tab on"><svg><use href="#i-today"/></svg>Today</div>
+    <div class="tab"><svg><use href="#i-queue"/></svg>Queue</div>
+    <div class="tab"><svg><use href="#i-hist"/></svg>History</div>
+    <div class="tab"><svg><use href="#i-set"/></svg>Settings</div>
+  </div>
+</div>
+
+<!-- 7 -->
+<div class="doc"><h2>7. RPE and Rest: small fields (decided: option A)</h2>
+  <p>RPE and Rest change rarely during a workout, so they get small fields: the label, then a narrow field, left-aligned, on one line under the set groups (screens 2, 4 and 5). Line: 40 px. Options B (one line of text) and C (one line with Notes) were not chosen.</p>
+</div>
+
+<div class="doc">
+  <h2>Not in this step</h2>
+  <ul>
+    <li>Import format and the Program Builder: builder files still bring each group as its own exercise entry. Follow-up in the roadmap (Epic 2.1, "Export set groups as one exercise").</li>
+    <li>RPE or Rest per group.</li>
+    <li>Planned vs. actual (1.9).</li>
+  </ul>
+</div>
+</body>
+</html>

@@ -156,7 +156,8 @@
     background: var(--control); margin: 0 auto var(--s3);
   }
   .sheet-title, .modal-title { font-size: var(--f-name); font-weight: 700; overflow-wrap: anywhere; }
-  .sheet-sub { font-size: 14px; color: var(--text-2); margin-top: 2px; }
+  /* pre-line: an exercise summary has one line per set group (1.8). */
+  .sheet-sub { font-size: 14px; color: var(--text-2); margin-top: 2px; white-space: pre-line; }
   .sheet-head { padding-bottom: var(--s3); border-bottom: 1px solid var(--line); }
   .sheet-opt {
     display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 56px;
@@ -319,46 +320,64 @@
   .ex-row { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 64px; padding: var(--s3) 0; }
   .ex-main { flex: 1; min-width: 0; }
   .ex-name { display: block; font-size: var(--f-name); font-weight: 600; overflow-wrap: anywhere; }
-  .ex-sub { display: block; font-size: 14px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .exercise.open { padding-bottom: var(--s4); }
+  /* One line per set group, then the note on its own line (1.8). */
+  .ex-sub { display: block; font-size: 14px; color: var(--text-2); }
+  .ex-sub > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ex-sub > .ex-note { font-style: italic; }
+  .exercise.open { padding-bottom: var(--s3); }
   .ex-count { flex-shrink: 0; font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
   .ex-count.done { color: var(--accent); display: flex; }
   .exercise.active::before {
     content: ""; position: absolute; left: calc(var(--s4) * -1); top: 0; bottom: 0;
     width: 3px; background: var(--accent);
   }
-  .ex-head { display: flex; align-items: center; gap: var(--s2); min-height: 56px; position: relative; }
+  .ex-head { display: flex; align-items: center; gap: var(--s2); min-height: 48px; position: relative; }
   .ex-title { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; }
   /* Pulled toward the ⋮ button so the two icons read as a pair. */
   .ex-head .hist-btn { margin-right: -16px; }
   .hist-btn.on { color: var(--accent); }
-  .ex-fields { display: flex; gap: var(--s4); margin-bottom: var(--s3); }
-  .ex-field { flex: 1; min-width: 0; }
-  .ex-field label, .stat-field label {
+  .stat-field label {
     display: block;
     font-size: var(--f-label); font-weight: 600; letter-spacing: 0.06em;
     text-transform: uppercase; color: var(--text-2);
     margin-bottom: var(--s1); white-space: nowrap;
   }
-  .stepper { display: flex; align-items: center; height: 48px; border-bottom: 2px solid var(--control); }
-  .stepper:focus-within { border-bottom-color: var(--accent); }
-  .step-btn {
-    width: 44px; height: 48px; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center;
-    background: none; border: none; color: var(--text-2); padding: 0; cursor: pointer;
+  /* Compact open row (1.8, v78). Every value line (the main line and each
+     set group) uses the same grid: Sets, Reps, Weight and a ✕ column, so
+     the numbers line up. Only the main line has labels. */
+  .ex-grid { display: grid; grid-template-columns: 1fr 1fr 1.35fr 32px; column-gap: var(--s3); align-items: end; }
+  .ex-grid + .ex-grid { margin-top: var(--s2); }
+  .ex-grid label, .ex-minor label {
+    display: block;
+    font-size: 12px; font-weight: 600; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--text-2);
+    margin-bottom: 2px; white-space: nowrap;
   }
-  .step-btn:active { color: var(--accent); }
-  .ex-field input {
-    width: 100%; min-width: 0; height: 48px;
+  .ex-grid input, .ex-minor input {
+    width: 100%; min-width: 0; height: 40px;
     background: none; border: none; border-radius: 0;
+    border-bottom: 2px solid var(--control);
     color: var(--text); text-align: center;
     font-family: inherit; font-size: 20px; font-weight: 600;
     font-variant-numeric: tabular-nums; padding: 0;
   }
-  .ex-field input:focus { outline: none; }
-  .ex-field > input { border-bottom: 2px solid var(--control); }
-  .ex-field > input:focus { border-bottom-color: var(--accent); }
-  .stepper input { flex: 1; height: 100%; font-size: 22px; font-weight: 700; }
+  .ex-grid input:focus, .ex-minor input:focus { outline: none; border-bottom-color: var(--accent); }
+  /* Today's Workout: a line whose sets are all counted is grey; the line
+     of the next set in the active exercise or pair is underlined in the
+     accent colour. */
+  .ex-grid.done input { color: var(--text-2); border-bottom-color: var(--line); }
+  .ex-grid.next input { border-bottom-color: var(--accent); }
+  .grp-x {
+    width: 32px; height: 40px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: none; border: none; color: var(--text-2); cursor: pointer;
+  }
+  .grp-x .icon { width: 18px; height: 18px; }
+  .ex-minor { display: flex; align-items: center; gap: var(--s5); margin-top: var(--s2); }
+  .ex-minor .ex-pair { display: flex; align-items: center; gap: var(--s2); }
+  .ex-minor label { margin-bottom: 0; }
+  .ex-minor input { width: 52px; height: 32px; font-size: 16px; }
+  .exercise textarea[data-field="notes"] { margin-top: var(--s2); min-height: 36px; padding: 7px 0; font-size: 15px; }
 
   .btn {
     display: flex; align-items: center; justify-content: center; gap: var(--s2);
@@ -541,6 +560,7 @@
   .set-bar-time { font-size: var(--f-timer); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .set-bar-what { display: flex; font-size: 14px; color: var(--text-2); white-space: nowrap; }
   .set-bar-what b { color: var(--text); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .set-bar-what b.next { color: var(--accent); }
   .set-bar-what span { flex-shrink: 0; white-space: pre; }
   .set-bar-pips { display: flex; gap: 4px; margin-top: 6px; }
   .set-bar-pips:empty { display: none; }
@@ -720,6 +740,7 @@
     line-height: 1.3;
     text-align: left;
   }
+  .condensed-row + .condensed-row { margin-top: 2px; }
   .condensed-row span {
     font-size: 12.5px;
     text-align: left;
@@ -770,7 +791,6 @@
      <svg class="icon"><use href="#i-name"/></svg>. -->
 <svg style="display:none" aria-hidden="true">
   <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
-  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
   <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 2M10 3h4"/></symbol>
   <symbol id="i-hist" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
@@ -1017,7 +1037,7 @@
 
 <script>
   // Keep this in sync with CACHE_NAME in sw.js when bumping versions.
-  const APP_VERSION = "gym-app-cache-v77";
+  const APP_VERSION = "gym-app-cache-v78";
 
   const PROGRAM_KEY = "gymapp_program_v1"; // legacy single program (pre-v59), migrated then removed
   const PROGRAMS_KEY = "gymapp_programs_v1";
@@ -1446,16 +1466,102 @@
   function hasValue(v) {
     return v !== "" && v !== null && v !== undefined;
   }
-  // "5 × 5 · 150 kg · RPE 8 · Beltless" (plain text, escape before use).
-  function exerciseSummary(ex) {
-    const parts = [];
-    if (hasValue(ex.sets) || hasValue(ex.reps)) {
-      parts.push(`${hasValue(ex.sets) ? ex.sets : "–"} × ${hasValue(ex.reps) ? ex.reps : "–"}`);
+  // ---- Set groups (1.8, v78) ----
+  // An exercise's main line is its own sets / reps / weight. Extra lines
+  // ("set groups") are in the optional array ex.extraGroups, each
+  // { sets, reps, weight }. Absent = none, so old data needs no change.
+  // RPE, Rest and Notes stay one per exercise.
+  function isGroupObject(g) {
+    return !!g && typeof g === "object" && !Array.isArray(g);
+  }
+  // The extra groups to read (a new array; bad entries left out).
+  function extraGroupsOf(ex) {
+    return ex && Array.isArray(ex.extraGroups) ? ex.extraGroups.filter(isGroupObject) : [];
+  }
+  // The extra groups to change: cleans ex.extraGroups in place, so the
+  // indexes match what extraGroupsOf() showed on screen.
+  function ensureExtraGroups(ex) {
+    ex.extraGroups = extraGroupsOf(ex);
+    return ex.extraGroups;
+  }
+  // An exercise with no extra groups is saved exactly as before v78.
+  function tidyExtraGroups(ex) {
+    if (!extraGroupsOf(ex).length) delete ex.extraGroups;
+  }
+  // Every line: the main line first, then the extra groups.
+  function exerciseGroups(ex) {
+    return [{ sets: ex.sets, reps: ex.reps, weight: ex.weight }, ...extraGroupsOf(ex)];
+  }
+  // A copy that shares no group objects with the original.
+  function copyExtraGroups(ex) {
+    return extraGroupsOf(ex).map(g => ({ sets: g.sets, reps: g.reps, weight: g.weight }));
+  }
+  // A line with no Sets value counts as 1 set (as an exercise always did).
+  function groupSetCount(g) {
+    return Math.max(1, Math.floor(Number(g.sets) || 0));
+  }
+  // The line (0 = main) that set n (1-based) of the exercise is on.
+  function groupIndexOfSet(ex, n) {
+    const groups = exerciseGroups(ex);
+    let end = 0;
+    for (let i = 0; i < groups.length; i++) {
+      end += groupSetCount(groups[i]);
+      if (n <= end) return i;
     }
-    if (hasValue(ex.weight) && Number(ex.weight) !== 0) parts.push(`${ex.weight} kg`);
-    if (hasValue(ex.rpe)) parts.push(`RPE ${ex.rpe}`);
-    if (typeof ex.notes === "string" && ex.notes.trim()) parts.push(ex.notes.trim());
+    return groups.length - 1;
+  }
+  // "4 × 5 · 90 kg" (plain text, escape before use).
+  function groupLine(g) {
+    const parts = [];
+    if (hasValue(g.sets) || hasValue(g.reps)) {
+      parts.push(`${hasValue(g.sets) ? g.sets : "–"} × ${hasValue(g.reps) ? g.reps : "–"}`);
+    }
+    if (hasValue(g.weight) && Number(g.weight) !== 0) parts.push(`${g.weight} kg`);
     return parts.join(" · ");
+  }
+  // One line per group; RPE goes on the last line. Notes are not included.
+  function exerciseSummaryLines(ex) {
+    const lines = exerciseGroups(ex).map(groupLine);
+    if (hasValue(ex.rpe)) {
+      const i = lines.length - 1;
+      lines[i] = lines[i] ? `${lines[i]} · RPE ${ex.rpe}` : `RPE ${ex.rpe}`;
+    }
+    return lines.filter(Boolean);
+  }
+  function exerciseNote(ex) {
+    return typeof ex.notes === "string" ? ex.notes.trim() : "";
+  }
+  // One line: "5 × 5 · 150 kg · RPE 8 · Beltless"; set groups are joined
+  // with ", " (picker and import check). Plain text, escape before use.
+  function exerciseSummary(ex) {
+    return [exerciseSummaryLines(ex).join(", "), exerciseNote(ex)].filter(Boolean).join(" · ");
+  }
+  // Several lines (the ⋮ sheet): one per group, then the note.
+  function exerciseSummaryText(ex) {
+    return [...exerciseSummaryLines(ex), exerciseNote(ex)].filter(Boolean).join("\n");
+  }
+  // Closed row: one line per group, then the note in italics.
+  function exerciseSummaryHTML(ex) {
+    const note = exerciseNote(ex);
+    return exerciseSummaryLines(ex).map(l => `<span>${escapeHtml(l)}</span>`).join("")
+      + (note ? `<span class="ex-note">${escapeHtml(note)}</span>` : "");
+  }
+  // Today's Workout marks for each line of an exercise: "done" (all its
+  // sets are counted), "next" (the line of the next set, active exercise
+  // or pair only) or "". Elsewhere every mark is "".
+  function groupMarks(ex, tw, isActive) {
+    const groups = exerciseGroups(ex);
+    if (!tw) return groups.map(() => "");
+    const done = setsDone(tw, ex);
+    const total = setsTotal(ex);
+    let end = 0;
+    return groups.map(g => {
+      const start = end + 1;
+      end += groupSetCount(g);
+      if (done > 0 && end <= done) return "done";
+      if (isActive && done < total && start <= done + 1 && done + 1 <= end) return "next";
+      return "";
+    });
   }
   // "1 Nov" (the year is not needed next to a recent session).
   function formatDateShort(iso) {
@@ -1463,21 +1569,22 @@
     const [, m, d] = iso.split("-").map(Number);
     return `${d} ${MONTH_ABBR[m - 1] || ""}`;
   }
-  // A number field with − and + buttons. The buttons use data-step, not
-  // data-field, so only the input is read by the "input" handler.
-  function stepperHTML(field, label, value, inputmode) {
+  // One value line of the open row: Sets, Reps, Weight (and a ✕ for an
+  // extra group). k = 0 is the main line (with labels), k ≥ 1 is
+  // ex.extraGroups[k - 1]. data-group tells the input handler which line.
+  function groupRowHTML(g, k, mark) {
+    const field = (name, label, value, inputmode) => {
+      const aria = k ? `${label}, set group ${k + 1}` : label;
+      const input = `<input type="text" inputmode="${inputmode}" data-field="${name}" value="${escapeAttr(value)}" aria-label="${escapeAttr(aria)}">`;
+      return k ? `<div>${input}</div>` : `<div><label>${label}</label>${input}</div>`;
+    };
     return `
-      <div class="ex-field">
-        <label>${label}</label>
-        <div class="stepper">
-          <button class="step-btn" type="button" data-action="step" data-step="${field}" data-dir="-1" aria-label="Decrease ${label}"><svg class="icon"><use href="#i-minus"/></svg></button>
-          <input type="text" inputmode="${inputmode}" data-field="${field}" value="${escapeAttr(value)}" aria-label="${label}">
-          <button class="step-btn" type="button" data-action="step" data-step="${field}" data-dir="1" aria-label="Increase ${label}"><svg class="icon"><use href="#i-plus"/></svg></button>
-        </div>
+      <div class="ex-grid${mark ? " " + mark : ""}" data-group="${k}">
+        ${field("sets", "Sets", g.sets, "numeric")}
+        ${field("reps", "Reps", g.reps, "numeric")}
+        ${field("weight", "Weight (kg)", g.weight, "decimal")}
+        ${k ? `<button class="grp-x" type="button" data-action="remove-group" data-group="${k}" aria-label="Remove set group ${k + 1}"><svg class="icon"><use href="#i-x"/></svg></button>` : "<div></div>"}
       </div>`;
-  }
-  function plainFieldHTML(field, label, value, inputmode) {
-    return `<div class="ex-field"><label>${label}</label><input type="text" inputmode="${inputmode}" data-field="${field}" value="${escapeAttr(value)}" aria-label="${label}"></div>`;
   }
 
   // opts.open: a superset pair opens and closes as one (see renderExercises).
@@ -1506,7 +1613,7 @@
           <button class="ex-row" type="button" data-action="toggle-open">
             <span class="ex-main">
               <span class="ex-name">${escapeHtml(ex.name || "New Exercise")}</span>
-              <span class="ex-sub num">${escapeHtml(exerciseSummary(ex))}</span>
+              <span class="ex-sub num">${exerciseSummaryHTML(ex)}</span>
             </span>
             ${count}
           </button>
@@ -1515,6 +1622,7 @@
     // The name is plain text (a tap closes the row). A row without a name
     // (only in old saved data) shows "Choose Exercise", which opens the
     // picker.
+    const marks = groupMarks(ex, tw, isActive);
     return `
       <div class="exercise open${cls}" data-id="${id}">
         <div class="ex-head">
@@ -1526,17 +1634,33 @@
           <button class="menu-btn" type="button" data-action="menu" aria-label="Exercise menu"><svg class="icon"><use href="#i-more"/></svg></button>
         </div>
         ${expandedHistoryIds.has(ex.id) ? recentPanelHTML(ex) : ""}
-        <div class="ex-fields">
-          ${stepperHTML("reps", "Reps", ex.reps, "numeric")}
-          ${stepperHTML("weight", "Weight (kg)", ex.weight, "decimal")}
+        ${exerciseGroups(ex).map((g, k) => groupRowHTML(g, k, marks[k])).join("")}
+        <div class="ex-minor">
+          <div class="ex-pair"><label for="rpe-${id}">RPE</label><input id="rpe-${id}" type="text" inputmode="numeric" data-field="rpe" value="${escapeAttr(ex.rpe)}"></div>
+          <div class="ex-pair"><label for="rest-${id}">Rest (min)</label><input id="rest-${id}" type="text" inputmode="decimal" data-field="rest" value="${escapeAttr(restSecondsToMinutes(ex.rest))}"></div>
         </div>
-        <div class="ex-fields">
-          ${plainFieldHTML("sets", "Sets", ex.sets, "numeric")}
-          ${plainFieldHTML("rpe", "RPE", ex.rpe, "numeric")}
-          ${plainFieldHTML("rest", "Rest (min)", restSecondsToMinutes(ex.rest), "decimal")}
-        </div>
-        <textarea placeholder="Notes" rows="2" data-field="notes" aria-label="Notes">${escapeHtml(ex.notes)}</textarea>
+        <textarea placeholder="Notes" rows="1" data-field="notes" aria-label="Notes">${escapeHtml(ex.notes)}</textarea>
       </div>`;
+  }
+
+  // Updates the Today's Workout line marks and set counts of the open
+  // rows in place (no re-render, so the keyboard stays) after a value
+  // that changes the set count is typed.
+  function refreshGroupMarks() {
+    const tw = isTodayView() ? todaysWorkout() : null;
+    if (!tw) return;
+    const active = activeUnit(tw);
+    document.querySelectorAll("#workout .exercise.open").forEach(card => {
+      const ex = tw.exercises.find(x => x.id === card.dataset.id);
+      if (!ex) return;
+      const marks = groupMarks(ex, tw, !!active && active.includes(ex));
+      card.querySelectorAll(".ex-grid").forEach((row, k) => {
+        row.classList.toggle("done", marks[k] === "done");
+        row.classList.toggle("next", marks[k] === "next");
+      });
+      const count = card.querySelector(".ex-count:not(.done)");
+      if (count) count.textContent = `${setsDone(tw, ex)}/${setsTotal(ex)}`;
+    });
   }
 
   // Grows/shrinks a textarea to fit its content. Resets first so it can
@@ -1791,6 +1915,8 @@
         i += 1;
       }
     }
+    // Notes start as one line and grow to fit a longer note (1.8).
+    container.querySelectorAll('textarea[data-field="notes"]').forEach(autoSize);
   }
 
   // ---- Condensed History (Past Workout) presentation ----
@@ -1808,19 +1934,23 @@
   }
 
   function condensedRowHTML(ex) {
-    const setsReps = `${fmtOrDash(ex.sets)}×${fmtOrDash(ex.reps)}`;
-    const weightMissing = ex.weight === "" || ex.weight === null || ex.weight === undefined;
     const rpeVal = fmtOrDash(ex.rpe);
     const restVal = fmtOrDash(restSecondsToMinutes(ex.rest));
-    let inner = `
+    // One table row per set group (1.8): the name on the first, RPE and
+    // Rest on the last only.
+    const groups = exerciseGroups(ex);
+    let inner = groups.map((g, k) => {
+      const last = k === groups.length - 1;
+      const weightMissing = g.weight === "" || g.weight === null || g.weight === undefined;
+      return `
       <div class="condensed-cols condensed-row">
-        <span class="condensed-ex-name">${escapeHtml(ex.name)}</span>
-        <span>${setsReps}</span>
-        <span class="condensed-wt${weightMissing ? " condensed-missing" : ""}">${fmtOrDash(ex.weight)}</span>
-        <span${rpeVal === DASH ? ' class="condensed-missing"' : ""}>${rpeVal}</span>
-        <span${restVal === DASH ? ' class="condensed-missing"' : ""}>${restVal}</span>
-      </div>
-    `;
+        <span class="condensed-ex-name">${k === 0 ? escapeHtml(ex.name) : ""}</span>
+        <span>${fmtOrDash(g.sets)}×${fmtOrDash(g.reps)}</span>
+        <span class="condensed-wt${weightMissing ? " condensed-missing" : ""}">${fmtOrDash(g.weight)}</span>
+        ${last ? `<span${rpeVal === DASH ? ' class="condensed-missing"' : ""}>${rpeVal}</span>` : "<span></span>"}
+        ${last ? `<span${restVal === DASH ? ' class="condensed-missing"' : ""}>${restVal}</span>` : "<span></span>"}
+      </div>`;
+    }).join("");
     // The note is nested INSIDE this same entry, directly after the
     // stat row — not a sibling div at the table level — so it's always
     // structurally tied to its own exercise and can never render as if
@@ -2193,7 +2323,7 @@
       if (!w.exercises) continue;
       for (const ex of w.exercises) {
         if ((ex.name || "").trim().toLowerCase() === key) {
-          matches.push({ date: w.date, sets: ex.sets, reps: ex.reps, weight: ex.weight, rpe: ex.rpe, rest: ex.rest, notes: ex.notes });
+          matches.push({ date: w.date, sets: ex.sets, reps: ex.reps, weight: ex.weight, extraGroups: copyExtraGroups(ex), rpe: ex.rpe, rest: ex.rest, notes: ex.notes });
         }
       }
     }
@@ -2211,7 +2341,7 @@
       return `
       <div class="recent-panel-row">
         <span class="recent-panel-date">${formatDateDisplay(r.date) || "—"}</span>
-        <span class="recent-panel-stats">${escapeHtml(r.sets ?? "?")}×${escapeHtml(r.reps ?? "?")} @ ${escapeHtml(r.weight ?? "?")}${r.rpe !== "" && r.rpe != null ? ` <span class="recent-panel-rpe">RPE ${escapeHtml(r.rpe)}</span>` : ""}${mins !== "" ? ` <span class="recent-panel-rest">· ${mins}m rest</span>` : ""}</span>
+        <span class="recent-panel-stats">${exerciseGroups(r).map(g => `${escapeHtml(g.sets ?? "?")}×${escapeHtml(g.reps ?? "?")} @ ${escapeHtml(g.weight ?? "?")}`).join("<br>")}${r.rpe !== "" && r.rpe != null ? ` <span class="recent-panel-rpe">RPE ${escapeHtml(r.rpe)}</span>` : ""}${mins !== "" ? ` <span class="recent-panel-rest">· ${mins}m rest</span>` : ""}</span>
       </div>
       ${r.notes ? `<div class="recent-panel-notes">"${escapeHtml(r.notes)}"</div>` : ""}
     `;
@@ -2255,9 +2385,10 @@
     if (!p.rest || typeof p.rest !== "object" || !(Number(p.rest.endAt) > 0 || Number(p.rest.pausedLeft) > 0)) p.rest = null;
     return p;
   }
-  // An exercise with no Sets value counts as 1 set.
+  // The sets of all the exercise's lines (set groups, 1.8). A line with
+  // no Sets value counts as 1 set.
   function setsTotal(ex) {
-    return Math.max(1, Math.floor(Number(ex.sets) || 0));
+    return exerciseGroups(ex).reduce((n, g) => n + groupSetCount(g), 0);
   }
   function setsDone(w, ex) {
     return Math.min(setsTotal(ex), Math.max(0, Math.floor(Number(getProgress(w).done[ex.id]) || 0)));
@@ -2450,6 +2581,20 @@
     if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
   }
 
+  // "Next: 3 × 105 kg · Bench" when set n + 1 of the unit starts a new set
+  // group in one of its exercises (1.8), so the plates can be changed
+  // while resting. The values come first: on a narrow phone the end of
+  // the text is cut off. "" when nothing changes.
+  function nextGroupHint(u, n) {
+    const parts = u.filter(x => n + 1 <= setsTotal(x) && groupIndexOfSet(x, n + 1) !== groupIndexOfSet(x, n)).map(x => {
+      const g = exerciseGroups(x)[groupIndexOfSet(x, n + 1)];
+      const kg = hasValue(g.weight) && Number(g.weight) !== 0 ? `${g.weight} kg` : "";
+      const vals = hasValue(g.reps) ? (kg ? `${g.reps} × ${kg}` : `${g.reps} reps`) : kg;
+      return [vals, x.name || "Exercise"].filter(Boolean).join(" · ");
+    });
+    return parts.length ? "Next: " + parts.join(" + ") : "";
+  }
+
   // All times come from the saved end time (rest.endAt), never from a
   // count of interval ticks, so they are correct after the app was in the
   // background.
@@ -2493,7 +2638,11 @@
         what = `${name}<span> · ${total} ${total === 1 ? "set" : "sets"}</span>`;
         btnText = "Start Workout";
       } else if (u && !uDone) {
-        what = n > 0 ? `${name}<span> · set ${n} of ${total}</span>` : `${name}<span> · ${total} ${total === 1 ? "set" : "sets"}</span>`;
+        const hint = n > 0 ? nextGroupHint(u, n) : "";
+        // With a hint the set count is left out (the pips show it).
+        what = hint
+          ? `<b class="next">${escapeHtml(hint)}</b>`
+          : n > 0 ? `${name}<span> · set ${n} of ${total}</span>` : `${name}<span> · ${total} ${total === 1 ? "set" : "sets"}</span>`;
         btnText = `Start Set ${n + 1}`;
       } else if (next) {
         // The last set of the active unit is started. The user moves on with a tap.
@@ -2748,8 +2897,6 @@
     setTimeout(() => { if (document.activeElement === el) el.select(); }, 0);
   });
 
-  const STEP_SIZE = { weight: 2.5, reps: 1 };
-
   container.addEventListener("click", (e) => {
     const card = e.target.closest(".exercise");
     if (!card) return;
@@ -2773,13 +2920,8 @@
       return;
     }
 
-    if (action === "step") {
-      const field = actionEl.dataset.step;
-      const next = Math.max(0, Math.round(((Number(ex[field]) || 0) + Number(actionEl.dataset.dir) * STEP_SIZE[field]) * 100) / 100);
-      ex[field] = next;
-      const input = card.querySelector(`input[data-field="${field}"]`);
-      if (input) input.value = next;
-      saveActiveWorkout();
+    if (action === "remove-group") {
+      removeSetGroup(ex, Number(actionEl.dataset.group));
       return;
     }
 
@@ -2827,15 +2969,35 @@
     }
     openSheet({
       title: ex.name || "New Exercise",
-      sub: exerciseSummary(ex),
+      sub: exerciseSummaryText(ex),
       options: [
         ...start,
         { label: "Change Exercise", icon: "swap", onSelect: run("rename") },
+        { label: "Add New Set Group", icon: "plus", onSelect: run("add-group") },
         { label: "Move Up", icon: "up", disabled: first === 0, onSelect: run("move-up") },
         { label: "Move Down", icon: "down", disabled: last === exs.length - 1, onSelect: run("move-down") },
         { label: ex.supersetId ? "Remove Superset" : "Superset", icon: "link", onSelect: run("superset") },
         { label: "Delete", icon: "trash", danger: true, onSelect: run("delete") }
       ]
+    });
+  }
+
+  // ✕ on a set group (k ≥ 1 is ex.extraGroups[k - 1]): removed at once,
+  // Undo in the message bar puts it back while the same workout is shown.
+  function removeSetGroup(ex, k) {
+    const w = getActiveWorkout();
+    const groups = ensureExtraGroups(ex);
+    if (!w || !(k >= 1 && k <= groups.length)) return;
+    const [removed] = groups.splice(k - 1, 1);
+    tidyExtraGroups(ex);
+    saveActiveWorkout();
+    renderExercises();
+    showMessage("Set group removed", "Undo", () => {
+      if (getActiveWorkout() !== w || !w.exercises.includes(ex)) return;
+      const back = ensureExtraGroups(ex);
+      back.splice(Math.min(k - 1, back.length), 0, removed);
+      saveActiveWorkout();
+      renderExercises();
     });
   }
 
@@ -2846,6 +3008,20 @@
 
     if (action === "rename") {
       openPicker("change", ex);
+      return;
+    }
+
+    if (action === "add-group") {
+      // A new line under the last one: 1 set, the reps and weight of the
+      // line above. Focus goes to its Weight field.
+      const lines = exerciseGroups(ex);
+      const above = lines[lines.length - 1];
+      const groups = ensureExtraGroups(ex);
+      groups.push({ sets: 1, reps: above.reps, weight: above.weight });
+      saveActiveWorkout();
+      renderExercises();
+      const input = document.querySelector(`#workout .exercise[data-id="${CSS.escape(ex.id)}"] .ex-grid[data-group="${groups.length}"] input[data-field="weight"]`);
+      if (input) input.focus();
       return;
     }
 
@@ -3063,6 +3239,25 @@
     const field = e.target.dataset.field;
     if (!field) return;
 
+    // A Sets / Reps / Weight field of a set group (1.8): data-group on its
+    // line, 0 = the main line (the exercise's own fields).
+    const line = e.target.closest(".ex-grid");
+    const k = line ? Number(line.dataset.group) || 0 : 0;
+    if (k > 0) {
+      const g = ensureExtraGroups(ex)[k - 1];
+      if (!g) return;
+      if (field === "weight") g.weight = parseDecimalInput(e.target.value);
+      else {
+        const n = parseInt(e.target.value, 10);
+        g[field] = isNaN(n) ? "" : n;
+      }
+      saveActiveWorkout();
+      if (field === "sets") refreshGroupMarks();
+      return;
+    }
+
+    if (field === "notes") autoSize(e.target);
+
     if (field === "rest") {
       ex.rest = restMinutesToSeconds(e.target.value);
       // Superset members share one rest time: mirror the new value onto
@@ -3080,6 +3275,11 @@
     } else if (field === "sets" || field === "reps") {
       const n = parseInt(e.target.value, 10);
       ex[field] = isNaN(n) ? "" : n;
+      if (field === "sets") {
+        saveActiveWorkout();
+        refreshGroupMarks();
+        return;
+      }
     } else if (field === "rpe") {
       // RPE is a whole number from 1 to 10 (stop 8). A key that makes the
       // value invalid is ignored: the field shows the old value again.
@@ -3128,7 +3328,7 @@
         const key = name.toLowerCase();
         const cur = index.get(key);
         if (!cur || date > cur.date) {
-          index.set(key, { name, date, sets: ex.sets, reps: ex.reps, weight: ex.weight, rpe: ex.rpe, rest: ex.rest });
+          index.set(key, { name, date, sets: ex.sets, reps: ex.reps, weight: ex.weight, extraGroups: copyExtraGroups(ex), rpe: ex.rpe, rest: ex.rest });
         }
       }
     }
@@ -3317,6 +3517,8 @@
       for (const f of ["sets", "reps", "weight", "rpe", "rest"]) {
         if (hasValue(last[f])) ex[f] = last[f];
       }
+      const groups = copyExtraGroups(last); // the last session's set groups (1.8)
+      if (groups.length) ex.extraGroups = groups;
     }
     w.exercises.push(ex);
     openExerciseId = ex.id;
@@ -3642,6 +3844,11 @@
     const groupIds = new Map();
     const exercises = (Array.isArray(src.exercises) ? src.exercises : []).map(ex => {
       const c = { ...ex, id: newId("ex") };
+      // Set groups (1.8) are copied, never shared with the original.
+      if (Array.isArray(ex.extraGroups)) {
+        const groups = copyExtraGroups(ex);
+        if (groups.length) c.extraGroups = groups; else delete c.extraGroups;
+      }
       if (ex.supersetId) {
         if (!groupIds.has(ex.supersetId)) groupIds.set(ex.supersetId, newId("grp"));
         c.supersetId = groupIds.get(ex.supersetId);
@@ -4245,7 +4452,8 @@
       }
     }
     return [...byDate.entries()]
-      .map(([date, rows]) => ({ date, rows, top: Math.max(0, ...rows.map(r => Number(r.weight) || 0)) }))
+      // The day's heaviest weight is its heaviest set group (1.8).
+      .map(([date, rows]) => ({ date, rows, top: Math.max(0, ...rows.flatMap(r => exerciseGroups(r).map(g => Number(g.weight) || 0))) }))
       .sort((a, b) => (a.date < b.date ? 1 : -1));
   }
 
@@ -4327,15 +4535,19 @@
     html += `<div class="list-head"><span class="label">All Sessions</span><span class="label">${rowsCount}</span></div>`;
     let bestMarked = false;
     html += days.map(d => {
+      // One line per set group (1.8); RPE on the exercise's last line.
       const lines = d.rows.map(r => {
-        const main = exerciseSummary({ sets: r.sets, reps: r.reps, weight: r.weight, rpe: "", notes: "" }) || "–";
-        const rpe = hasValue(r.rpe) ? ` <span class="r">· RPE ${escapeHtml(r.rpe)}</span>` : "";
-        let mark = "";
-        if (!bestMarked && d === best && best.top > 0 && (Number(r.weight) || 0) === best.top) {
-          mark = `<span class="prog-best">Best</span>`;
-          bestMarked = true;
-        }
-        return `<div>${escapeHtml(main)}${rpe}${mark}</div>`;
+        const groups = exerciseGroups(r);
+        return groups.map((g, k) => {
+          const main = groupLine(g) || "–";
+          const rpe = k === groups.length - 1 && hasValue(r.rpe) ? ` <span class="r">· RPE ${escapeHtml(r.rpe)}</span>` : "";
+          let mark = "";
+          if (!bestMarked && d === best && best.top > 0 && (Number(g.weight) || 0) === best.top) {
+            mark = `<span class="prog-best">Best</span>`;
+            bestMarked = true;
+          }
+          return `<div>${escapeHtml(main)}${rpe}${mark}</div>`;
+        }).join("");
       }).join("");
       const notes = d.rows.map(r => (typeof r.notes === "string" ? r.notes.trim() : "")).filter(Boolean);
       return `
@@ -4400,24 +4612,32 @@
       for (const ex of w.exercises) {
         const mins = restSecondsToMinutes(ex.rest);
         let restCell = mins === "" ? "" : formatDecimalForExport(mins);
+        let tagOnly = "";
         if (ex.supersetId) {
           if (!supersetLetters.has(ex.supersetId)) {
             supersetLetters.set(ex.supersetId, String.fromCharCode(nextLetter++));
           }
           const letter = supersetLetters.get(ex.supersetId);
-          restCell = (restCell === "" ? "" : restCell + " ") + `(Superset ${letter})`;
+          tagOnly = `(Superset ${letter})`;
+          restCell = (restCell === "" ? "" : restCell + " ") + tagOnly;
         }
-        rows.push([
-          w.date || "",
-          ex.name || "",
-          ex.sets === "" || ex.sets == null ? "" : ex.sets,
-          ex.reps === "" || ex.reps == null ? "" : ex.reps,
-          ex.weight === "" || ex.weight == null ? "" : formatDecimalForExport(ex.weight),
-          "", // Volume — left blank; it's a formula column in the target sheet
-          ex.notes || "",
-          restCell,
-          ex.rpe === "" || ex.rpe == null ? "" : formatDecimalForExport(ex.rpe)
-        ]);
+        // One row per set group (1.8); Comments, Rest and RPE only on the
+        // exercise's last row. The superset tag is on every row.
+        const groups = exerciseGroups(ex);
+        groups.forEach((g, k) => {
+          const last = k === groups.length - 1;
+          rows.push([
+            w.date || "",
+            ex.name || "",
+            g.sets === "" || g.sets == null ? "" : g.sets,
+            g.reps === "" || g.reps == null ? "" : g.reps,
+            g.weight === "" || g.weight == null ? "" : formatDecimalForExport(g.weight),
+            "", // Volume — left blank; it's a formula column in the target sheet
+            last ? ex.notes || "" : "",
+            last ? restCell : tagOnly,
+            !last || ex.rpe === "" || ex.rpe == null ? "" : formatDecimalForExport(ex.rpe)
+          ]);
+        });
       }
     }
     return rows;
