@@ -5,8 +5,43 @@ section wins over an older one, and the code wins over both. "Live
 setup", "Why these tech choices" and "Known limitations" further down are
 kept current.
 
+## Planned vs. Actual Tracking (Roadmap 1.9, v79, 6 December 2026)
+`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v79`. Spec:
+`docs/specs/Feature Spec 1.9 Planned vs Actual.md`. Built and tested in
+the browser with the baseline backup; awaiting the user's test. Nothing new
+on screen (user decision: the comparison lives in the Program Builder).
+
+- **Data model:** one optional field on a workout, `plan: { takenAt, when,
+  exercises }`, a frozen deep copy of the exercises. The workout's own
+  `exercises` are the actual. No migration; old workouts have no `plan`.
+- **When:** `"start"` at the first start of the clock (Start Workout, or a
+  set started from a row); `"edit"` just before the first change of a
+  workout that has not started, marked `provisional` and replaced at the
+  start, so edits before Start belong to the plan; `"finish"` for a workout
+  finished with no start and no change. Finishing removes `provisional`; a
+  plan without it is never replaced (Restore to Queue, a second start).
+- **How:** `takePlans()` runs inside `saveQueue()` and compares every
+  queued workout with the exercises it last saved (`savedQueueExercises`,
+  refreshed by `rememberSavedQueue()`), so every kind of change counts
+  (fields, Change Exercise, Delete, Add, set groups, Move, Superset) with
+  one hook. A failed save puts the plans back. History edits never touch
+  the plan (they use `saveHistory()`). `completeActiveWorkout()` finalises
+  the plan.
+- **Repeat Workout:** `copyWorkoutForQueue()` copies `plan.exercises` when
+  there is one, else the logged values (as before). The copy has no plan.
+- **Backups:** `plan` is part of the queue and history keys, so Backup All
+  Data and Restore carry it unchanged.
+- **Tested (browser, baseline v58):** edit before start (plan keeps 150 kg,
+  actual 142.5), typing in the real field, Start Workout and Start This
+  Exercise take a `"start"` plan, edits after start (weight, set group,
+  Change Exercise keeps the id, Delete) leave the plan, Finish keeps it,
+  finish without start or change (`"finish"`, equal to actual), edited then
+  finished then restored and started (plan kept), Repeat from a planned and
+  from an old workout, stored in localStorage, Past Workout unchanged, no
+  console errors. Not tested on the phone.
+
 ## Set Groups and a compact exercise row (Roadmap 1.8, v78, 2 December 2026)
-`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v78`. Spec:
+`CACHE_NAME` and `APP_VERSION` were `gym-app-cache-v78` (now v79). Spec:
 `docs/specs/Feature Spec 1.8 Set Groups.md`. Mockup (approved after three
 rounds): `docs/mockups/GymLog Set Groups and Compact Row - Options.html`.
 Tested and approved by the user, committed and published; snapshot

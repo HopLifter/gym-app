@@ -1037,7 +1037,7 @@
 
 <script>
   // Keep this in sync with CACHE_NAME in sw.js when bumping versions.
-  const APP_VERSION = "gym-app-cache-v78";
+  const APP_VERSION = "gym-app-cache-v79";
 
   const PROGRAM_KEY = "gymapp_program_v1"; // legacy single program (pre-v59), migrated then removed
   const PROGRAMS_KEY = "gymapp_programs_v1";
@@ -1352,10 +1352,61 @@
   }
   if (clearStaleWorkoutTimers()) writeKey(QUEUE_KEY, JSON.stringify(queue));
 
+  // ---- Planned vs. Actual (1.9) ----
+  // A workout gets `plan`: a frozen copy of its exercises as they were
+  // when it started. Its own `exercises` stay the actual. Only the
+  // Program Builder compares the two; GymLog never shows the plan.
+  //   when "start":  taken at the first start of the clock (final).
+  //   when "edit":   taken just before the first change of a workout that
+  //                  has not started. While `provisional` it is replaced
+  //                  at its start, so edits before Start are part of the
+  //                  plan; finishing the workout removes `provisional`.
+  //   when "finish": a workout finished with no start and no change.
+  // A plan without `provisional` is never replaced (Restore to Queue and
+  // a second start keep it).
+  // Everything goes through saveQueue(), which compares each queued
+  // workout with the copy it last saved, so every kind of change counts.
+  function planExercisesCopy(list) {
+    const out = JSON.parse(JSON.stringify(Array.isArray(list) ? list : []));
+    out.forEach(tidyExtraGroups);
+    return out;
+  }
+  function makePlan(list, when) {
+    return { takenAt: localStamp(), when, exercises: planExercisesCopy(list) };
+  }
+  // Last saved exercises of each queued workout, as JSON (workout id ->
+  // text). Filled at start-up and after every save of the queue.
+  let savedQueueExercises = new Map();
+  function rememberSavedQueue() {
+    savedQueueExercises = new Map(queue.map(w => [w.id, JSON.stringify(planExercisesCopy(w.exercises))]));
+  }
+  rememberSavedQueue();
+  // Returns what it changed, so a failed save can put it back.
+  function takePlans() {
+    const changed = [];
+    queue.forEach(w => {
+      if (w.plan && !w.plan.provisional) return; // taken once only
+      const saved = savedQueueExercises.get(w.id);
+      if (w.timer) {
+        // Started: the plan is the workout as it was at its start.
+        changed.push([w, w.plan]);
+        w.plan = makePlan(saved !== undefined ? JSON.parse(saved) : w.exercises, "start");
+      } else if (!w.plan && saved !== undefined && saved !== JSON.stringify(planExercisesCopy(w.exercises))) {
+        // First change before any start: keep the values from before it.
+        changed.push([w, w.plan]);
+        w.plan = { ...makePlan(JSON.parse(saved), "edit"), provisional: true };
+      }
+    });
+    return changed;
+  }
+
   // saveQueue() and saveHistory() return true when the data was saved.
   function saveQueue() {
     clearStaleWorkoutTimers();
+    const planned = takePlans();
     const ok = writeKey(QUEUE_KEY, JSON.stringify(queue));
+    if (ok) rememberSavedQueue();
+    else planned.forEach(([w, before]) => { if (before) w.plan = before; else delete w.plan; });
     if (ok) flashSaved();
     renderSetBar(); // set values and the queue order change what the bar shows
     return ok;
@@ -3707,6 +3758,14 @@
     const done = { ...w, status: "completed", date: todayISO(), note: w.note || "" };
     delete done.order;
     delete done.progress; // History never holds the set count
+    // Planned vs. Actual (1.9): a finished workout's plan is final. One
+    // that never started and never changed gets its exercises as plan.
+    if (done.plan) {
+      done.plan = { ...done.plan };
+      delete done.plan.provisional;
+    } else {
+      done.plan = makePlan(done.exercises, "finish");
+    }
     setUndo = null;
     // Stop the workout timer and keep its total (running time folded in).
     if (done.timer) {
@@ -3840,9 +3899,13 @@
   // An independent queued copy of a workout: new ids (a superset pair
   // gets a new shared id), ad-hoc, and no comment, note, duration, timer
   // or set count.
+  // It copies the plan (1.9) when the source has one, so a repeat starts
+  // from the original targets; older workouts copy the logged values.
+  // The copy gets its own plan at its own start.
   function copyWorkoutForQueue(src) {
     const groupIds = new Map();
-    const exercises = (Array.isArray(src.exercises) ? src.exercises : []).map(ex => {
+    const from = src.plan && Array.isArray(src.plan.exercises) ? src.plan.exercises : src.exercises;
+    const exercises = (Array.isArray(from) ? from : []).map(ex => {
       const c = { ...ex, id: newId("ex") };
       // Set groups (1.8) are copied, never shared with the original.
       if (Array.isArray(ex.extraGroups)) {

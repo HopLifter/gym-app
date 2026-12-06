@@ -1,6 +1,6 @@
 # Feature Spec 1.9: Planned vs. Actual Tracking
 
-**Status:** Approved for build (6 December 2026)
+**Status:** Built in v79 (6 December 2026), awaiting the user's test
 **Roadmap:** 1.9
 **Mockup:** none needed (nothing new on screen)
 **Data model change:** one optional field on a workout, `plan` (no migration)
@@ -36,11 +36,19 @@ A new optional field on a workout:
 ```js
 plan: {
   takenAt: "2026-12-06T18:02:11",   // local time stamp, like other stamps
+  when: "start",                   // "start" | "edit" | "finish" (below)
+  provisional: true,               // only on an "edit" plan before Start
   exercises: [                     // a frozen copy, taken once
     { id, name, sets, reps, weight, rpe, rest, notes, supersetId, extraGroups }
   ]
 }
 ```
+
+`when` tells the Builder how the plan was taken (added during the build):
+- `"start"`: at the first start (the normal case).
+- `"edit"`: before the first change of a workout that was then finished
+  without a start (logged after the fact).
+- `"finish"`: finished with no start and no change, so plan = actual.
 
 - The workout's own `exercises` are unchanged and are the **actual**.
 - The copy is a deep copy (no shared objects), so later edits never change

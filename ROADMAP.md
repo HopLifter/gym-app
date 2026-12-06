@@ -1,7 +1,7 @@
 # GymLog – Future Features & Epics Roadmap
 
 **Status:** Exploratory backlog  
-**Last updated:** 6 December 2026 (1.9 Planned vs. Actual Tracking specified, spec `docs/specs/Feature Spec 1.9 Planned vs Actual.md`; builder Phase 4 item "Planned vs. actual from GymLog backups" added to Epic 2.1); 2 December 2026 (v78: 1.8 Set Groups and the compact exercise row built, spec `docs/specs/Feature Spec 1.8 Set Groups.md`); 1 December 2026 (1.8 rethought as Set Groups, with a compact exercise row; 1.10 may be covered by it; builder follow-up "Export set groups as one exercise" added to Epic 2.1; mockup `docs/mockups/GymLog Set Groups and Compact Row - Options.html`); 27 November 2026 (v77: Repeat Workout from the Queue; "Usage stats" marked done, v73); 27 November 2026 (v76: "Repeat a workout" built; note added to 1.9); 17 November 2026 (v75: fixes from the v74 phone test; GymLog UI/UX overhaul stops 8 and 9, v73 and v74, epic built; RPE whole numbers in GymLog and the builder; ideas "Get files onto a managed iPhone", "Exercise variants as their own names" and "Repeat a workout" added to section 6); 15 November 2026 (Program Builder UI/UX overhaul; ideas "kg loads from a template" and "the Exercise List as a global list" added to Epic 2.1); 8 November 2026 (Program Builder Phase 2 steps 1 to 4 built; real use starts); 6 November 2026 (Program Builder Phase 2 spec drafted; coach feedback on the Program Builder added to Epic 2.1); 5 November 2026 (Program Builder Phase 1 implemented and moved into this repo; 1.7 implemented, v62; smaller ideas merged in as section 6)  
+**Last updated:** 6 December 2026 (v79: 1.9 Planned vs. Actual Tracking built, spec `docs/specs/Feature Spec 1.9 Planned vs Actual.md`; builder Phase 4 item "Planned vs. actual from GymLog backups" added to Epic 2.1); 2 December 2026 (v78: 1.8 Set Groups and the compact exercise row built, spec `docs/specs/Feature Spec 1.8 Set Groups.md`); 1 December 2026 (1.8 rethought as Set Groups, with a compact exercise row; 1.10 may be covered by it; builder follow-up "Export set groups as one exercise" added to Epic 2.1; mockup `docs/mockups/GymLog Set Groups and Compact Row - Options.html`); 27 November 2026 (v77: Repeat Workout from the Queue; "Usage stats" marked done, v73); 27 November 2026 (v76: "Repeat a workout" built; note added to 1.9); 17 November 2026 (v75: fixes from the v74 phone test; GymLog UI/UX overhaul stops 8 and 9, v73 and v74, epic built; RPE whole numbers in GymLog and the builder; ideas "Get files onto a managed iPhone", "Exercise variants as their own names" and "Repeat a workout" added to section 6); 15 November 2026 (Program Builder UI/UX overhaul; ideas "kg loads from a template" and "the Exercise List as a global list" added to Epic 2.1); 8 November 2026 (Program Builder Phase 2 steps 1 to 4 built; real use starts); 6 November 2026 (Program Builder Phase 2 spec drafted; coach feedback on the Program Builder added to Epic 2.1); 5 November 2026 (Program Builder Phase 1 implemented and moved into this repo; 1.7 implemented, v62; smaller ideas merged in as section 6)  
 **Purpose:** Capture future feature ideas, larger development initiatives (Epics), and their intended value before writing detailed requirements specifications.
 
 ## 1. Individual Features
@@ -121,7 +121,7 @@ Rethought on 1 December 2026: logging each set is more than needed. Programs are
 - Covers sets, reps, weight, set groups, RPE, rest, and skipped, added and changed exercises (matched by exercise id).
 - GymLog shows nothing new (decided): Past Workouts, History and Export Gym Log stay as they are. The comparison is done in the Program Builder from a backup (Epic 2.1, Phase 4, see "Planned vs. actual from GymLog backups").
 - Repeat Workout (v76) copies the plan, so a repeat starts from the original targets; workouts without a plan copy the logged values, as today.
-- Status: **spec approved** (6 December 2026), `docs/specs/Feature Spec 1.9 Planned vs Actual.md`. Depends on 1.8 (done).
+- Status: **built in v79** (6 December 2026), awaiting the user's test. Spec `docs/specs/Feature Spec 1.9 Planned vs Actual.md`.
 
 **Complexity:** 3/5  
 **UX/UI Improvement:** 4/5
@@ -278,7 +278,7 @@ An initial suggested sequence, subject to further exploration:
 6. Program Builder Epic, Phases 1 to 3 (Phase 1 done; Phase 2 steps 1 to 4 done, steps 5 to 7 left).
    The UI/UX Overhaul Epic (2.3) is built (stops 1 to 9, v74); it came before the items below.
 7. Set Groups, with the compact exercise row (was Set-by-Set Logging) (done, v78).
-8. Planned vs. Actual Tracking (spec approved; next to build).
+8. Planned vs. Actual Tracking (built, v79; awaiting test).
 9. Missed Reps Logging (may be covered by Set Groups).
 10. Program Builder Epic, Phases 4 and 5.
 11. Workout Focus Mode.
