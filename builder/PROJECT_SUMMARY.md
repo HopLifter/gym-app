@@ -39,6 +39,8 @@ Phase 1 (core builder) and Phase 2 steps 1 to 4 are built, tested by the user an
 
 **Not built or not finished (ideas and gaps).** Steps 5 to 7 above. kg loads from a template: a warning, a mark and values typed in the Generate dialog (ROADMAP.md, Epic 2.1). Richer Library rows with a preset icon per program and a lifter-initial badge (ROADMAP.md, Epic 2.1). Dragging a template onto an athlete. Using the athlete's unavailable-exercises list inside programs beyond the Generate and export warnings (hiding them in the Add exercise picker, marking them in the grid). Checks not done in a real browser or on a phone: importing a downloaded `.gymlog.json` into GymLog (spec test T4.8), the RIR pattern picker dialog, many weeks scrolling sideways with the panel open. A set-group alignment problem on a `Bench` exercise was reported and dropped until it reappears.
 
+**Coming from GymLog: planned vs. actual (6 December 2026, not built).** GymLog 1.9 (`../docs/specs/Feature Spec 1.9 Planned vs Actual.md`) saves a `plan` copy on each workout at Start; backups then hold plan and actual. The builder is where they are compared (Phase 4, History). Nothing changes in the builder yet. What Phase 4 must handle, including the open decision on how a backup workout is matched to a builder program: ROADMAP.md, Epic 2.1, "Planned vs. actual from GymLog backups".
+
 **Testing.** No automated tests. Open `builder/index.html` directly in a browser (or https://hoplifter.github.io/gym-app/builder/ once published). Earlier rounds were checked with throwaway scripts in the preview pane using a stand-in for localStorage (the pane blocks storage) plus screenshots.
 
 ## Hard rules
