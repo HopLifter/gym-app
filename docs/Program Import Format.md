@@ -66,6 +66,7 @@ Workouts appear in the Queue in the same order as the file.
 | `label` | Recommended | Text | Shows `Workout`. |
 | `description` | No | Text | Nothing is shown. |
 | `exercises` | Recommended | List | The workout has no exercises. |
+| `ref` | No (Program Builder only) | `{ "program", "week", "workout" }` | The workout is not linked to a Builder program. |
 
 The file needs at least one workout. An empty list is rejected.
 
@@ -81,8 +82,11 @@ The file needs at least one workout. An empty list is rejected.
 | `rest` | No | Number, in **seconds** | `60` |
 | `notes` | No | Text | Blank |
 | `superset` | No | Text, such as `"A"` | Not part of a superset. |
+| `ref` | No (Program Builder only) | `{ "exercise", "group" }` | The exercise is not linked to a Builder set group. |
 
 The app ignores any other fields.
+
+**Builder references (`ref`, GymLog v80):** written only by the Program Builder's Export for GymLog, never by hand or by an AI. `ref.program` is the Builder program's results id, `week` is 1-based, `workout` is the Builder workout id; on an exercise, `exercise` is the Builder exercise id and `group` its set group number (0 = the first). GymLog keeps them unchanged and never shows them, so a GymLog backup can be matched back to the program (Builder: Import > Import GymLog results). Repeat Workout keeps them for "Redo Program Workout" and drops them for "Ad-hoc Workout". A `ref` in any other shape is ignored.
 
 **Supersets:** Give two exercises that sit next to each other the same `superset` value, for example `"A"`. They import as a superset pair and share one rest time, taken from the first exercise. The value only has to match within the same workout, so `A` in one workout is unrelated to `A` in another. If a value is used by only one exercise, by three or more, or by exercises that aren't next to each other, those exercises import unpaired with no error.
 

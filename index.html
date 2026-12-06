@@ -1037,7 +1037,7 @@
 
 <script>
   // Keep this in sync with CACHE_NAME in sw.js when bumping versions.
-  const APP_VERSION = "gym-app-cache-v79";
+  const APP_VERSION = "gym-app-cache-v80";
 
   const PROGRAM_KEY = "gymapp_program_v1"; // legacy single program (pre-v59), migrated then removed
   const PROGRAMS_KEY = "gymapp_programs_v1";
@@ -3829,12 +3829,13 @@
   // Repeat Workout (spec "Repeat Workout"): a copy of a History workout
   // becomes Today's Workout; the History entry stays. No dialog; Undo
   // takes the copy out and gives the old Today's Workout back its paused
-  // timer and set count. Values are the logged ones (GymLog keeps no
-  // separate plan; Roadmap 1.9).
-  function repeatWithUndo(id, after) {
+  // timer and set count. Values come from the plan (1.9) when there is
+  // one. A Program Builder workout asks Redo or Ad-hoc first (v80).
+  function repeatWithUndo(id, after, keepRefs) {
     if (blockIfTimerRunning()) return;
     const src = history.find(w => w.id === id);
     if (!src) return;
+    if (keepRefs === undefined) { askRepeatKind(src, k => repeatWithUndo(id, after, k)); return; }
     const orders = new Map(queue.map(w => [w.id, w.order]));
     const prevToday = todaysWorkout();
     const prevState = prevToday ? { timer: prevToday.timer, progress: prevToday.progress } : null;
@@ -3847,7 +3848,7 @@
         if (prevState.progress) prevToday.progress = prevState.progress;
       }
     };
-    const copy = copyWorkoutForQueue(src);
+    const copy = copyWorkoutForQueue(src, keepRefs);
     const q = sortedQueue();
     q.unshift(copy);
     q.forEach((x, i) => { x.order = i; });
@@ -3868,17 +3869,18 @@
   // directly behind it. Today's Workout never changes (the copy is at
   // least second), so it works while the workout timer runs. The copy
   // has the workout's current values. Undo takes the copy out.
-  function repeatQueuedWithUndo(id, after) {
+  function repeatQueuedWithUndo(id, after, keepRefs) {
     const q = sortedQueue();
     const idx = q.findIndex(w => w.id === id);
     if (idx === -1) return;
     const src = q[idx];
+    if (keepRefs === undefined) { askRepeatKind(src, k => repeatQueuedWithUndo(id, after, k)); return; }
     const orders = new Map(queue.map(w => [w.id, w.order]));
     const putBack = () => {
       queue = queue.filter(w => w !== copy);
       queue.forEach(w => { if (orders.has(w.id)) w.order = orders.get(w.id); });
     };
-    const copy = copyWorkoutForQueue(src);
+    const copy = copyWorkoutForQueue(src, keepRefs);
     q.splice(idx + 1, 0, copy);
     q.forEach((x, i) => { x.order = i; });
     queue = q;
@@ -3902,11 +3904,15 @@
   // It copies the plan (1.9) when the source has one, so a repeat starts
   // from the original targets; older workouts copy the logged values.
   // The copy gets its own plan at its own start.
-  function copyWorkoutForQueue(src) {
+  // keepRefs (v80): true for "Redo Program Workout", so the copy keeps the
+  // Program Builder references and counts as the same program workout;
+  // otherwise every `ref` is dropped (an ad-hoc copy).
+  function copyWorkoutForQueue(src, keepRefs = false) {
     const groupIds = new Map();
     const from = src.plan && Array.isArray(src.plan.exercises) ? src.plan.exercises : src.exercises;
     const exercises = (Array.isArray(from) ? from : []).map(ex => {
       const c = { ...ex, id: newId("ex") };
+      if (keepRefs && ex.ref) c.ref = { ...ex.ref }; else delete c.ref;
       // Set groups (1.8) are copied, never shared with the original.
       if (Array.isArray(ex.extraGroups)) {
         const groups = copyExtraGroups(ex);
@@ -3928,7 +3934,22 @@
       exercises
     };
     if (src.description) w.description = src.description;
+    if (keepRefs && src.ref) w.ref = { ...src.ref };
     return w;
+  }
+
+  // Repeat Workout of a Program Builder workout (one with a `ref`) asks
+  // first (v80). `go(keepRefs)` does the repeat. Others repeat at once.
+  function askRepeatKind(src, go) {
+    if (!src.ref) { go(false); return; }
+    openSheet({
+      title: `Repeat "${src.label || "Workout"}"`,
+      sub: "Redo counts as this program workout in the Program Builder (it shows the latest attempt). Ad-hoc is a copy outside the program.",
+      options: [
+        { label: "Redo Program Workout", icon: "copy", onSelect: () => go(true) },
+        { label: "Ad-hoc Workout", icon: "plus", onSelect: () => go(false) }
+      ]
+    });
   }
 
   // Moves a completed workout back into the active queue, preserving all
@@ -4429,18 +4450,40 @@
     });
   });
 
+  // Builder references (v80, Builder Phase 4): optional `ref` on a workout
+  // ({ program, week, workout }) and on an exercise ({ exercise, group })
+  // in files from the Program Builder's Export for GymLog. Kept unchanged
+  // and never shown; the Builder uses them to match a backup's workouts
+  // to its program. Anything not in this shape is left out.
+  function importedWorkoutRef(r) {
+    if (!r || typeof r !== "object") return null;
+    if (typeof r.program !== "string" || !r.program || typeof r.workout !== "string" || !r.workout) return null;
+    if (!Number.isInteger(r.week) || r.week < 1) return null;
+    return { program: r.program, week: r.week, workout: r.workout };
+  }
+  function importedExerciseRef(r) {
+    if (!r || typeof r !== "object") return null;
+    if (typeof r.exercise !== "string" || !r.exercise || !Number.isInteger(r.group) || r.group < 0) return null;
+    return { exercise: r.exercise, group: r.group };
+  }
+
   function buildImportedExercises(exerciseDefs) {
-    const exercises = exerciseDefs.map(exDef => ({
-      id: newId("ex"),
-      name: exDef.name || "Exercise",
-      sets: exDef.sets ?? 3,
-      reps: exDef.reps ?? 10,
-      weight: exDef.weight ?? 0,
-      rpe: exDef.rpe ?? "",
-      rest: exDef.rest ?? 60,
-      notes: exDef.notes || "",
-      supersetId: null
-    }));
+    const exercises = exerciseDefs.map(exDef => {
+      const ex = {
+        id: newId("ex"),
+        name: exDef.name || "Exercise",
+        sets: exDef.sets ?? 3,
+        reps: exDef.reps ?? 10,
+        weight: exDef.weight ?? 0,
+        rpe: exDef.rpe ?? "",
+        rest: exDef.rest ?? 60,
+        notes: exDef.notes || "",
+        supersetId: null
+      };
+      const ref = importedExerciseRef(exDef.ref);
+      if (ref) ex.ref = ref;
+      return ex;
+    });
     applyImportedSupersets(exercises, exerciseDefs);
     return exercises;
   }
@@ -4484,6 +4527,7 @@
       label: wDef.label || "Workout",
       ...(typeof wDef.description === "string" && wDef.description.trim()
         ? { description: wDef.description.trim() } : {}),
+      ...(importedWorkoutRef(wDef.ref) ? { ref: importedWorkoutRef(wDef.ref) } : {}),
       date: null,
       status: "queued",
       order: order++,

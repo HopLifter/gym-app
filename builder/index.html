@@ -218,6 +218,35 @@
   .gone { color: var(--text-dim); padding: var(--s2) 0 var(--s1); }
   .gone .link-btn { color: var(--text); margin-left: var(--s2); }
 
+  /* ---- Show results (Phase 4): read-only grid with Rx, Start and Done in lined-up columns ---- */
+  table.grid.results { width: max(100%, calc(var(--n) * 270px)); }
+  .band .band-desc { margin-left: var(--s3); font-size: var(--f-sm); }
+  .rt { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--f-sm); }
+  .rt col.c-l { width: 40px; } .rt col.c-sr { width: 70px; } .rt col.c-kg { width: 52px; } .rt col.c-rpe { width: 36px; }
+  .rt td { padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rt td.l { font-size: var(--f-xs); color: var(--text-dim); }
+  .rt td.wide { white-space: nowrap; }
+  .rt-head td { font-size: var(--f-xs); color: var(--text-dim); }
+  tr.rt-headrow td.cell { padding-top: var(--s1); padding-bottom: 0; }
+  .rgrp + .rgrp { border-top: 1px dashed var(--line); margin-top: var(--s1); padding-top: var(--s1); }
+  .ok { color: var(--accent); }
+  .chg { color: var(--warn); }
+  .new { color: var(--info); }
+  .miss { color: var(--danger); }
+  .added-box .ex-name { font-style: italic; font-weight: 400; }
+  .added-box .rt + .rt { margin-top: var(--s1); }
+  .res-info { font-size: var(--f-xs); align-self: center; }
+  .switch-btn { display: inline-flex; align-items: center; gap: var(--s2); background: none; border: none; padding: 0 var(--s1); }
+  .switch-btn .sw-track { position: relative; width: 30px; height: 16px; border-radius: 8px; background: var(--control); flex: none; }
+  .switch-btn .sw-track::after { content: ""; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); transition: left 0.15s; }
+  .switch-btn.on .sw-track { background: var(--accent); }
+  .switch-btn.on .sw-track::after { left: 16px; }
+  .detail table.pt { width: 100%; border-collapse: collapse; }
+  .detail .pt th { text-align: left; font-size: var(--f-xs); color: var(--text-dim); font-weight: 600; padding: var(--s1) var(--s2) var(--s1) 0; border-bottom: 1px solid var(--line); }
+  .detail .pt td { padding: var(--s1) var(--s2) var(--s1) 0; border-bottom: 1px solid var(--hair); vertical-align: top; }
+  .detail .note { color: var(--text-dim); margin-top: var(--s2); }
+  .detail .note i { color: var(--text); }
+
   /* ---- Exercise settings panel (docked right of the grid; flat, no boxes) ---- */
   .detail { width: 380px; overflow: auto; border-left: 1px solid var(--line); padding: var(--s3) var(--s4) var(--s4); font-size: var(--f-sm); }
   .detail input[type="text"], .detail select { height: 28px; }
@@ -405,7 +434,7 @@
    Pure functions: no drawing code here, so they are easy to test and reuse.
    ========================================================================== */
 
-var BUILDER_VERSION = 'b1';                 // the builder's revision: +1 with every change to builder/ (shown at the bottom)
+var BUILDER_VERSION = 'b2';                 // the builder's revision: +1 with every change to builder/ (shown at the bottom)
 var DRAFT_KEY = 'builder_draft_v1';        // Phase 1 draft: read once to move it into the library, never written or deleted
 var PROGRAMS_KEY = 'builder_programs_v1';   // the library: array of { id, name, modified, program }
 var OPEN_KEY = 'builder_open_v1';           // { kind: 'program', id } of the item open in the editor
@@ -417,6 +446,7 @@ var MAX_LIBRARY_FILE_BYTES = 20 * 1024 * 1024;
 var EXPORT_REMINDER_DAYS = 14;              // "Last exported" turns amber after this many days
 var STORAGE_LIMIT_CHARS = 5 * 1024 * 1024;  // browsers allow about 5 MB of text per site
 var EXERCISE_LIST_KEY = 'builder_exercise_list_v1';
+var RESULTS_KEY = 'builder_results_v1';     // GymLog results per program resultsId (Phase 4): { [resultsId]: { importedAt, workouts } }
 var FORMAT_NAME = 'gym-program-builder';
 var FORMAT_VERSION = 1;
 var MAX_WEEKS = 12;
@@ -621,6 +651,8 @@ function isValidProgram(p) {
   if (!Array.isArray(p.weekFlags) || p.weekFlags.length !== p.weeks) return false;
   if (!p.weekFlags.every(function (f) { return f === null || WEEK_FLAGS.indexOf(f) >= 0; })) return false;
   if (!isValidSource(p.source) || !isValidSnapshot(p.profileUsed)) return false;
+  // `resultsId` is optional (Phase 4): made at the first Export for GymLog.
+  if (p.resultsId !== undefined && !isResultsId(p.resultsId)) return false;
   for (var i = 0; i < p.workouts.length; i++) {
     var w = p.workouts[i];
     if (!w || typeof w !== 'object') return false;
@@ -910,7 +942,8 @@ function buildLibraryFile(exportedOn) {
     templates: [],
     profiles: deepCopy(profiles),
     versions: [],
-    exerciseList: loadExerciseList()
+    exerciseList: loadExerciseList(),
+    results: deepCopy(results)   // GymLog results per program (Phase 4); older files have none
   };
 }
 
@@ -956,7 +989,8 @@ function parseLibraryFile(text) {
       if (t !== '' && t.length <= 200 && !have[t]) { have[t] = true; names.push(t); }
     });
   }
-  return { entries: entries, profiles: profs, exerciseList: names };
+  if (data.results !== undefined && (!data.results || typeof data.results !== 'object' || Array.isArray(data.results))) return null;
+  return { entries: entries, profiles: profs, exerciseList: names, results: cleanResultsMap(data.results) };
 }
 
 function librarySavePrograms(list) { return saveJson(PROGRAMS_KEY, list); }
@@ -1355,6 +1389,8 @@ function addProgramEntry(p, kind) {
 // With an empty library `entry` is null: there is no open program and only the Library shows.
 function setCurrent(entry) {
   selected = null;
+  resultSel = null;
+  if (!entry || entry.id !== currentId) resultsView = false;   // another program opens in the editor
   if (!entry) { currentId = null; program = null; libraryOpen = true; return; }
   currentId = entry.id;
   program = entry.program;
@@ -1366,6 +1402,7 @@ function startUp() {
   document.getElementById('warn-export').addEventListener('click', exportEverything);
   library = libraryLoadPrograms();
   profiles = profilesLoad();
+  results = resultsLoad();
   // The very first visit (no library saved yet): move the Phase 1 draft in, if there is one (the
   // draft key itself is left alone). A library that the user emptied stays empty.
   var firstVisit = false;
@@ -1804,7 +1841,19 @@ function applyImport(data, mode) {
   if (mode === 'replace') {
     library = data.entries.slice();
     profiles = data.profiles.slice();
+    results = data.results;
   } else {
+    // Results come along for a program whose resultsId is new here. A copy of a program that is
+    // already here loses its resultsId, so two programs never share results.
+    var haveRid = {};
+    library.forEach(function (e) { if (e.program.resultsId) haveRid[e.program.resultsId] = true; });
+    data.entries.forEach(function (e) {
+      var rid = e.program.resultsId;
+      if (!rid) return;
+      if (haveRid[rid]) { delete e.program.resultsId; return; }
+      haveRid[rid] = true;
+      if (data.results[rid] && !results[rid]) results[rid] = data.results[rid];
+    });
     var usedNames = {};
     var profileIdMap = {};   // old athlete id -> new id, so imported programs stay linked to their athlete
     var entryIdMap = {};     // old library id -> new id, so imported programs still know their template
@@ -1846,6 +1895,7 @@ function applyImport(data, mode) {
   libSel = null;
   var savedPrograms = saveLibrary();
   var savedProfiles = saveProfiles();
+  if (!resultsSave()) savedPrograms = false;
   if (!savedPrograms || !savedProfiles) showMessage('Restore backup', 'The imported items could not be saved in this browser. They are in memory only until the page closes.');
   render();
   showNotice('Imported ' + plural(data.entries.length, 'program') + (data.profiles.length ? ' and ' + plural(data.profiles.length, 'athlete') : '') + '.');
@@ -1882,6 +1932,171 @@ function loadExerciseListFile() {
     }
     showNotice(names.length + (names.length === 1 ? ' exercise loaded.' : ' exercises loaded.'));
   }, noList);
+}
+
+/* ==========================================================================
+   PROGRAM RESULTS (Phase 4, spec "Feature Spec 2.1 Program Builder Phase 4 Results")
+   GymLog (v80) keeps the `ref` of every workout and exercise it imported from Export for GymLog,
+   and (v79) a `plan` copy of each workout as it was at its start. A GymLog backup brings both
+   here: builder_results_v1 holds, per program resultsId, the finished workouts that belong to it.
+   ========================================================================== */
+
+var BACKUP_HISTORY_KEY = 'gymapp_history_v1';   // a key INSIDE the GymLog backup file
+var results = {};   // { [resultsId]: { importedAt, workouts: { [GymLog workout id]: result workout } } }
+
+// GymLog writes numbers, '' for blank, or sometimes text; this gives a number or null.
+function resNum(v) {
+  if (v === null || v === undefined || v === '') return null;
+  var n = Number(v);
+  return isFinite(n) ? n : null;
+}
+function resRef(r, keys) {
+  if (!r || typeof r !== 'object') return null;
+  var out = {};
+  for (var i = 0; i < keys.length; i++) {
+    var v = r[keys[i]];
+    if (v === undefined || v === null || v === '') return null;
+    out[keys[i]] = v;
+  }
+  return out;
+}
+// One GymLog exercise, kept to what the grid and panel use.
+function cleanResultExercise(e) {
+  if (!e || typeof e !== 'object') return null;
+  var ref = resRef(e.ref, ['exercise', 'group']);
+  var groups = Array.isArray(e.extraGroups) ? e.extraGroups.filter(function (g) { return g && typeof g === 'object'; }).map(function (g) {
+    return { sets: resNum(g.sets), reps: resNum(g.reps), weight: resNum(g.weight) };
+  }) : [];
+  var out = {
+    name: typeof e.name === 'string' ? e.name.slice(0, 200) : 'Exercise',
+    sets: resNum(e.sets), reps: resNum(e.reps), weight: resNum(e.weight), rpe: resNum(e.rpe), rest: resNum(e.rest),
+    notes: typeof e.notes === 'string' ? e.notes.slice(0, 1000) : ''
+  };
+  if (ref && typeof ref.exercise === 'string' && isWholeBetween(ref.group, 0, 99)) out.ref = { exercise: ref.exercise, group: ref.group };
+  if (groups.length) out.extraGroups = groups;
+  return out;
+}
+function cleanResultList(list) {
+  return Array.isArray(list) ? list.map(cleanResultExercise).filter(Boolean) : [];
+}
+// One stored result workout (from storage or a Builder backup); null when it is not usable.
+function cleanResultWorkout(w) {
+  if (!w || typeof w !== 'object' || !w.ref || typeof w.ref !== 'object') return null;
+  if (!isWholeBetween(w.ref.week, 1, MAX_WEEKS) || typeof w.ref.workout !== 'string') return null;
+  return {
+    ref: { week: w.ref.week, workout: w.ref.workout },
+    date: typeof w.date === 'string' ? w.date.slice(0, 10) : '',
+    seq: isNum(w.seq) ? w.seq : 0,
+    durationSec: isNum(w.durationSec) ? w.durationSec : null,
+    comment: typeof w.comment === 'string' ? w.comment.slice(0, 1000) : '',
+    plan: Array.isArray(w.plan) ? cleanResultList(w.plan) : null,
+    actual: cleanResultList(w.actual)
+  };
+}
+function cleanResultsMap(raw) {
+  var out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  Object.keys(raw).forEach(function (rid) {
+    var r = raw[rid];
+    if (!isResultsId(rid) || !r || typeof r !== 'object' || !r.workouts || typeof r.workouts !== 'object') return;
+    var ws = {};
+    Object.keys(r.workouts).forEach(function (id) {
+      var w = cleanResultWorkout(r.workouts[id]);
+      if (w) ws[String(id).slice(0, 100)] = w;
+    });
+    out[rid] = { importedAt: typeof r.importedAt === 'string' ? r.importedAt : '', workouts: ws };
+  });
+  return out;
+}
+function resultsLoad() {
+  try { return cleanResultsMap(JSON.parse(localStorage.getItem(RESULTS_KEY))); } catch (err) { return {}; }
+}
+function resultsSave() { return saveJson(RESULTS_KEY, results); }
+
+// The results of a program, or null when it has none.
+function programResults(prog) {
+  var r = prog && prog.resultsId ? results[prog.resultsId] : null;
+  return r && Object.keys(r.workouts).length > 0 ? r : null;
+}
+
+// Reads a GymLog "Backup All Data" file. Returns { byProgram: { resultsId: { id: workout } }, other }
+// for the finished workouts whose ref names a program in the library, or null for a file that is not
+// a GymLog backup. `other` counts finished workouts with a ref to a program that is not here.
+function parseGymLogResults(text) {
+  var backup;
+  try { backup = JSON.parse(text); } catch (err) { return null; }
+  if (!backup || typeof backup !== 'object' || Array.isArray(backup)) return null;
+  if (!Object.prototype.hasOwnProperty.call(backup, BACKUP_HISTORY_KEY)) return null;
+  var history;
+  try { history = typeof backup[BACKUP_HISTORY_KEY] === 'string' ? JSON.parse(backup[BACKUP_HISTORY_KEY]) : backup[BACKUP_HISTORY_KEY]; } catch (err) { return null; }
+  if (!Array.isArray(history)) return null;
+  var known = {};
+  library.forEach(function (e) { if (e.program.resultsId) known[e.program.resultsId] = true; });
+  var byProgram = {};
+  var other = 0;
+  history.forEach(function (w, i) {
+    if (!w || typeof w !== 'object' || typeof w.id !== 'string') return;
+    var ref = resRef(w.ref, ['program', 'week', 'workout']);
+    if (!ref || !isResultsId(ref.program)) return;
+    if (!known[ref.program]) { other++; return; }
+    var cleaned = cleanResultWorkout({
+      ref: ref, date: w.date, seq: i, durationSec: w.durationSec, comment: w.comment,
+      plan: w.plan && Array.isArray(w.plan.exercises) ? w.plan.exercises : null,
+      actual: w.exercises
+    });
+    if (!cleaned) return;
+    (byProgram[ref.program] = byProgram[ref.program] || {})[w.id.slice(0, 100)] = cleaned;
+  });
+  return { byProgram: byProgram, other: other };
+}
+
+// Library > Import > Import GymLog results.
+function importGymLogResults() {
+  function cannotOpen() { showMessage('Import GymLog results', "This file can't be opened. Choose a GymLog backup (Settings, Back Up All Data)."); }
+  pickTextFile(MAX_BACKUP_FILE_BYTES, function (text) { applyGymLogResults(text, cannotOpen); }, cannotOpen);
+}
+
+// The file text of a GymLog backup: adds its matching workouts to the results and reports.
+function applyGymLogResults(text, cannotOpen) {
+  var data = parseGymLogResults(text);
+  if (!data) { cannotOpen(); return; }
+  var lines = [];
+  var now = todayIso();
+  library.forEach(function (e) {
+    var rid = e.program.resultsId;
+    var add = rid ? data.byProgram[rid] : null;
+    if (!add) return;
+    var store = results[rid] || (results[rid] = { importedAt: now, workouts: {} });
+    store.importedAt = now;
+    Object.keys(add).forEach(function (id) { store.workouts[id] = add[id]; });   // added, or replaced by GymLog id
+    lines.push(plural(Object.keys(add).length, 'workout') + ' for "' + e.name + '"');
+  });
+  if (lines.length === 0) {
+    showMessage('Import GymLog results', 'No workouts in this backup belong to a program in the library.' +
+      (data.other ? ' ' + plural(data.other, 'workout') + ' belong to a program that is not here.' : ''));
+    return;
+  }
+  if (!resultsSave()) { showMessage('Import GymLog results', 'The results could not be saved in this browser.'); return; }
+  render();
+  showMessage('Import GymLog results', 'Results added: ' + lines.join(', ') + '.');
+}
+
+function confirmClearResults() {
+  var rid = program && program.resultsId;
+  if (!rid || !results[rid]) return;
+  showConfirm({
+    title: 'Clear results?',
+    text: 'The GymLog results of "' + program.name + '" are removed from the builder. You can import the GymLog backup again later.',
+    confirmLabel: 'Clear results',
+    onConfirm: function () {
+      delete results[rid];
+      resultsSave();
+      resultsView = false;
+      resultSel = null;
+      render();
+      showNotice('Results cleared.');
+    }
+  });
 }
 
 /* ==========================================================================
@@ -1996,7 +2211,8 @@ function openMissingKgDialog(missing) {
 
 // `withNotes` is false for the second and later set groups of an exercise in a workout: the coach's
 // own notes go on the first entry only (the coaching fields of each set group are always written).
-function gymlogExerciseEntry(ex, g, letter, withNotes) {
+// `k` is the set group's number; the entry's `ref` lets GymLog results find their way back (Phase 4).
+function gymlogExerciseEntry(ex, g, letter, withNotes, k) {
   var o = { name: ex.name, sets: g.sets, reps: g.reps };
   var weight = gymlogWeight(g);
   if (weight !== null) o.weight = weight;
@@ -2006,8 +2222,15 @@ function gymlogExerciseEntry(ex, g, letter, withNotes) {
   var notes = coachingNotes(g, withNotes ? ex.notes : '');
   if (notes !== '') o.notes = notes;
   if (letter) o.superset = letter;
+  if (k !== undefined) o.ref = { exercise: ex.id, group: k };
   return o;
 }
+
+// A program's results id (Phase 4): one random text per program, so GymLog results can be matched to
+// it (workout and exercise ids such as wk_1 repeat in every program). Made at the first Export for
+// GymLog. Copies (Duplicate, Save as template, Use for athlete) never share it.
+function isResultsId(v) { return typeof v === 'string' && /^bp_[a-z0-9]{6,40}$/.test(v); }
+function newResultsId() { return 'bp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
 // The whole GymLog import file for a program: { program, workouts }.
 function buildGymLogFile(prog) {
@@ -2023,7 +2246,7 @@ function buildGymLogFile(prog) {
         var entry = ex.weeks[week];
         if (!entry.included || !entry.groups[k]) return;
         var label = labels[ex.id + ':' + k];
-        exercises.push(gymlogExerciseEntry(ex, entry.groups[k], label ? label.charAt(0) : null, !noted[ex.id]));
+        exercises.push(gymlogExerciseEntry(ex, entry.groups[k], label ? label.charAt(0) : null, !noted[ex.id], prog.resultsId ? k : undefined));
         noted[ex.id] = true;
       }
       // The same row order as the grid: a paired set group is followed straight away by its partner.
@@ -2036,6 +2259,7 @@ function buildGymLogFile(prog) {
       var description = [workout.description.trim(), flag ? flagText[flag] : ''].filter(Boolean).join(' · ');
       var out = { label: prog.name + ' - Wk' + (week + 1) + ' D' + (wi + 1) };
       if (description !== '') out.description = description;
+      if (prog.resultsId) out.ref = { program: prog.resultsId, week: week + 1, workout: workout.id };
       out.exercises = exercises;
       workouts.push(out);
     });
@@ -2070,6 +2294,7 @@ function exportForGymLog() {
   if (entry && entry.kind === 'template') return;   // a template has no kg to export
   var missing = missingKgList(program);
   if (missing.length > 0) { openMissingKgDialog(missing); return; }
+  if (!program.resultsId) { program.resultsId = newResultsId(); changedQuietly(); }   // refs for the results (Phase 4)
   var file = buildGymLogFile(program);
   if (file.workouts.length === 0) { showMessage('Export for GymLog', 'There is nothing to export yet. Add some exercises first.'); return; }
   var cannot = unavailableInProgram(program);
@@ -2311,6 +2536,7 @@ var AI_PROMPT_LINES = [
   '- Put these in "notes", in this order, separated by " · ", before any notes I wrote: the set type (Warm-up, Top set, Back-off, AMRAP or Drop set), "RIR n" (the RIR target, or the load if the load type is "rir"), "a–b reps" for a rep range, "Tempo t" and "n s pause". Leave out anything that is not set. If an exercise has more than one set group in a workout, put the notes I wrote on its first entry only.',
   '- For two set groups with the same value in their exercises\' "supersets" list (the same pair id), give both entries the same "superset" letter if both exercises are included that week and both have that set group. Each pair gets its own letter. Letters restart in each workout. Put the two entries next to each other, at the position of the earlier one. An exercise with several paired set groups therefore appears several times.',
   '- Leave "superset" out for all other entries, including a paired set group when its partner isn\'t included that week.',
+  '- Leave out "ref" (on workouts and exercises): only the Program Builder itself writes it.',
   '',
   'File 2: [program name].program.json, for my Program Builder:',
   '- Return the exact program JSON below, unchanged, except:',
@@ -2441,8 +2667,23 @@ function renderHeader() {
     ];
     if (openEntry && !isTemplate) items.push({ text: 'Save as template', onClick: function () { saveAsTemplate(openEntry); } });
     items.push({ text: 'Back up everything', onClick: exportEverything });
+    if (programResults(program)) items.push({ text: 'Clear results…', onClick: confirmClearResults });
     return items;
   }));
+  // Phase 4: a program with GymLog results gets the Show results switch, with where they came from.
+  var res = programResults(program);
+  if (res) {
+    var done = resultsDoneCount(res);
+    right.unshift(el('button', {
+      className: 'switch-btn' + (resultsView ? ' on' : ''), role: 'switch', 'aria-checked': resultsView ? 'true' : 'false',
+      title: 'Show what was done in GymLog next to the prescription (read-only)',
+      onclick: function () { resultsView = !resultsView; resultSel = null; selected = null; render(); }
+    }, [el('span', { className: 'sw-track' }), el('span', { text: 'Show results' })]));
+    right.unshift(el('span', {
+      className: 'meta-text res-info',
+      text: 'Results from backup ' + formatDate(res.importedAt) + ' · ' + done + ' of ' + plural(exportedWorkoutCount(program), 'workout')
+    }));
+  }
   header.appendChild(el('div', { className: 'header-buttons' }, right));
 }
 
@@ -3338,6 +3579,7 @@ function inWeeksRow(workout, ex) {
 function renderDetail() {
   var box = document.getElementById('detail');
   var scrollTop = box.scrollTop;
+  if (resultsView) { renderResultDetail(box); return; }
   var found = findSelected();
   if (!found) {
     selected = null;
@@ -3671,6 +3913,8 @@ function renderGrid() {
   var grid = document.getElementById('grid');
   closeAddMenu();
   grid.textContent = '';
+  if (resultsView && programResults(program)) { renderResultsGrid(grid); return; }
+  resultsView = false;
 
   var headRow = el('tr');
   for (var w = 0; w < program.weeks; w++) {
@@ -3743,6 +3987,297 @@ function renderGrid() {
   }
 }
 
+/* ==========================================================================
+   SHOW RESULTS (Phase 4): the grid read-only, with GymLog's results under each prescription.
+   Mockup: docs/mockups/Program Builder Results in the Grid - Round 2.html. Every cell lines up the
+   same columns (Sets × reps · kg · RPE · %1RM) in rows Rx, Start (only when it differs from Rx) and
+   Done. Colours: ok = matches, chg = changed on the day, new = new information, miss = skipped.
+   ========================================================================== */
+
+var resultsView = false;   // the Show results switch (screen state, not saved)
+var resultSel = null;      // the clicked cell: { wi, exId, k, week }
+
+function exportedWorkoutCount(prog) { return buildGymLogFile(prog).workouts.length; }
+function resultsDoneCount(res) {
+  var seen = {};
+  Object.keys(res.workouts).forEach(function (id) { var r = res.workouts[id].ref; seen[r.week + ':' + r.workout] = true; });
+  return Object.keys(seen).length;
+}
+// Every result of one week (0-based) of one workout, the latest first.
+function resultAttempts(week, workoutId) {
+  var res = programResults(program);
+  if (!res) return [];
+  return Object.keys(res.workouts).map(function (id) { return res.workouts[id]; }).filter(function (w) {
+    return w.ref.week === week + 1 && w.ref.workout === workoutId;
+  }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.seq - a.seq; });
+}
+
+// The prescription of a set group in the numbers GymLog gets (see gymlogExerciseEntry).
+function rxValues(g) {
+  return {
+    sets: g.sets, reps: g.reps, repsTxt: repsText(g), kg: gymlogWeight(g),
+    rpe: g.loadType === 'rpe' ? g.load : g.rpe, pct: g.loadType === 'pct' ? g.load : null, rest: g.rest
+  };
+}
+// GymLog saves a blank weight as 0: the same as no weight here.
+function resKg(v) { return v === null || v === 0 ? null : v; }
+function sameNum(a, b) { return (a === null && b === null) || (a !== null && b !== null && Math.abs(a - b) < 1e-6); }
+function cmpClass(base, v, kind) {
+  if (v === null && base === null) return '';
+  if (base === null) return kind === 'rpe' ? 'dim' : 'new';
+  if (v === null) return 'chg';
+  return sameNum(base, v) ? 'ok' : 'chg';
+}
+function findRef(list, exId, k) {
+  if (!list) return null;
+  for (var i = 0; i < list.length; i++) {
+    var r = list[i].ref;
+    if (r && r.exercise === exId && r.group === k) return list[i];
+  }
+  return null;
+}
+
+// What one attempt says about set group k of an exercise.
+function attemptCell(att, ex, k, rx) {
+  var plan = att.plan ? findRef(att.plan, ex.id, k) : null;
+  var done = findRef(att.actual, ex.id, k);
+  var base = plan ? { sets: plan.sets, reps: plan.reps, kg: resKg(plan.weight), rpe: plan.rpe }
+                  : { sets: rx.sets, reps: rx.reps, kg: rx.kg, rpe: rx.rpe };
+  var startDiff = !!plan && !(sameNum(plan.sets, rx.sets) && sameNum(plan.reps, rx.reps) && sameNum(resKg(plan.weight), rx.kg) && sameNum(plan.rpe, rx.rpe));
+  var state = !done ? 'skipped' : done.name !== (plan ? plan.name : ex.name) ? 'swap' : 'done';
+  return { att: att, plan: plan, done: done, base: base, startDiff: startDiff, state: state };
+}
+
+function rcell(text, cls) { return el('td', { className: cls || null, text: text }); }
+function kgText(v) { return v === null ? '–' : formatNum(v); }
+function numText(v) { return v === null ? '' : formatNum(v); }
+function setsRepsTd(sets, reps, sCls, rCls) {
+  return el('td', null, [
+    el('span', { className: sCls || null, text: sets === null ? '–' : formatNum(sets) }),
+    document.createTextNode(' × '),
+    el('span', { className: rCls || null, text: reps === null ? '–' : formatNum(reps) })
+  ]);
+}
+function rtRow(label, cells) { return el('tr', null, [rcell(label, 'l')].concat(cells)); }
+function rtWide(label, text, cls) { return el('tr', null, [rcell(label, 'l'), el('td', { className: 'wide ' + (cls || ''), colspan: '4', text: text })]); }
+function rtTable(rows, head) {
+  return el('table', { className: 'rt' + (head ? ' rt-head' : '') }, [
+    el('colgroup', null, [el('col', { className: 'c-l' }), el('col', { className: 'c-sr' }), el('col', { className: 'c-kg' }), el('col', { className: 'c-rpe' }), el('col')])
+  ].concat(rows));
+}
+function rxRow(rx) {
+  return rtRow('Rx', [rcell(rx.sets + ' × ' + rx.repsTxt), rcell(kgText(rx.kg), rx.kg === null ? 'dim' : ''), rcell(numText(rx.rpe)), rcell(rx.pct === null ? '' : formatNum(rx.pct) + '%', 'dim')]);
+}
+function startRow(rx, plan) {
+  var kg = resKg(plan.weight);
+  return rtRow('Start', [
+    setsRepsTd(plan.sets, plan.reps, sameNum(plan.sets, rx.sets) ? '' : 'new', sameNum(plan.reps, rx.reps) ? '' : 'new'),
+    rcell(kgText(kg), sameNum(kg, rx.kg) ? (kg === null ? 'dim' : '') : 'new'),
+    rcell(numText(plan.rpe), sameNum(plan.rpe, rx.rpe) ? '' : 'new'), rcell('')
+  ]);
+}
+// The Done row(s): the main line, then a line for each set group added in GymLog.
+function doneRows(c, label) {
+  var d = c.done, b = c.base, rows = [];
+  var kg = resKg(d.weight);
+  rows.push(rtRow(label, [
+    setsRepsTd(d.sets, d.reps, cmpClass(b.sets, d.sets), cmpClass(b.reps, d.reps)),
+    rcell(kgText(kg), kg === null && b.kg === null ? 'dim' : cmpClass(b.kg, kg)),
+    rcell(numText(d.rpe), cmpClass(b.rpe, d.rpe, 'rpe')), rcell('')
+  ]));
+  (d.extraGroups || []).forEach(function (g) {
+    rows.push(rtRow('', [setsRepsTd(g.sets, g.reps, 'chg', 'chg'), rcell(kgText(resKg(g.weight)), 'chg'), rcell(''), rcell('')]));
+  });
+  return rows;
+}
+// The rows of one attempt under its Rx (and Start) rows.
+function attemptRows(c) {
+  if (c.state === 'skipped') return [rtWide('Done', 'Skipped', 'miss')];
+  if (c.state === 'swap') return [rtWide('Done', '⇄ ' + c.done.name, 'chg')].concat(doneRows(c, ''));
+  return doneRows(c, 'Done');
+}
+
+function isResultSel(wi, exId, week) {
+  return !!resultSel && resultSel.wi === wi && resultSel.exId === exId && resultSel.week === week;
+}
+
+// One exercise in a results cell: its name, then per set group the Rx, Start and Done rows.
+function renderResultBox(workout, wi, week, ex, ks) {
+  var entry = ex.weeks[week];
+  if (!entry.included) return null;
+  ks = ks.filter(function (k) { return !!entry.groups[k]; });
+  if (ks.length === 0) return null;
+  var atts = resultAttempts(week, workout.id);
+  var box = el('div', { className: 'ex clickable' + (isResultSel(wi, ex.id, week) ? ' selected' : ''), role: 'button', tabindex: '0' }, [
+    el('div', { className: 'ex-top' }, [el('span', { className: 'ex-name', text: ex.name })])
+  ]);
+  ks.forEach(function (k) {
+    var rx = rxValues(entry.groups[k]);
+    var rows = [rxRow(rx)];
+    if (atts.length === 0) rows.push(rtWide('Done', 'not yet', 'dim'));
+    else {
+      var c = attemptCell(atts[0], ex, k, rx);
+      if (c.startDiff) rows.push(startRow(rx, c.plan));
+      rows = rows.concat(attemptRows(c));
+    }
+    box.appendChild(el('div', { className: 'rgrp' }, [rtTable(rows)]));
+  });
+  var choose = function () { resultSel = { wi: wi, exId: ex.id, k: ks[0], week: week }; render(); };
+  box.addEventListener('click', choose);
+  box.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(); } });
+  return box;
+}
+
+// Exercises done in a workout that are not in the program (added on the day, or since deleted here).
+function addedExercises(workout, week) {
+  var atts = resultAttempts(week, workout.id);
+  if (atts.length === 0) return [];
+  return atts[0].actual.filter(function (e) {
+    return !e.ref || !workout.exercises.some(function (x) { return x.id === e.ref.exercise; });
+  });
+}
+
+function renderResultsGrid(grid) {
+  var headRow = el('tr');
+  var flagText = { deload: 'Deload', test: 'Test', comp: 'Competition' };
+  for (var w = 0; w < program.weeks; w++) {
+    var f = program.weekFlags[w];
+    headRow.appendChild(el('th', null, [el('div', { className: 'th-in' }, [
+      el('span', { text: 'Week ' + (w + 1) }),
+      f ? el('span', { className: 'flag-name flag-' + f, text: flagText[f] }) : el('span')
+    ])]));
+  }
+  var body = el('tbody');
+  program.workouts.forEach(function (workout, wi) {
+    body.appendChild(el('tr', { className: 'band-row' }, [el('td', { colspan: String(program.weeks) }, [
+      el('div', { className: 'band' }, [el('span', { className: 't', text: 'Workout ' + (wi + 1) }), el('span', { className: 'dim band-desc', text: workout.description })])
+    ])]));
+    var removed = [];
+    for (var week = 0; week < program.weeks; week++) removed.push(workoutRemovedInWeek(workout, week));
+    // Column names once per workout, lined up with the columns of every cell.
+    var head = el('tr', { className: 'slot first rt-headrow' });
+    for (var hw = 0; hw < program.weeks; hw++) {
+      head.appendChild(el('td', { className: 'cell' + (hw === 0 ? ' c0' : '') }, removed[hw] ? [] : [
+        rtTable([rtRow('', [rcell('Sets × reps'), rcell('kg'), rcell('RPE'), rcell('%1RM')])], true)
+      ]));
+    }
+    body.appendChild(head);
+    workoutSlots(workout).forEach(function (slot, i) {
+      var row = el('tr', { className: 'slot' });
+      for (var wk = 0; wk < program.weeks; wk++) {
+        var cell = el('td', { className: 'cell' + (wk === 0 ? ' c0' : '') });
+        if (removed[wk]) {
+          if (i === 0) cell.appendChild(el('div', { className: 'gone', text: 'No workout this week' }));
+        } else if (slot.type === 'run') {
+          var box = renderResultBox(workout, wi, wk, slot.ex, slot.ks);
+          if (box) cell.appendChild(box);
+          if (isResultSel(wi, slot.ex.id, wk)) cell.className += ' sel';
+        } else {
+          var a = renderResultBox(workout, wi, wk, slot.members[0].ex, [slot.members[0].k]);
+          var b = renderResultBox(workout, wi, wk, slot.members[1].ex, [slot.members[1].k]);
+          if (a && b) cell.appendChild(el('div', { className: 'ss-block' }, [a, b]));
+          else { if (a) cell.appendChild(a); if (b) cell.appendChild(b); }
+        }
+        row.appendChild(cell);
+      }
+      body.appendChild(row);
+    });
+    // "Added on the day": only when some week has one.
+    var added = [];
+    for (var aw = 0; aw < program.weeks; aw++) added.push(removed[aw] ? [] : addedExercises(workout, aw));
+    if (added.some(function (l) { return l.length > 0; })) {
+      var addRow = el('tr', { className: 'slot' });
+      added.forEach(function (list, wk) {
+        addRow.appendChild(el('td', { className: 'cell' + (wk === 0 ? ' c0' : '') }, list.length === 0 ? [] : [
+          el('div', { className: 'ex added-box' }, [el('div', { className: 'ex-top' }, [el('span', { className: 'ex-name new', text: 'Added on the day' })])].concat(list.map(function (e) {
+            return rtTable([rtWide('', e.name, 'new'), rtRow('Done', [
+              setsRepsTd(e.sets, e.reps, 'new', 'new'), rcell(kgText(resKg(e.weight)), 'new'), rcell(numText(e.rpe), 'new'), rcell('')
+            ])]);
+          })))
+        ]));
+      });
+      body.appendChild(addRow);
+    }
+  });
+  grid.appendChild(el('table', { className: 'grid results', style: '--n:' + program.weeks }, [el('thead', null, [headRow]), body]));
+}
+
+function restText(sec) {
+  if (sec === null || sec === undefined) return '';
+  var s = Math.round(sec);
+  return Math.floor(s / 60) + ':' + pad2(s % 60);
+}
+function isoToDmy(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+  return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
+}
+
+// The panel for a clicked results cell: Rx, Start and Done with rest, the note, earlier attempts.
+function renderResultDetail(box) {
+  var workout = resultSel ? program.workouts[resultSel.wi] : null;
+  var ex = workout ? findById(workout.exercises, resultSel.exId) : null;
+  var entry = ex ? ex.weeks[resultSel.week] : null;
+  var g = entry && entry.included ? entry.groups[resultSel.k] : null;
+  if (!g) { resultSel = null; box.hidden = true; box.textContent = ''; return; }
+  box.hidden = false;
+  box.textContent = '';
+  var rx = rxValues(g);
+  var atts = resultAttempts(resultSel.week, workout.id);
+  box.appendChild(el('div', { className: 'ph' }, [
+    el('div', { className: 't' }, [
+      el('b', { text: ex.name + ' · Week ' + (resultSel.week + 1) }),
+      el('span', { text: 'Workout ' + (resultSel.wi + 1) + (atts.length ? ' · ' + (atts.length > 1 ? 'latest: ' : 'done ') + isoToDmy(atts[0].date) + (atts.length > 1 ? ' (redo)' : '') : ' · not done yet') })
+    ]),
+    iconButton('close', 'Close', function () { resultSel = null; render(); })
+  ]));
+  var head = el('tr', null, [el('th'), el('th', { text: 'Sets × reps' }), el('th', { text: 'kg' }), el('th', { text: 'RPE' }), el('th', { text: 'Rest' })]);
+  function doneTr(label, c) {
+    if (c.state === 'skipped') return [el('tr', null, [rcell(label, 'dim'), el('td', { colspan: '4', className: 'miss', text: 'Skipped' })])];
+    var d = c.done, out = [];
+    if (c.state === 'swap') out.push(el('tr', null, [rcell(label, 'dim'), el('td', { colspan: '4', className: 'chg', text: '⇄ ' + d.name })]));
+    var kg = resKg(d.weight);
+    out.push(el('tr', null, [rcell(c.state === 'swap' ? '' : label, 'dim'),
+      setsRepsTd(d.sets, d.reps, cmpClass(c.base.sets, d.sets), cmpClass(c.base.reps, d.reps)),
+      rcell(kgText(kg), kg === null && c.base.kg === null ? 'dim' : cmpClass(c.base.kg, kg)),
+      rcell(numText(d.rpe), cmpClass(c.base.rpe, d.rpe, 'rpe')),
+      rcell(restText(d.rest), cmpClass(c.plan ? c.plan.rest : rx.rest, d.rest) === 'chg' ? 'chg' : '')]));
+    (d.extraGroups || []).forEach(function (x) {
+      out.push(el('tr', null, [rcell(''), setsRepsTd(x.sets, x.reps, 'chg', 'chg'), rcell(kgText(resKg(x.weight)), 'chg'), rcell(''), rcell('')]));
+    });
+    return out;
+  }
+  var rows = [head, el('tr', null, [rcell('Rx', 'dim'), rcell(rx.sets + ' × ' + rx.repsTxt), rcell(kgText(rx.kg) + (rx.pct !== null ? ' (' + formatNum(rx.pct) + '%)' : '')), rcell(numText(rx.rpe) || '–'), rcell(restText(rx.rest))])];
+  var latest = atts.length ? attemptCell(atts[0], ex, resultSel.k, rx) : null;
+  if (latest) {
+    if (latest.plan) {
+      rows.push(latest.startDiff
+        ? el('tr', null, [rcell('Start', 'dim'), setsRepsTd(latest.plan.sets, latest.plan.reps), rcell(kgText(resKg(latest.plan.weight))), rcell(numText(latest.plan.rpe) || '–'), rcell(restText(latest.plan.rest))])
+        : el('tr', null, [rcell('Start', 'dim'), el('td', { colspan: '4', className: 'dim', text: 'same as Rx' })]));
+    } else {
+      rows.push(el('tr', null, [rcell('Start', 'dim'), el('td', { colspan: '4', className: 'dim', text: 'not recorded (finished before GymLog v79)' })]));
+    }
+    rows = rows.concat(doneTr('Done', latest));
+  }
+  box.appendChild(el('div', { className: 'ps' }, [el('table', { className: 'pt' }, rows)]));
+  function notesOf(c) {
+    var bits = [];
+    if (c.done && c.done.notes && c.done.notes !== (c.plan ? c.plan.notes : '')) bits.push(el('div', { className: 'note' }, [document.createTextNode('Note: '), el('i', { text: c.done.notes })]));
+    if (c.att.comment) bits.push(el('div', { className: 'note' }, [document.createTextNode('Workout comment: '), el('i', { text: c.att.comment })]));
+    return bits;
+  }
+  if (latest) notesOf(latest).forEach(function (n) { box.appendChild(n); });
+  if (atts.length > 1) {
+    var older = el('div', { className: 'ps' }, [el('div', { className: 'ps-head' }, [el('b', { text: atts.length > 2 ? 'Earlier attempts' : 'Earlier attempt' })])]);
+    atts.slice(1).forEach(function (att) {
+      var c = attemptCell(att, ex, resultSel.k, rx);
+      older.appendChild(el('div', { className: 'dim', text: isoToDmy(att.date) }));
+      older.appendChild(el('table', { className: 'pt' }, doneTr('Done', c)));
+      notesOf(c).forEach(function (n) { older.appendChild(n); });
+    });
+    box.appendChild(older);
+  }
+}
+
 function render() {
   closeMenu();
   var header = document.getElementById('header');
@@ -3808,6 +4343,7 @@ function plural(n, word) {
 function duplicateProgram(entry) {
   var copy = deepCopy(entry.program);
   copy.name = (entry.program.name + ' copy').slice(0, 200);
+  delete copy.resultsId;   // a copy gets its own at its first Export for GymLog
   var added = addProgramEntry(copy, entry.kind);
   added.note = entry.note;
   libSel = { type: 'entry', id: added.id };
@@ -3821,6 +4357,7 @@ function duplicateProgram(entry) {
 function stripAthlete(prog) {
   prog.source = null;
   prog.profileUsed = null;
+  delete prog.resultsId;   // results belong to the athlete's program, never to a template
   eachGroup(prog, function (g) { g.kg = null; });
 }
 
@@ -4149,12 +4686,14 @@ function renderLibrary() {
   var listScroll = oldList ? oldList.scrollTop : 0;
   var detScroll = oldDet ? oldDet.scrollTop : 0;
   box.textContent = '';
-  // "Import" opens a menu with the three kinds of file that the builder can read.
+  // "Import" opens a menu with the kinds of file that the builder can read (a GymLog backup twice: its
+  // Exercise List, and the results of programs exported from here).
   var importBtn = el('button', { text: 'Import', 'aria-haspopup': 'menu' });
   importBtn.addEventListener('click', function () {
     openMenu(importBtn, [
       { text: 'Import program file', onClick: importProgramFile },
       { text: 'Import exercise list', onClick: loadExerciseListFile },
+      { text: 'Import GymLog results', onClick: importGymLogResults },
       { text: 'Restore backup', onClick: importEverything }
     ]);
   });

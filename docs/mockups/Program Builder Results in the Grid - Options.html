@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Builder Results Grid - Options</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0B0D0C; --surface: #161917; --raised: #1E2220; --line: #2A2F2B; --hair: #1F2421;
+    --control: #626A63; --text: #EDEEEA; --text-dim: #8C948C; --accent: #C6FF3D;
+    --accent-tint: #232A1A; --accent-line: #3B4A1C; --danger: #E05C4E; --warn: #E8B04A;
+    --warn-tint: #1D1810; --info: #8FC7FF;
+    --f-xs: 12px; --f-sm: 13px; --f-md: 14px; --f-lg: 16px; --f-xl: 20px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); min-width: 1180px;
+    font: 400 var(--f-md)/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-variant-numeric: tabular-nums; }
+  b { font-weight: 600; }
+  .intro { padding: 24px 32px 8px; max-width: 1100px; }
+  .intro h1 { font-size: var(--f-xl); margin: 0 0 8px; }
+  .intro p { color: var(--text-dim); margin: 4px 0; }
+  .intro ul { color: var(--text-dim); margin: 8px 0 0; padding-left: 20px; }
+  .option { border-top: 1px solid var(--line); margin-top: 24px; }
+  .option > h2 { font-size: var(--f-lg); margin: 20px 32px 4px; }
+  .option > p.how { margin: 0 32px 12px; color: var(--text-dim); max-width: 1000px; }
+
+  /* editor header, as in the builder */
+  .hdr { display: flex; align-items: center; gap: 16px; padding: 10px 32px; border-bottom: 1px solid var(--line); }
+  .hdr .back { color: var(--text-dim); }
+  .hdr .name { font-size: var(--f-lg); font-weight: 600; }
+  .hdr .facts { color: var(--text-dim); font-size: var(--f-sm); }
+  .hdr .sp { flex: 1; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; font-size: var(--f-sm); }
+  .switch .tr { width: 32px; height: 18px; border-radius: 9px; background: var(--accent); position: relative; }
+  .switch .tr::after { content: ""; position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--bg); }
+  .imported { color: var(--text-dim); font-size: var(--f-xs); }
+  .btn { border: 1px solid var(--control); border-radius: 8px; padding: 6px 12px; font-size: var(--f-sm); color: var(--text-dim); }
+
+  /* grid */
+  .wrap { display: flex; }
+  table.grid { border-collapse: collapse; width: 100%; }
+  .grid th, .grid td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--hair); }
+  .grid thead th { font-size: var(--f-xs); color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--line); }
+  .grid th.exh, .grid td.exn { width: 190px; padding-left: 32px; }
+  .grid td.exn { font-weight: 600; }
+  .grid td.wk { width: 235px; }
+  .band td { padding: 14px 12px 6px 32px; border-bottom: 1px solid var(--line); }
+  .band .t { font-weight: 600; } .band .d { color: var(--text-dim); margin-left: 10px; }
+  .flag { color: var(--warn); font-size: var(--f-xs); margin-left: 6px; text-transform: none; letter-spacing: 0; }
+  .rx { color: var(--text); }
+  .dim { color: var(--text-dim); }
+  .lbl { display: inline-block; width: 38px; font-size: var(--f-xs); color: var(--text-dim); }
+  .ln { font-size: var(--f-sm); white-space: nowrap; }
+  .ok { color: var(--accent); }
+  .chg { color: var(--warn); }
+  .new { color: var(--info); }
+  .miss { color: var(--danger); }
+  .cnt { font-size: var(--f-xs); color: var(--text-dim); border: 1px solid var(--control); border-radius: 4px; padding: 0 4px; margin-left: 6px; }
+  .added td.exn { font-weight: 400; font-style: italic; color: var(--info); }
+  .muted .rx, .muted td.exn { opacity: .55; }
+  .sel { background: var(--accent-tint); box-shadow: inset 2px 0 0 var(--accent); }
+  .ex-sub { display: block; font-weight: 400; font-size: var(--f-xs); color: var(--text-dim); }
+
+  /* option C mini table */
+  .mt { border-collapse: collapse; font-size: var(--f-sm); }
+  .mt td { padding: 0 8px 0 0; border: 0; white-space: nowrap; }
+  .mt td:first-child { font-size: var(--f-xs); color: var(--text-dim); width: 38px; }
+
+  /* option B side panel */
+  .panel { width: 330px; flex: none; border-left: 1px solid var(--line); padding: 16px 20px; }
+  .panel h3 { margin: 0 0 2px; font-size: var(--f-lg); }
+  .panel .sub { color: var(--text-dim); font-size: var(--f-sm); margin-bottom: 14px; }
+  .panel table { border-collapse: collapse; width: 100%; font-size: var(--f-sm); }
+  .panel th { text-align: left; font-size: var(--f-xs); color: var(--text-dim); font-weight: 600; padding: 4px 6px 4px 0; border-bottom: 1px solid var(--line); }
+  .panel td { padding: 6px 6px 6px 0; border-bottom: 1px solid var(--hair); }
+  .panel .note { color: var(--text-dim); font-size: var(--f-sm); margin-top: 12px; }
+  .panel .att { margin-top: 14px; font-size: var(--f-sm); }
+  .panel .att div { padding: 4px 0; border-bottom: 1px solid var(--hair); }
+
+  .legend { margin: 6px 32px 0; font-size: var(--f-xs); color: var(--text-dim); display: flex; gap: 18px; }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Program Builder: results in the grid (options)</h1>
+  <p>Example: <b>Block 2 - Strength</b> for Alex (example athlete), weeks 1 to 3 done in GymLog, week 4 (deload) not yet. Squat at 75–85&nbsp;% of 180&nbsp;kg, Bench at RPE&nbsp;8 with no kg.</p>
+  <p>Three layers: <b>Rx</b> = the Builder's prescription · <b>Start</b> = GymLog's plan at Start (only differs when you changed something before starting) · <b>Done</b> = what you logged.</p>
+  <ul>
+    <li>Every option shows: as planned (Squat W1), missed reps (Squat W2), weight lowered before Start (Squat W3), RPE-only work getting kg (Bench), higher RPE than the target (Bench W3), a swap (RDL W2), a skip (Pull Ups W3), an exercise added on the day (Face Pulls W3), a repeat (D1 W1 ×2), and a week not done yet (W4).</li>
+    <li>"Show results" is on, so the grid is read-only.</li>
+  </ul>
+</div>
+
+<!-- ======================= OPTION A ======================= -->
+<section class="option">
+  <h2>Option A: lines under the prescription</h2>
+  <p class="how">The prescription stays on top. A <b>Start</b> line appears only when it differs from Rx. A <b>Done</b> line is always shown: a green ✓ when it matches Start, otherwise the logged values with the changed parts in amber. Everything readable without clicking; cells get one or two lines taller.</p>
+  <div class="hdr"><span class="back">‹ Library</span><span class="name">Block 2 - Strength</span><span class="facts">Alex · 4 weeks · 2 workouts a week</span><span class="sp"></span><span class="imported">Results from backup 05/12/2026 · 6 of 8 workouts</span><span class="switch"><span class="tr"></span>Show results</span><span class="btn">⋯</span></div>
+  <table class="grid">
+    <thead><tr><th class="exh">Exercise</th><th>Week 1</th><th>Week 2</th><th>Week 3</th><th>Week 4 <span class="flag">Deload</span></th></tr></thead>
+    <tbody>
+      <tr class="band"><td colspan="5"><span class="t">Workout 1</span><span class="d">Squat + Heavy Bench</span></td></tr>
+      <tr><td class="exn">Back Squat</td>
+        <td class="wk"><div class="rx ln">4 × 5 · 75% · 135 kg</div><div class="ln"><span class="lbl">Done</span><span class="ok">✓ as planned</span> <span class="dim">RPE 7</span><span class="cnt">×2</span></div></td>
+        <td class="wk"><div class="rx ln">4 × 5 · 80% · 145 kg</div><div class="ln"><span class="lbl">Done</span><span class="chg">3</span> × 5 · 145 kg</div><div class="ln"><span class="lbl"></span><span class="chg">1 × 3</span> · 145 kg · RPE <span class="chg">9</span></div></td>
+        <td class="wk"><div class="rx ln">4 × 5 · 85% · 152.5 kg</div><div class="ln"><span class="lbl">Start</span>4 × 5 · <span class="new">150 kg</span></div><div class="ln"><span class="lbl">Done</span><span class="ok">✓ as started</span> <span class="dim">RPE 8</span></div></td>
+        <td class="wk"><div class="rx ln">3 × 5 · 70% · 125 kg</div><div class="ln dim"><span class="lbl">Done</span>not yet</div></td></tr>
+      <tr><td class="exn">Bench Press</td>
+        <td class="wk"><div class="rx ln">3 × 5 · RPE 8</div><div class="ln"><span class="lbl">Done</span>3 × 5 · <span class="new">92.5 kg</span> · RPE 8</div></td>
+        <td class="wk"><div class="rx ln">3 × 5 · RPE 8</div><div class="ln"><span class="lbl">Done</span>3 × 5 · <span class="new">95 kg</span> · RPE 8</div></td>
+        <td class="wk"><div class="rx ln">3 × 4 · RPE 8</div><div class="ln"><span class="lbl">Done</span>3 × 4 · <span class="new">97.5 kg</span> · RPE <span class="chg">9</span></div></td>
+        <td class="wk"><div class="rx ln">3 × 5 · RPE 6</div><div class="ln dim"><span class="lbl">Done</span>not yet</div></td></tr>
+      <tr><td class="exn">Pull Ups</td>
+        <td class="wk"><div class="rx ln">3 × 8</div><div class="ln"><span class="lbl">Done</span><span class="ok">✓ as planned</span></div></td>
+        <td class="wk"><div class="rx ln">3 × 8</div><div class="ln"><span class="lbl">Done</span>3 × <span class="chg">7</span></div></td>
+        <td class="wk"><div class="rx ln">3 × 8</div><div class="ln"><span class="lbl">Done</span><span class="miss">Skipped</span></div></td>
+        <td class="wk"><div class="rx ln">2 × 8</div><div class="ln dim"><span class="lbl">Done</span>not yet</div></td></tr>
+      <tr class="added"><td class="exn">Added on the day</td>
+        <td class="wk"></td><td class="wk"></td>
+        <td class="wk"><div class="ln new">Face Pulls · 3 × 15 · 15 kg</div></td><td class="wk"></td></tr>
+
+      <tr class="band"><td colspan="5"><span class="t">Workout 2</span><span class="d">Deadlift + Volume Bench</span></td></tr>
+      <tr><td class="exn">Romanian Deadlift</td>
+        <td class="wk"><div class="rx ln">3 × 8 · 100 kg</div><div class="ln"><span class="lbl">Done</span><span class="ok">✓ as planned</span></div></td>
+        <td class="wk"><div class="rx ln">3 × 8 · 105 kg</div><div class="ln"><span class="lbl">Done</span><span class="chg">⇄ Good Mornings</span></div><div class="ln"><span class="lbl"></span>3 × 8 · <span class="chg">60 kg</span></div></td>
+        <td class="wk"><div class="rx ln">3 × 8 · 110 kg</div><div class="ln"><span class="lbl">Done</span><span class="ok">✓ as planned</span></div></td>
+        <td class="wk"><div class="rx ln">2 × 8 · 90 kg</div><div class="ln dim"><span class="lbl">Done</span>not yet</div></td></tr>
+    </tbody>
+  </table>
+  <div class="legend"><span><span class="ok">green</span> matches</span><span><span class="chg">amber</span> changed on the day</span><span><span class="new">blue</span> new information (kg for an RPE set, a change before Start, an added exercise)</span><span><span class="miss">red</span> skipped</span></div>
+</section>
+
+<!-- ======================= OPTION B ======================= -->
+<section class="option">
+  <h2>Option B: one result line, details on click</h2>
+  <p class="how">Cells stay almost as small as today: the prescription and one short result line (✓, or a compact summary in amber). A small dot marks a change before Start. Click a cell to see all three layers, and every attempt of a repeated workout, in the panel on the right (the panel the editor already uses for exercise settings).</p>
+  <div class="hdr"><span class="back">‹ Library</span><span class="name">Block 2 - Strength</span><span class="facts">Alex · 4 weeks · 2 workouts a week</span><span class="sp"></span><span class="imported">Results from backup 05/12/2026 · 6 of 8 workouts</span><span class="switch"><span class="tr"></span>Show results</span><span class="btn">⋯</span></div>
+  <div class="wrap">
+  <table class="grid">
+    <thead><tr><th class="exh">Exercise</th><th>Week 1</th><th>Week 2</th><th>Week 3</th><th>Week 4 <span class="flag">Deload</span></th></tr></thead>
+    <tbody>
+      <tr class="band"><td colspan="5"><span class="t">Workout 1</span><span class="d">Squat + Heavy Bench</span></td></tr>
+      <tr><td class="exn">Back Squat</td>
+        <td class="wk"><div class="rx ln">4 × 5 · 75% · 135 kg</div><div class="ln ok">✓<span class="cnt">×2</span></div></td>
+        <td class="wk sel"><div class="rx ln">4 × 5 · 80% · 145 kg</div><div class="ln chg">3 × 5 + 1 × 3 · RPE 9</div></td>
+        <td class="wk"><div class="rx ln">4 × 5 · 85% · 152.5 kg</div><div class="ln"><span class="ok">✓</span> <span class="new">● 150 kg at Start</span></div></td>
+        <td class="wk"><div class="rx ln">3 × 5 · 70% · 125 kg</div><div class="ln dim">–</div></td></tr>
+      <tr><td class="exn">Bench Press</td>
+        <td class="wk"><div class="rx ln">3 × 5 · RPE 8</div><div class="ln new">92.5 kg</div></td>
+        <td class="wk"><div class="rx ln">3 × 5 · RPE 8</div><div class="ln new">95 kg</div></td>
+        <td class="wk"><div class="rx ln">3 × 4 · RPE 8</div><div class="ln"><span class="new">97.5 kg</span> · <span class="chg">RPE 9</span></div></td>
+        <td class="wk"><div class="rx ln">3 × 5 · RPE 6</div><div class="ln dim">–</div></td></tr>
+      <tr><td class="exn">Pull Ups</td>
+        <td class="wk"><div class="rx ln">3 × 8</div><div class="ln ok">✓</div></td>
+        <td class="wk"><div class="rx ln">3 × 8</div><div class="ln chg">3 × 7</div></td>
+        <td class="wk"><div class="rx ln">3 × 8</div><div class="ln miss">Skipped</div></td>
+        <td class="wk"><div class="rx ln">2 × 8</div><div class="ln dim">–</div></td></tr>
+      <tr class="added"><td class="exn">Added on the day</td>
+        <td class="wk"></td><td class="wk"></td><td class="wk"><div class="ln new">Face Pulls 3 × 15 · 15 kg</div></td><td class="wk"></td></tr>
+      <tr class="band"><td colspan="5"><span class="t">Workout 2</span><span class="d">Deadlift + Volume Bench</span></td></tr>
+      <tr><td class="exn">Romanian Deadlift</td>
+        <td class="wk"><div class="rx ln">3 × 8 · 100 kg</div><div class="ln ok">✓</div></td>
+        <td class="wk"><div class="rx ln">3 × 8 · 105 kg</div><div class="ln chg">⇄ Good Mornings 60 kg</div></td>
+        <td class="wk"><div class="rx ln">3 × 8 · 110 kg</div><div class="ln ok">✓</div></td>
+        <td class="wk"><div class="rx ln">2 × 8 · 90 kg</div><div class="ln dim">–</div></td></tr>
+    </tbody>
+  </table>
+  <div class="panel">
+    <h3>Back Squat · Week 2</h3>
+    <div class="sub">Workout 1 · done Tue 25/11/2026</div>
+    <table>
+      <tr><th></th><th>Sets × reps</th><th>Load</th><th>RPE</th><th>Rest</th></tr>
+      <tr><td class="dim">Rx</td><td>4 × 5</td><td>80% · 145 kg</td><td>–</td><td>4:00</td></tr>
+      <tr><td class="dim">Start</td><td>4 × 5</td><td>145 kg</td><td>–</td><td>4:00</td></tr>
+      <tr><td class="dim">Done</td><td><span class="chg">3</span> × 5<br><span class="chg">1 × 3</span></td><td>145 kg<br>145 kg</td><td><span class="chg">9</span></td><td><span class="chg">5:00</span></td></tr>
+    </table>
+    <div class="note">Note: “Last set grindy, cut to 3.”</div>
+    <div class="att"><span class="dim">Attempts</span><div>Tue 25/11/2026 · shown</div></div>
+  </div>
+  </div>
+</section>
+
+<!-- ======================= OPTION C ======================= -->
+<section class="option">
+  <h2>Option C: a small Rx / Start / Done table in every cell</h2>
+  <p class="how">Each cell always shows the three layers in aligned rows, so values can be compared straight down. Most complete, but the grid becomes about three times taller, and Start repeats Rx in most cells.</p>
+  <div class="hdr"><span class="back">‹ Library</span><span class="name">Block 2 - Strength</span><span class="facts">Alex · 4 weeks · 2 workouts a week</span><span class="sp"></span><span class="imported">Results from backup 05/12/2026 · 6 of 8 workouts</span><span class="switch"><span class="tr"></span>Show results</span><span class="btn">⋯</span></div>
+  <table class="grid">
+    <thead><tr><th class="exh">Exercise</th><th>Week 1</th><th>Week 2</th><th>Week 3</th><th>Week 4 <span class="flag">Deload</span></th></tr></thead>
+    <tbody>
+      <tr class="band"><td colspan="5"><span class="t">Workout 1</span><span class="d">Squat + Heavy Bench</span></td></tr>
+      <tr><td class="exn">Back Squat</td>
+        <td class="wk"><table class="mt"><tr><td>Rx</td><td>4 × 5</td><td>135 kg</td><td>75%</td></tr><tr><td>Start</td><td>4 × 5</td><td>135 kg</td><td></td></tr><tr><td>Done</td><td class="ok">4 × 5</td><td class="ok">135 kg</td><td class="dim">RPE 7 <span class="cnt">×2</span></td></tr></table></td>
+        <td class="wk"><table class="mt"><tr><td>Rx</td><td>4 × 5</td><td>145 kg</td><td>80%</td></tr><tr><td>Start</td><td>4 × 5</td><td>145 kg</td><td></td></tr><tr><td>Done</td><td class="chg">3 × 5</td><td>145 kg</td><td>RPE <span class="chg">9</span></td></tr><tr><td></td><td class="chg">1 × 3</td><td>145 kg</td><td></td></tr></table></td>
+        <td class="wk"><table class="mt"><tr><td>Rx</td><td>4 × 5</td><td>152.5 kg</td><td>85%</td></tr><tr><td>Start</td><td>4 × 5</td><td class="new">150 kg</td><td></td></tr><tr><td>Done</td><td class="ok">4 × 5</td><td class="ok">150 kg</td><td class="dim">RPE 8</td></tr></table></td>
+        <td class="wk"><table class="mt"><tr><td>Rx</td><td>3 × 5</td><td>125 kg</td><td>70%</td></tr><tr><td>Start</td><td class="dim">–</td><td></td><td></td></tr><tr><td>Done</td><td class="dim">–</td><td></td><td></td></tr></table></td></tr>
+      <tr><td class="exn">Bench Press</td>
+        <td class="wk"><table class="mt"><tr><td>Rx</td><td>3 × 5</td><td class="dim">–</td><td>RPE 8</td></tr><tr><td>Start</td><td>3 × 5</td><td class="dim">–</td><td>RPE 8</td></tr><tr><td>Done</td><td class="ok">3 × 5</td><td class="new">92.5 kg</td><td>RPE 8</td></tr></table></td>
+        <td class="wk"><table class="mt"><tr><td>Rx</td><td>3 × 5</td><td class="dim">–</td><td>RPE 8</td></tr><tr><td>Start</td><td>3 × 5</td><td class="dim">–</td><td>RPE 8</td></tr><tr><td>Done</td><td class="ok">3 × 5</td><td class="new">95 kg</td><td>RPE 8</td></tr></table></td>
+        <td class="wk"><table class="mt"><tr><td>Rx</td><td>3 × 4</td><td class="dim">–</td><td>RPE 8</td></tr><tr><td>Start</td><td>3 × 4</td><td class="dim">–</td><td>RPE 8</td></tr><tr><td>Done</td><td class="ok">3 × 4</td><td class="new">97.5 kg</td><td>RPE <span class="chg">9</span></td></tr></table></td>
+        <td class="wk"><table class="mt"><tr><td>Rx</td><td>3 × 5</td><td class="dim">–</td><td>RPE 6</td></tr><tr><td>Start</td><td class="dim">–</td><td></td><td></td></tr><tr><td>Done</td><td class="dim">–</td><td></td><td></td></tr></table></td></tr>
+      <tr><td class="exn">Pull Ups</td>
+        <td class="wk"><table class="mt"><tr><td>Rx</td><td>3 × 8</td></tr><tr><td>Start</td><td>3 × 8</td></tr><tr><td>Done</td><td class="ok">3 × 8</td></tr></table></td>
+        <td class="wk"><table class="mt"><tr><td>Rx</td><td>3 × 8</td></tr><tr><td>Start</td><td>3 × 8</td></tr><tr><td>Done</td><td class="chg">3 × 7</td></tr></table></td>
+        <td class="wk"><table class="mt"><tr><td>Rx</td><td>3 × 8</td></tr><tr><td>Start</td><td>3 × 8</td></tr><tr><td>Done</td><td class="miss">Skipped</td></tr></table></td>
+        <td class="wk"><table class="mt"><tr><td>Rx</td><td>2 × 8</td></tr><tr><td>Start</td><td class="dim">–</td></tr><tr><td>Done</td><td class="dim">–</td></tr></table></td></tr>
+      <tr class="added"><td class="exn">Added on the day</td>
+        <td class="wk"></td><td class="wk"></td><td class="wk"><table class="mt"><tr><td>Done</td><td class="new">Face Pulls 3 × 15 · 15 kg</td></tr></table></td><td class="wk"></td></tr>
+    </tbody>
+  </table>
+  <p class="how" style="margin-top:8px">(Workout 2 left out here; it follows the same pattern.)</p>
+</section>
+
+<div style="height:48px"></div>
+</body>
+</html>

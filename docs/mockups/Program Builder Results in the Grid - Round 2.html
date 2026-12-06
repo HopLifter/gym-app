@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Builder Results Grid - Round 2</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0B0D0C; --surface: #161917; --raised: #1E2220; --line: #2A2F2B; --hair: #1F2421;
+    --control: #626A63; --text: #EDEEEA; --text-dim: #8C948C; --accent: #C6FF3D;
+    --accent-tint: #232A1A; --danger: #E05C4E; --warn: #E8B04A; --info: #8FC7FF;
+    --f-xs: 12px; --f-sm: 13px; --f-md: 14px; --f-lg: 16px; --f-xl: 20px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); min-width: 1600px;
+    font: 400 var(--f-md)/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-variant-numeric: tabular-nums; }
+  b { font-weight: 600; }
+  .intro { padding: 24px 32px 8px; max-width: 1150px; }
+  .intro h1 { font-size: var(--f-xl); margin: 0 0 8px; }
+  .intro p { color: var(--text-dim); margin: 4px 0; }
+  .intro ul { color: var(--text-dim); margin: 8px 0 0; padding-left: 20px; }
+
+  .hdr { display: flex; align-items: center; gap: 16px; padding: 10px 32px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-top: 16px; }
+  .hdr .back { color: var(--text-dim); }
+  .hdr .name { font-size: var(--f-lg); font-weight: 600; }
+  .hdr .facts { color: var(--text-dim); font-size: var(--f-sm); }
+  .hdr .sp { flex: 1; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; font-size: var(--f-sm); }
+  .switch .tr { width: 32px; height: 18px; border-radius: 9px; background: var(--accent); position: relative; }
+  .switch .tr::after { content: ""; position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--bg); }
+  .imported { color: var(--text-dim); font-size: var(--f-xs); }
+  .btn { border: 1px solid var(--control); border-radius: 8px; padding: 6px 12px; font-size: var(--f-sm); color: var(--text-dim); }
+
+  .wrap { display: flex; align-items: flex-start; }
+  table.grid { border-collapse: collapse; flex: 1; min-width: 1220px; }
+  .grid th, .grid > tbody > tr > td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--hair); }
+  .grid thead th { font-size: var(--f-xs); color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--line); }
+  .grid th.exh, .grid td.exn { width: 180px; padding-left: 32px; }
+  .grid td.exn { font-weight: 600; }
+  .grid td.wk { width: 260px; cursor: pointer; }
+  .grid td.wk:hover { background: var(--raised); }
+  .band td { padding: 14px 12px 6px 32px !important; border-bottom: 1px solid var(--line) !important; }
+  .band .t { font-weight: 600; } .band .d { color: var(--text-dim); margin-left: 10px; }
+  .flag { color: var(--warn); font-size: var(--f-xs); margin-left: 6px; text-transform: none; letter-spacing: 0; }
+  .added td.exn { font-weight: 400; font-style: italic; color: var(--info); }
+  .sel { background: var(--accent-tint) !important; box-shadow: inset 2px 0 0 var(--accent); }
+
+  /* aligned rows inside a cell: label | sets × reps | load | RPE | extra */
+  .mt { border-collapse: collapse; font-size: var(--f-sm); width: 100%; table-layout: fixed; }
+  .mt td { padding: 0; border: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mt col.c-l { width: 40px; } .mt col.c-sr { width: 76px; } .mt col.c-kg { width: 54px; } .mt col.c-rpe { width: 36px; }
+  .mt td.l { font-size: var(--f-xs); color: var(--text-dim); }
+  .mt td.x { color: var(--text-dim); font-size: var(--f-xs); }
+  .mt td.wide { white-space: nowrap; }
+  .dim { color: var(--text-dim); }
+  .ok { color: var(--accent); }
+  .chg { color: var(--warn); }
+  .new { color: var(--info); }
+  .miss { color: var(--danger); }
+  .cnt { font-size: var(--f-xs); color: var(--text-dim); border: 1px solid var(--control); border-radius: 4px; padding: 0 4px; }
+
+  .panel { width: 340px; flex: none; border-left: 1px solid var(--line); padding: 16px 20px; align-self: stretch; }
+  .panel h3 { margin: 0 0 2px; font-size: var(--f-lg); }
+  .panel .sub { color: var(--text-dim); font-size: var(--f-sm); margin-bottom: 14px; }
+  .panel .att { display: flex; gap: 6px; margin-bottom: 12px; font-size: var(--f-sm); }
+  .panel .att span { padding: 3px 8px; border-bottom: 2px solid transparent; color: var(--text-dim); }
+  .panel .att span.on { color: var(--text); border-bottom-color: var(--accent); }
+  .panel table.pt { border-collapse: collapse; width: 100%; font-size: var(--f-sm); }
+  .panel .pt th { text-align: left; font-size: var(--f-xs); color: var(--text-dim); font-weight: 600; padding: 4px 6px 4px 0; border-bottom: 1px solid var(--line); }
+  .panel .pt td { padding: 6px 6px 6px 0; border-bottom: 1px solid var(--hair); vertical-align: top; }
+  .panel .note { color: var(--text-dim); font-size: var(--f-sm); margin-top: 12px; }
+  .panel .note i { color: var(--text); }
+  .legend { margin: 10px 32px 0; font-size: var(--f-xs); color: var(--text-dim); display: flex; gap: 18px; }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Program Builder: results in the grid (round 2)</h1>
+  <p>Chosen: <b>Option A</b> (Start only when it differs, Done always) with <b>aligned columns</b> like Option C, plus <b>Option B's details panel</b> on click.</p>
+  <p>Example: <b>Block 2 - Strength</b> for Alex (example athlete), weeks 1 to 3 done, week 4 (deload) not yet. Squat at 75–85&nbsp;% of 180&nbsp;kg, Bench at RPE&nbsp;8 with no kg.</p>
+  <ul>
+    <li>Every cell lines up the same columns: <b>sets × reps · kg · RPE</b>, then <b>%1RM</b> (filled on the Rx row for % loads).</li>
+    <li>Done values are green when they match, amber where they changed, blue when they are new (kg for an RPE set, a change before Start, an added exercise), red when skipped.</li>
+    <li>Squat · Week 2 is selected: the panel shows all three layers, rest, the note, and the earlier attempt: Week 2 Workout 1 was redone in GymLog (Repeat Workout → "Redo program workout"), so the grid shows the latest attempt and the panel lists the earlier one.</li>
+  </ul>
+</div>
+
+<div class="hdr"><span class="back">‹ Library</span><span class="name">Block 2 - Strength</span><span class="facts">Alex · 4 weeks · 2 workouts a week</span><span class="sp"></span><span class="imported">Results from backup 05/12/2026 · 6 of 8 workouts</span><span class="switch"><span class="tr"></span>Show results</span><span class="btn">⋯</span></div>
+<div class="wrap">
+  <table class="grid" id="grid">
+    <thead><tr><th class="exh">Exercise</th><th>Week 1</th><th>Week 2</th><th>Week 3</th><th>Week 4 <span class="flag">Deload</span></th></tr></thead>
+    <tbody id="body"></tbody>
+  </table>
+  <div class="panel">
+    <h3>Back Squat · Week 2</h3>
+    <div class="sub">Workout 1 · latest: Thu 27/11/2026 (redo)</div>
+    <table class="pt">
+      <tr><th></th><th>Sets × reps</th><th>kg</th><th>RPE</th><th>Rest</th></tr>
+      <tr><td class="dim">Rx</td><td>4 × 5</td><td>145 <span class="dim">(80%)</span></td><td>–</td><td>4:00</td></tr>
+      <tr><td class="dim">Start</td><td colspan="4" class="dim">same as Rx</td></tr>
+      <tr><td class="dim">Done</td><td class="ok">4 × 5</td><td class="ok">145</td><td class="dim">8</td><td>4:00</td></tr>
+    </table>
+    <div class="note">Note: <i>“Much better after a good sleep.”</i></div>
+    <div class="note" style="margin-top:22px;color:var(--text)"><b>Earlier attempt</b> <span class="dim">· Tue 25/11/2026</span></div><table class="pt" style="margin-top:4px"><tr><td class="dim" style="width:44px">Done</td><td><span class="chg">3</span> × 5<br><span class="chg">1 × 3</span></td><td>145<br>145</td><td class="chg">9</td><td class="chg">5:00</td></tr></table><div class="note">Note: <i>“Last set grindy, cut to 3.”</i></div>
+    
+  </div>
+</div>
+<div class="legend"><span><span class="ok">green</span> matches</span><span><span class="chg">amber</span> changed on the day</span><span><span class="new">blue</span> new information</span><span><span class="miss">red</span> skipped</span><span>Start row only when it differs from Rx</span></div>
+<div style="height:48px"></div>
+
+<script>
+// rows: [label, setsReps, kg, rpe, extra] ; a value may be [text, class]
+const R = (sr, kg, rpe, x) => ["Rx", sr, kg, rpe, x];
+const S = (sr, kg, rpe, x) => ["Start", sr, kg, rpe, x];
+const D = (sr, kg, rpe, x) => ["Done", sr, kg, rpe, x];
+const C = (sr, kg, rpe, x) => ["", sr, kg, rpe, x];   // continuation line (second set group)
+const ok = t => [t, "ok"], chg = t => [t, "chg"], nw = t => [t, "new"], dm = t => [t, "dim"];
+const NOT_YET = ["Done", { wide: "not yet", cls: "dim" }];
+const SKIP = ["Done", { wide: "Skipped", cls: "miss" }];
+
+const workouts = [
+  { t: "Workout 1", d: "Squat + Heavy Bench", rows: [
+    { n: "Back Squat", w: [
+      [R("4 × 5", "135", "", "75%"), D(ok("4 × 5"), ok("135"), dm("7"))],
+      [R("4 × 5", "145", "", "80%"), D(ok("4 × 5"), ok("145"), dm("8"))],
+      [R("4 × 5", "152.5", "", "85%"), S("4 × 5", nw("150"), ""), D(ok("4 × 5"), ok("150"), dm("8"))],
+      [R("3 × 5", "125", "", "70%"), NOT_YET]
+    ], sel: 1 },
+    { n: "Bench Press", w: [
+      [R("3 × 5", dm("–"), "8"), D(ok("3 × 5"), nw("92.5"), ok("8"))],
+      [R("3 × 5", dm("–"), "8"), D(ok("3 × 5"), nw("95"), ok("8"))],
+      [R("3 × 4", dm("–"), "8"), D(ok("3 × 4"), nw("97.5"), chg("9"))],
+      [R("3 × 5", dm("–"), "6"), NOT_YET]
+    ]},
+    { n: "Pull Ups", w: [
+      [R("3 × 8", dm("BW"), ""), D(ok("3 × 8"), dm("BW"), "")],
+      [R("3 × 8", dm("BW"), ""), D(["3 × <span class='chg'>7</span>"], dm("BW"), "")],
+      [R("3 × 8", dm("BW"), ""), SKIP],
+      [R("2 × 8", dm("BW"), ""), NOT_YET]
+    ]},
+    { n: "Added on the day", added: true, w: [
+      null, null,
+      [["Done", { wide: "Face Pulls", cls: "new" }], D(nw("3 × 15"), nw("15"), "")],
+      null
+    ]}
+  ]},
+  { t: "Workout 2", d: "Deadlift + Volume Bench", rows: [
+    { n: "Romanian Deadlift", w: [
+      [R("3 × 8", "100", ""), D(ok("3 × 8"), ok("100"), "")],
+      [R("3 × 8", "105", ""), ["Done", { wide: "⇄ Good Mornings", cls: "chg" }], C("3 × 8", chg("60"), "")],
+      [R("3 × 8", "110", ""), D(ok("3 × 8"), ok("110"), "")],
+      [R("2 × 8", "90", ""), NOT_YET]
+    ]},
+    { n: "Bench Press", w: [
+      [R("4 × 8", "80", "", "65%"), D(ok("4 × 8"), ok("80"), dm("7"))],
+      [R("4 × 8", "82.5", "", "67.5%"), D(ok("4 × 8"), ok("82.5"), dm("7"))],
+      [R("4 × 6", "87.5", "", "70%"), S("4 × 6", "87.5", nw("8")), D(ok("4 × 6"), ok("87.5"), ok("8"))],
+      [R("3 × 6", "75", "", "60%"), NOT_YET]
+    ]}
+  ]}
+];
+
+function cellVal(v) {
+  if (v == null || v === "") return "<td></td>";
+  if (Array.isArray(v)) return `<td${v[1] ? ` class="${v[1]}"` : ""}>${v[0]}</td>`;
+  return `<td>${v}</td>`;
+}
+function mini(rows) {
+  if (!rows) return "";
+  let h = `<table class="mt"><colgroup><col class="c-l"><col class="c-sr"><col class="c-kg"><col class="c-rpe"><col></colgroup>`;
+  rows.forEach(r => {
+    const [lbl, a, kg, rpe, x] = r;
+    h += `<tr><td class="l">${lbl}</td>`;
+    if (a && a.wide) { h += `<td colspan="4" class="wide ${a.cls}">${a.wide}</td></tr>`; return; }
+    h += cellVal(a) + cellVal(kg) + (rpe === "" || rpe == null ? "<td></td>" : (Array.isArray(rpe) ? `<td class="${rpe[1]}">${rpe[0]}</td>` : `<td>${rpe}</td>`));
+    h += x && x.cnt ? `<td><span class="cnt">${x.cnt}</span></td>` : `<td class="x">${x || ""}</td>`;
+    h += "</tr>";
+  });
+  return h + "</table>";
+}
+let html = "";
+workouts.forEach(w => {
+  html += `<tr class="band"><td colspan="5"><span class="t">${w.t}</span><span class="d">${w.d}</span></td></tr>`;
+  html += `<tr><td class="exn" style="padding-top:4px;padding-bottom:0"></td>` + [0,1,2,3].map(() =>
+    `<td style="padding-top:4px;padding-bottom:0"><table class="mt"><colgroup><col class="c-l"><col class="c-sr"><col class="c-kg"><col class="c-rpe"><col></colgroup><tr><td></td><td class="x">Sets × reps</td><td class="x">kg</td><td class="x">RPE</td><td class="x">%1RM</td></tr></table></td>`).join("") + "</tr>";
+  w.rows.forEach(r => {
+    html += `<tr${r.added ? ' class="added"' : ""}><td class="exn">${r.n}</td>`;
+    r.w.forEach((c, i) => { html += `<td class="wk${r.sel === i ? " sel" : ""}">${mini(c)}</td>`; });
+    html += "</tr>";
+  });
+});
+document.getElementById("body").innerHTML = html;
+</script>
+</body>
+</html>

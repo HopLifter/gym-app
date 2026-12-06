@@ -5,8 +5,33 @@ section wins over an older one, and the code wins over both. "Live
 setup", "Why these tech choices" and "Known limitations" further down are
 kept current.
 
+## Builder references and Repeat asks (v80, 6 December 2026)
+`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v80`. Spec:
+`docs/specs/Feature Spec 2.1 Program Builder Phase 4 Results.md`
+(section 3). Ships with Program Builder b2. Built and tested in the browser
+(script plus the real Repeat sheet); **not tested on the phone** (see
+ROADMAP.md, "Open user tests").
+
+- **Import keeps `ref`:** `importedWorkoutRef()` / `importedExerciseRef()`
+  copy an optional `ref` from the import file onto the workout
+  (`{ program, week, workout }`) and the exercise (`{ exercise, group }`).
+  Anything in another shape is dropped. Never shown. Change Exercise, set
+  groups, Move and Superset keep the exercise object, so the ref stays;
+  `plan` (1.9) copies it too.
+- **Repeat Workout asks** (`askRepeatKind()`): when the source workout has a
+  `ref`, a sheet offers **Redo Program Workout** (the copy keeps every ref,
+  so the Builder counts it as that program workout and shows the latest
+  attempt) or **Ad-hoc Workout** (every ref dropped). From History (row ⋮,
+  Past Workout ⋮) and from the Queue. A workout without `ref` repeats at
+  once, as before. `repeatWithUndo()` / `repeatQueuedWithUndo()` take a
+  third argument `keepRefs`; `copyWorkoutForQueue(src, keepRefs)`. The copy
+  stays a GymLog ad-hoc workout (`programId: null`) either way.
+- **Tested:** refs kept on import; old files and malformed refs; the sheet
+  (text, Redo, Ad-hoc); no sheet without a ref; the baseline v58 backup
+  restores and repeats as before; no console errors.
+
 ## Planned vs. Actual Tracking (Roadmap 1.9, v79, 6 December 2026)
-`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v79`. Spec:
+`CACHE_NAME` and `APP_VERSION` were `gym-app-cache-v79` (now v80). Spec:
 `docs/specs/Feature Spec 1.9 Planned vs Actual.md`. Built and tested in
 the browser with the baseline backup; awaiting the user's test. Nothing new
 on screen (user decision: the comparison lives in the Program Builder).

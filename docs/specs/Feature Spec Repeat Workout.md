@@ -1,6 +1,6 @@
 # Feature Spec: Repeat Workout
 
-**Status:** Implemented in v76 (27 November 2026); From the Queue implemented in v77 (27 November 2026)
+**Status:** Implemented in v76 (27 November 2026); From the Queue implemented in v77 (27 November 2026). Changed in v79 (copies the plan, 1.9) and v80 (a Program Builder workout asks Redo Program Workout or Ad-hoc Workout; spec "Feature Spec 2.1 Program Builder Phase 4 Results", section 3.2)
 **Roadmap:** section 6, "Repeat a workout"
 **Data model change:** none
 
