@@ -10,7 +10,8 @@ kept current.
 `docs/specs/Feature Spec 2.1 Program Builder Phase 4 Results.md`
 (section 3). Ships with Program Builder b2. Built and tested in the browser
 (script plus the real Repeat sheet); **not tested on the phone** (see
-ROADMAP.md, "Open user tests").
+ROADMAP.md, "Open user tests"). Committed and published on 7 December 2026
+(`ecd3fd2`, with v79 and Builder b2); snapshot `20261207`.
 
 - **Import keeps `ref`:** `importedWorkoutRef()` / `importedExerciseRef()`
   copy an optional `ref` from the import file onto the workout
@@ -33,7 +34,8 @@ ROADMAP.md, "Open user tests").
 ## Planned vs. Actual Tracking (Roadmap 1.9, v79, 6 December 2026)
 `CACHE_NAME` and `APP_VERSION` were `gym-app-cache-v79` (now v80). Spec:
 `docs/specs/Feature Spec 1.9 Planned vs Actual.md`. Built and tested in
-the browser with the baseline backup; awaiting the user's test. Nothing new
+the browser with the baseline backup; awaiting the user's test. Published
+(`a307dc0`); no snapshot of its own (included in `20261207`). Nothing new
 on screen (user decision: the comparison lives in the Program Builder).
 
 - **Data model:** one optional field on a workout, `plan: { takenAt, when,

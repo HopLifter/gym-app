@@ -52,3 +52,11 @@ Only publish when the user says they are happy and asks for it. A request to pub
 - Never force-push, and never rewrite history on `main`.
 - Never put passwords or tokens into any file.
 - Creating a GitHub repo is outward-facing: ask first.
+
+## Closing a session (do this unasked)
+Before saying a session is finished, after any publish or snapshot, check and fix these without waiting for the user to ask:
+1. Each version touched this session has its status line in `PROJECT_SUMMARY.md` / `builder/PROJECT_SUMMARY.md`: tested or not, published (commit hash), snapshot folder name.
+2. `ROADMAP.md`: items and suggested order match what shipped; tests the user still has to do are in section 5, "Open user tests".
+3. Spec statuses in `docs/specs/` match (built, awaiting test, implemented).
+4. `git status` is clean and `main` matches `origin/main`. If step 1 left doc-only changes after the push, tell the user and ask to commit and push them (pushing still needs the user's yes).
+5. Report the result of this checklist in the closing message, including anything still open.
