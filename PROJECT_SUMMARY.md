@@ -5,6 +5,15 @@ section wins over an older one, and the code wins over both. "Live
 setup", "Why these tech choices" and "Known limitations" further down are
 kept current.
 
+## Docs update: 1.10 Missed Reps Logging closed (7 December 2026)
+Decided not to build Roadmap 1.10. Set Groups (1.8) and Planned vs. Actual
+(1.9) already cover it: a missed set is logged by hand as an extra set
+group (after 5, 5, 3: 2 × 5 + 1 × 3), the workout's `plan` keeps the
+target, and the Program Builder's results grid shows the miss. The user
+accepts the few extra taps (missed reps should be rare) and mentions a
+miss in the exercise notes; GymLog shows nothing new. `index.html` and
+`sw.js` are unchanged, so the cache version stays `gym-app-cache-v80`.
+
 ## Builder references and Repeat asks (v80, 6 December 2026)
 `CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v80`. Spec:
 `docs/specs/Feature Spec 2.1 Program Builder Phase 4 Results.md`

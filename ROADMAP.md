@@ -1,7 +1,7 @@
 # GymLog – Future Features & Epics Roadmap
 
 **Status:** Exploratory backlog  
-**Last updated:** 6 December 2026 (v80 + Builder b2: Phase 4 program results built, spec `docs/specs/Feature Spec 2.1 Program Builder Phase 4 Results.md`; "Open user tests" added to section 5; v79: 1.9 Planned vs. Actual Tracking built, spec `docs/specs/Feature Spec 1.9 Planned vs Actual.md`; builder Phase 4 item "Planned vs. actual from GymLog backups" added to Epic 2.1); 2 December 2026 (v78: 1.8 Set Groups and the compact exercise row built, spec `docs/specs/Feature Spec 1.8 Set Groups.md`); 1 December 2026 (1.8 rethought as Set Groups, with a compact exercise row; 1.10 may be covered by it; builder follow-up "Export set groups as one exercise" added to Epic 2.1; mockup `docs/mockups/GymLog Set Groups and Compact Row - Options.html`); 27 November 2026 (v77: Repeat Workout from the Queue; "Usage stats" marked done, v73); 27 November 2026 (v76: "Repeat a workout" built; note added to 1.9); 17 November 2026 (v75: fixes from the v74 phone test; GymLog UI/UX overhaul stops 8 and 9, v73 and v74, epic built; RPE whole numbers in GymLog and the builder; ideas "Get files onto a managed iPhone", "Exercise variants as their own names" and "Repeat a workout" added to section 6); 15 November 2026 (Program Builder UI/UX overhaul; ideas "kg loads from a template" and "the Exercise List as a global list" added to Epic 2.1); 8 November 2026 (Program Builder Phase 2 steps 1 to 4 built; real use starts); 6 November 2026 (Program Builder Phase 2 spec drafted; coach feedback on the Program Builder added to Epic 2.1); 5 November 2026 (Program Builder Phase 1 implemented and moved into this repo; 1.7 implemented, v62; smaller ideas merged in as section 6)  
+**Last updated:** 7 December 2026 (1.10 Missed Reps Logging closed: covered by 1.8 Set Groups and 1.9 Planned vs. Actual, reviewed in the Builder; no GymLog change); 6 December 2026 (v80 + Builder b2: Phase 4 program results built, spec `docs/specs/Feature Spec 2.1 Program Builder Phase 4 Results.md`; "Open user tests" added to section 5; v79: 1.9 Planned vs. Actual Tracking built, spec `docs/specs/Feature Spec 1.9 Planned vs Actual.md`; builder Phase 4 item "Planned vs. actual from GymLog backups" added to Epic 2.1); 2 December 2026 (v78: 1.8 Set Groups and the compact exercise row built, spec `docs/specs/Feature Spec 1.8 Set Groups.md`); 1 December 2026 (1.8 rethought as Set Groups, with a compact exercise row; 1.10 may be covered by it; builder follow-up "Export set groups as one exercise" added to Epic 2.1; mockup `docs/mockups/GymLog Set Groups and Compact Row - Options.html`); 27 November 2026 (v77: Repeat Workout from the Queue; "Usage stats" marked done, v73); 27 November 2026 (v76: "Repeat a workout" built; note added to 1.9); 17 November 2026 (v75: fixes from the v74 phone test; GymLog UI/UX overhaul stops 8 and 9, v73 and v74, epic built; RPE whole numbers in GymLog and the builder; ideas "Get files onto a managed iPhone", "Exercise variants as their own names" and "Repeat a workout" added to section 6); 15 November 2026 (Program Builder UI/UX overhaul; ideas "kg loads from a template" and "the Exercise List as a global list" added to Epic 2.1); 8 November 2026 (Program Builder Phase 2 steps 1 to 4 built; real use starts); 6 November 2026 (Program Builder Phase 2 spec drafted; coach feedback on the Program Builder added to Epic 2.1); 5 November 2026 (Program Builder Phase 1 implemented and moved into this repo; 1.7 implemented, v62; smaller ideas merged in as section 6)  
 **Purpose:** Capture future feature ideas, larger development initiatives (Epics), and their intended value before writing detailed requirements specifications.
 
 ## 1. Individual Features
@@ -108,7 +108,7 @@ Rethought on 1 December 2026: logging each set is more than needed. Programs are
 - **Data:** an optional list of extra groups on an exercise. An exercise without it is saved as today, so old workouts and backups need no migration.
 - Update: Volume, Recent, the progress screen (the heaviest group), condensed History, Export Gym Log, Repeat Workout.
 - Not in this step: the import format. Builder files still bring each group as its own exercise entry (see "Export set groups as one exercise" in Epic 2.1).
-- Status: **implemented in v78** (2 December 2026), spec `docs/specs/Feature Spec 1.8 Set Groups.md`, mockup `docs/mockups/GymLog Set Groups and Compact Row - Options.html`. Tested by the user and published; waits for the phone test. Foundation for 1.9 and 1.10.
+- Status: **implemented in v78** (2 December 2026), spec `docs/specs/Feature Spec 1.8 Set Groups.md`, mockup `docs/mockups/GymLog Set Groups and Compact Row - Options.html`. Tested by the user and published; waits for the phone test. Foundation for 1.9, and covers 1.10.
 
 **Complexity:** 3/5  
 **UX/UI Improvement:** 5/5
@@ -134,7 +134,8 @@ Rethought on 1 December 2026: logging each set is more than needed. Programs are
 - Enter the actual reps for a set with minimal tapping during a workout.
 - Show missed reps in Past Workouts and Recent Performance.
 - Set groups (1.8) may cover this: after 5, 5, 3 the user changes the main line to 2 × 5 and adds a group of 1 × 3. Decide after using 1.8 if a faster way is still needed.
-- Status: idea. Depends on 1.8; 1.9 is needed only to keep the planned value next to the missed one.
+- Status: **closed, not to be built** (decided 7 December 2026). Covered by 1.8 and 1.9: a missed set is logged by hand as an extra set group (after 5, 5, 3: 2 × 5 + 1 × 3), and the `plan` from 1.9 keeps the target. The miss shows in the Program Builder's results grid (Epic 2.1, Phase 4), which is enough.
+- Decided by the user: the manual way stays, even if it takes a few taps; missed reps should be rare. No faster entry (a "Fewer reps" button in the set bar was discussed and dropped). GymLog shows nothing new for a miss; the user mentions it in the exercise notes, which the Builder's details panel shows.
 
 **Complexity:** 3/5  
 **UX/UI Improvement:** 5/5
@@ -184,7 +185,7 @@ The builder does not export directly to GymLog.
 1. Core builder: create, edit, save and reopen programs, and copy the AI prompt. Status: implemented (5 November 2026) as a separate desktop page in the `builder/` folder of this repo, https://hoplifter.github.io/gym-app/builder/ (it began as its own repo, plain HTML/CSS/JS, no change to GymLog itself). Its own `PROJECT_SUMMARY.md` and spec describe it. The end-to-end run (AI prompt, GymLog import, reopening the AI's program file) is still being tried with a real block.
 2. Reuse: templates, duplication and versions. Status: **steps 1 to 4 built** (8 November 2026), spec `docs/specs/Feature Spec 2.1 Program Builder Phase 2.md`. Done: browser library with export and import of everything; the flat editor (workout bands, aligned weeks, settings panel, week flags); coaching fields (rep range, RPE or RIR target, RIR load type, set type, tempo, pause); athlete profiles (maxes, rounding, exercises the athlete cannot do); templates; Generate a program for an athlete from a template (kg calculated by matching the exercise name to the athlete's lift); Export for GymLog (the phone import file). Not built yet: step 5 progression tools (ramp, per-week table, deload scaling, back-offs, wave, rep range), step 6 duplication and versions, step 7 metrics charts. Dropped by the user: the per-exercise "reference lift". **UI/UX overhaul (15 November 2026):** the exercise settings panel is the one place to change an exercise (a week table and an inline progression replace the week editor and progression dialogs); Add exercise is a search box; one set of design tokens and SVG icons; a simpler editor header with a menu; the Library is a list with a details panel, and the athlete profile is edited in that panel; a program always belongs to an athlete (a program without one becomes a template); Generate and Export for GymLog repairs; "Add to all workouts" puts an exercise at the start or the end of every workout; a code cleanup. The overhaul is complete. Feedback after it (15 November 2026): a new athlete starts with no lifts, Tab works in the athlete's lifts table, and the library can be empty (no automatic "New Template"). Details: `builder/PROJECT_SUMMARY.md`, section "UI overhaul".
 3. Analysis: weekly and per-exercise workload.
-4. History: import backups and compare planned with actual (best after 1.8 to 1.10). Uses GymLog's `plan` field from 1.9. Spec drafted: `docs/specs/Feature Spec 2.1 Program Builder Phase 4 Results.md` (see "Planned vs. actual from GymLog backups" below).
+4. History: import backups and compare planned with actual (best after 1.8 and 1.9; they also cover 1.10). Uses GymLog's `plan` field from 1.9. Spec drafted: `docs/specs/Feature Spec 2.1 Program Builder Phase 4 Results.md` (see "Planned vs. actual from GymLog backups" below).
 5. Suggestions: AI suggestions based on workout history, approved by the user.
 6. Mobile: move the builder into GymLog.
 
@@ -280,14 +281,14 @@ An initial suggested sequence, subject to further exploration:
    The UI/UX Overhaul Epic (2.3) is built (stops 1 to 9, v74); it came before the items below.
 7. Set Groups, with the compact exercise row (was Set-by-Set Logging) (done, v78).
 8. Planned vs. Actual Tracking (built, v79; Repeat asks Redo or Ad-hoc in v80; awaiting test).
-9. Missed Reps Logging (may be covered by Set Groups).
+9. Missed Reps Logging (closed 7 December 2026: covered by Set Groups and Planned vs. Actual; not to be built).
 10. Program Builder Epic, Phases 4 and 5 (Phase 4 program results built: GymLog v80 and Builder b2; awaiting test).
 11. Workout Focus Mode.
 12. Past Programs Screen.
 13. Program Builder Epic, Phase 6.
 14. Native Capabilities & App Integrations Epic.
 
-Superset Import comes first because Builder Phase 1 needs it. Features 1.8 to 1.10 come before Builder Phases 4 and 5, because good suggestions depend on accurate workout data. Workout Focus Mode follows them, so it is designed around set groups.
+Superset Import comes first because Builder Phase 1 needs it. Features 1.8 and 1.9 (which also cover 1.10) come before Builder Phases 4 and 5, because good suggestions depend on accurate workout data. Workout Focus Mode follows them, so it is designed around set groups.
 
 Until the builder follow-up "Export set groups as one exercise" is built, each different weight and rep combination becomes a separate exercise entry in the GymLog import file.
 
@@ -316,7 +317,7 @@ Built and tested by Claude in the browser (script and screenshots), but **not ye
 - **Builder references (v80 + b2):** Export for GymLog of a real program, then Send to phone (the QR link is longer with refs) or the file, then Import on the phone: every workout and exercise keeps its `ref` (check in a Back Up All Data file).
 - **Repeat asks (v80):** on the phone, from History (row ⋮ and Past Workout ⋮) and from the Queue ⋮: the sheet for a program workout, Redo and Ad-hoc, Undo after each, no sheet for an older or ad-hoc workout.
 - **Import GymLog results (b2):** a real Back Up All Data file from the phone (size, speed); the message; a second import later in the block adds the new workouts without duplicates.
-- **Show results grid (b2):** a real block over several weeks, many weeks scrolling sideways with the panel open, supersets, a workout removed from a week, a program edited after its export (Rx shows the current prescription), an exercise deleted after export (shows as Added on the day).
+- **Show results grid (b2):** a real block over several weeks, a missed set logged as an extra set group (shown as a miss against the plan, since 1.10 relies on this), many weeks scrolling sideways with the panel open, supersets, a workout removed from a week, a program edited after its export (Rx shows the current prescription), an exercise deleted after export (shows as Added on the day).
 - **Details panel and Clear results (b2):** a redo with its earlier attempt, notes and the workout comment; Clear results, then import again.
 - **Back up everything / Restore backup (b2):** the file includes the results; Restore with Replace and with Add as copies.
 
