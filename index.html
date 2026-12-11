@@ -1037,7 +1037,7 @@
 
 <script>
   // Keep this in sync with CACHE_NAME in sw.js when bumping versions.
-  const APP_VERSION = "gym-app-cache-v80";
+  const APP_VERSION = "gym-app-cache-v81";
 
   const PROGRAM_KEY = "gymapp_program_v1"; // legacy single program (pre-v59), migrated then removed
   const PROGRAMS_KEY = "gymapp_programs_v1";
@@ -1917,8 +1917,8 @@
     const items = [];
     if (!w) return items;
     const isNextWorkout = viewSource === "queue" && sortedQueue()[0] && sortedQueue()[0].id === w.id;
-    if (isNextWorkout && w.timer) {
-      items.push({ label: "Reset Workout Timer", icon: "restore", action: "reset-timer" });
+    if (isNextWorkout && (w.timer || hasSetProgress(w))) {
+      items.push({ label: "Reset Workout", icon: "restore", action: "reset-timer" });
     }
     if (viewSource === "queue") {
       items.push({ label: "Repeat Workout", icon: "copy", action: "repeat-queued" });
@@ -2522,6 +2522,8 @@
     // used; the first exercise's value is the fallback.
     const restEx = u.length > 1 && Number(u[1].rest) > 0 ? u[1] : u[0];
     const duration = Math.max(0, Math.round(Number(restEx.rest) || 0));
+    // Back One Set puts this rest back later (the 6-second Undo uses `before`).
+    p.back = { id: u[0].id, n, rest: p.rest ? { ...p.rest } : null };
     p.rest = n < unitTotal(u) && duration > 0 ? { endAt: Date.now() + duration * 1000, duration } : null;
     // A set started from a row before "Start Workout" also starts the clock.
     if (!hadTimer) w.timer = { status: "running", startedAt: Date.now(), accumulatedMs: 0 };
@@ -2546,10 +2548,68 @@
     refreshAfterProgress();
   }
 
-  // "Start This Exercise" / "Restart This Exercise" in an open row: the
-  // unit becomes active and its next set starts. A completed unit starts
-  // again from set 1 (this removes its check mark). If a different unit is
-  // in the middle of its sets, a confirmation comes first.
+  // Back One Set (exercise ⋮): takes back the last Start Set tap of the
+  // active unit, also after the 6-second Undo has gone. Once per tap: the
+  // record `progress.back` ({ id, n, rest }) is written by startSet() and
+  // removed here, so the rest that ran before the tap comes back too. The
+  // workout clock is never touched.
+  function canGoBackOneSet(w, u) {
+    if (!w || !u) return false;
+    const b = getProgress(w).back;
+    const active = activeUnit(w);
+    return !!b && !!active && active[0].id === u[0].id && b.id === u[0].id && b.n === unitCount(w, u) && b.n > 0;
+  }
+  function backOneSet(u) {
+    const w = todaysWorkout();
+    if (!canGoBackOneSet(w, u)) return;
+    const before = JSON.stringify(w.progress);
+    const p = getProgress(w);
+    const n = p.back.n - 1;
+    u.forEach(x => { if (n > 0) p.done[x.id] = Math.min(n, setsTotal(x)); else delete p.done[x.id]; });
+    p.rest = p.back.rest;
+    delete p.back;
+    setUndo = null;
+    if (!saveQueue()) { w.progress = JSON.parse(before); refreshAfterProgress(); return; }
+    refreshAfterProgress();
+    const total = unitTotal(u);
+    showMessage(n > 0 ? `Back to set ${n} of ${total}` : "No set started", "Undo", () => restoreProgress(w.id, before));
+  }
+  // Reset This Exercise (exercise ⋮): its set count goes to 0 and nothing
+  // starts. On the active unit the rest time stops as well.
+  function resetExercise(u) {
+    const w = todaysWorkout();
+    if (!w) return;
+    const before = w.progress ? JSON.stringify(w.progress) : null;
+    const p = getProgress(w);
+    w.progress = p;
+    u.forEach(x => { delete p.done[x.id]; });
+    const active = activeUnit(w);
+    if ((active && active[0].id === u[0].id) || (p.back && p.back.id === u[0].id)) {
+      p.rest = null;
+      delete p.back;
+    }
+    setUndo = null;
+    if (!saveQueue()) {
+      if (before) w.progress = JSON.parse(before); else delete w.progress;
+      refreshAfterProgress();
+      return;
+    }
+    refreshAfterProgress();
+    showMessage(`Reset: "${unitName(u)}"`, "Undo", () => restoreProgress(w.id, before));
+  }
+  // Undo for Back One Set and Reset This Exercise: the set count as it was.
+  function restoreProgress(workoutId, before) {
+    const w = todaysWorkout();
+    if (!w || w.id !== workoutId) return;
+    if (before) w.progress = JSON.parse(before); else delete w.progress;
+    saveQueue();
+    refreshAfterProgress();
+  }
+
+  // "Start This Exercise" in an open row: the unit becomes active and its
+  // next set starts. If a different unit is in the middle of its sets, a
+  // confirmation comes first. (A completed unit is first reset with Reset
+  // This Exercise; then it can be started again.)
   function requestStartExercise(ex) {
     const w = todaysWorkout();
     if (!w) return;
@@ -3007,16 +3067,18 @@
     exs.forEach((x, i) => { if (x.id === ex.id || (ex.supersetId && x.supersetId === ex.supersetId)) idxs.push(i); });
     const first = Math.min(...idxs), last = Math.max(...idxs);
     const run = (action) => () => runExerciseAction(ex.id, action);
-    // Today's Workout only: start (or restart) this exercise, unless it is
-    // the active one and in the middle of its sets.
+    // Today's Workout only. Back One Set: the active exercise (or pair),
+    // once after each Start Set tap. Reset This Exercise: any exercise
+    // with a set counted. Start This Exercise: one with no set counted
+    // that is not the active one in the middle of its sets.
     const start = [];
     const tw = isTodayView() ? todaysWorkout() : null;
     const unit = tw ? workoutUnits(tw).find(u => u.includes(ex)) : null;
     if (unit) {
-      const active = activeUnit(tw);
-      const done = unitDone(tw, unit);
-      const running = !!active && active[0].id === unit[0].id && !done && unitCount(tw, unit) > 0;
-      if (!running) start.push({ label: done ? "Restart This Exercise" : "Start This Exercise", icon: "play", onSelect: () => requestStartExercise(ex) });
+      const count = unitCount(tw, unit);
+      if (canGoBackOneSet(tw, unit)) start.push({ label: "Back One Set", icon: "back", onSelect: () => backOneSet(unit) });
+      if (count > 0) start.push({ label: "Reset This Exercise", icon: "restore", onSelect: () => resetExercise(unit) });
+      else start.push({ label: "Start This Exercise", icon: "play", onSelect: () => requestStartExercise(ex) });
     }
     openSheet({
       title: ex.name || "New Exercise",
@@ -3695,19 +3757,34 @@
 
   function runHeaderAction(action) {
     if (action === "reset-timer") {
+      // Reset Workout: back to Start Workout, for a workout started by
+      // mistake. Clock, rest time and every set count go; typed values
+      // stay. A plan taken at that start (1.9) goes too, so it is taken
+      // again at the real start.
       const timed = getActiveWorkout();
-      if (!timed || !timed.timer) return;
+      if (!timed || !(timed.timer || hasSetProgress(timed))) return;
+      const sets = workoutUnits(timed).reduce((n, u) => n + unitCount(timed, u), 0);
+      const parts = [];
+      if (timed.timer) parts.push(`the clock (${formatElapsed(workoutTimerElapsedMs(timed.timer))})`);
+      if (getProgress(timed).rest) parts.push("the rest time");
+      if (sets > 0) parts.push(`the set counts (${sets} ${sets === 1 ? "set" : "sets"})`);
+      const list = parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : parts[0];
       openConfirm(
-        "Reset workout timer?",
-        `The elapsed time (${formatElapsed(workoutTimerElapsedMs(timed.timer))}) will be discarded and the timer goes back to Start Workout. The workout itself isn't affected.`,
+        "Reset workout?",
+        `This clears ${list}, so the workout goes back to Start Workout. The values you typed stay.`,
         () => {
+          const saved = { timer: timed.timer, progress: timed.progress, plan: timed.plan };
           delete timed.timer;
-          saveQueue();
+          delete timed.progress;
+          if (timed.plan && timed.plan.when === "start") delete timed.plan;
+          setUndo = null;
+          if (!saveQueue()) Object.entries(saved).forEach(([k, v]) => { if (v !== undefined) timed[k] = v; });
           renderWorkoutTimer();
           syncWorkoutTimerInterval();
           renderHeaderMenu();
+          refreshAfterProgress();
         },
-        "Reset Timer",
+        "Reset Workout",
         true
       );
     } else if (action === "repeat-queued") {

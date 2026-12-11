@@ -43,6 +43,7 @@ These are relatively independent features that can be designed and implemented s
 - Prioritize the current exercise and set progression.
 - Integrate the rest timer and global workout timer.
 - Retain the existing workout interface as an alternative.
+- Design (December 2026, six mockup rounds): a full-screen rest timer ring (round 1's style B, user choice), set target above it, a "Next" box with one set group per line, no −15 s / +15 s / Skip. Start Workout opens focus mode; ✕ goes back to the normal Today screen, which keeps all editing. A superset shows the whole round (one Start Set tap counts a set of each exercise). Fixed zones so the ring never moves; set squares instead of "Set x of y" (tap them for Back One Set); sets × reps × weight on one line; Next box fits a superset followed by a superset. Needs 1.11 (done, v81). Final mockup round 6 (12 December 2026); spec next.
 
 **Complexity:** 4/5  
 **UX/UI Improvement:** 5/5
@@ -139,6 +140,18 @@ Rethought on 1 December 2026: logging each set is more than needed. Programs are
 
 **Complexity:** 3/5  
 **UX/UI Improvement:** 5/5
+
+### 1.11 Set Corrections
+
+**Goal:** Take back a Start Set or a workout started by mistake, without side effects.
+
+- **Back One Set** (exercise ⋮ of the active exercise): takes back the last Start Set tap at any time until the next one, also after the 6-second Undo. The rest that ran before the tap comes back. The clock is not touched.
+- **Reset This Exercise** (exercise ⋮, any exercise with a set counted): its count goes to 0 and nothing starts. Replaces Restart This Exercise, which started a set (and the clock) at once.
+- **Reset Workout** (workout ⋮; replaces Reset Workout Timer): clock, rest time and every set count go back to Start Workout; typed values stay. A plan taken at that start (1.9) is removed, so it is taken again at the real start.
+- Spec: `docs/specs/Feature Spec 1.11 Set Corrections.md`. Status: implemented in v81 (published 12 December 2026), tested in the browser; awaiting the phone test. Needed by 1.3 (focus mode uses Back One Set).
+
+**Complexity:** 2/5  
+**UX/UI Improvement:** 4/5
 
 ## 2. Epics
 
@@ -283,7 +296,7 @@ An initial suggested sequence, subject to further exploration:
 8. Planned vs. Actual Tracking (built, v79; Repeat asks Redo or Ad-hoc in v80; awaiting test).
 9. Missed Reps Logging (closed 7 December 2026: covered by Set Groups and Planned vs. Actual; not to be built).
 10. Program Builder Epic, Phases 4 and 5 (Phase 4 program results built: GymLog v80 and Builder b2; awaiting test).
-11. Workout Focus Mode.
+11. Set Corrections (done, v81; awaiting the phone test), then Workout Focus Mode (design nearly final, mockup round 6).
 12. Past Programs Screen.
 13. Program Builder Epic, Phase 6.
 14. Native Capabilities & App Integrations Epic.
@@ -320,6 +333,7 @@ Built and tested by Claude in the browser (script and screenshots), but **not ye
 - **Show results grid (b2):** a real block over several weeks, a missed set logged as an extra set group (shown as a miss against the plan, since 1.10 relies on this), many weeks scrolling sideways with the panel open, supersets, a workout removed from a week, a program edited after its export (Rx shows the current prescription), an exercise deleted after export (shows as Added on the day).
 - **Details panel and Clear results (b2):** a redo with its earlier attempt, notes and the workout comment; Clear results, then import again.
 - **Back up everything / Restore backup (b2):** the file includes the results; Restore with Replace and with Add as copies.
+- **1.11 Set Corrections (v81):** on the phone: Back One Set after the Undo has gone (count, rest countdown back), on a superset pair, after the last set (Next Exercise becomes Start Set again); Reset This Exercise on the active and on a finished exercise, then Start This Exercise; Reset Workout after a mistaken Start Workout + Start Set 1 (bar says Start Workout, the clock is gone); Undo in the message after each.
 
 ## 6. Smaller ideas
 

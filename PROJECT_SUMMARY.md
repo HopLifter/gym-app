@@ -5,6 +5,44 @@ section wins over an older one, and the code wins over both. "Live
 setup", "Why these tech choices" and "Known limitations" further down are
 kept current.
 
+## Set Corrections (Roadmap 1.11, v81, 11 December 2026)
+`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v81`. Spec:
+`docs/specs/Feature Spec 1.11 Set Corrections.md`. Built and tested in the
+browser with the baseline backup. On 12 December 2026 the user agreed the
+two defaults (Reset Workout removes the start plan; Back One Set goes back
+one set only) and asked to publish: committed and published 12 December
+2026; snapshot `20261212`. **Waits for the phone test.** Came out of the
+Workout Focus Mode (1.3) design
+rounds: a mistaken Start Set could only be taken back for 6 seconds.
+
+- **Back One Set** (exercise ⋮, active unit): `canGoBackOneSet()`,
+  `backOneSet()`. `startSet()` now writes `progress.back = { id, n, rest }`
+  (the rest before the tap); Back One Set lowers the count by one for every
+  exercise of the unit, puts that rest back and deletes `back` (once per
+  tap). The clock is never touched. Message with Undo
+  (`restoreProgress()`).
+- **Reset This Exercise** (exercise ⋮, any unit with a set counted):
+  `resetExercise()` clears the unit's counts; on the active unit the rest
+  and `back` go too. Replaces "Restart This Exercise", which started a set
+  at once. Start This Exercise now shows only for a unit with no set
+  counted. Message with Undo.
+- **Reset Workout** (workout ⋮, replaces Reset Workout Timer; action id
+  still `reset-timer`): shown when the clock runs or a set is counted.
+  Deletes `timer`, `progress` and a `plan` with `when: "start"` (1.9), so
+  the bar says Start Workout and the plan is taken again at the real start.
+  The dialog lists what it clears.
+- **Known limit:** a workout restored from History keeps its old plan; if it
+  is started and then reset, that plan (taken at its first run) is removed
+  and a new one is taken at the next start.
+- **Tested (browser, baseline v58, 390 × 844):** Back One Set after the
+  Undo (count and rest back, not offered twice), after the last set (Next
+  Exercise becomes Start Set 3), on a superset pair (both counts), bar Undo
+  still works; Reset This Exercise on the active unit (bar Start Set 1,
+  clock running) and on a finished unit (active unit and rest kept); Reset
+  Workout (bar Start Workout, no timer, progress or plan), an edit after it
+  goes into the new plan at the real start; the real menus and dialog. Not
+  tested on the phone.
+
 ## Docs update: 1.10 Missed Reps Logging closed (7 December 2026)
 Decided not to build Roadmap 1.10. Set Groups (1.8) and Planned vs. Actual
 (1.9) already cover it: a missed set is logged by hand as an extra set
@@ -15,7 +53,7 @@ miss in the exercise notes; GymLog shows nothing new. `index.html` and
 `sw.js` are unchanged, so the cache version stays `gym-app-cache-v80`.
 
 ## Builder references and Repeat asks (v80, 6 December 2026)
-`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v80`. Spec:
+`CACHE_NAME` and `APP_VERSION` were `gym-app-cache-v80` (now v81). Spec:
 `docs/specs/Feature Spec 2.1 Program Builder Phase 4 Results.md`
 (section 3). Ships with Program Builder b2. Built and tested in the browser
 (script plus the real Repeat sheet); **not tested on the phone** (see
@@ -743,7 +781,7 @@ no subscriptions.
 - Section headings below that say "session" were written at different
   times. Use `git log` for the real dates.
 - No backend/server — all data lives in the browser's localStorage on the phone
-- Cache version: `gym-app-cache-v77` — **bump this every time `index.html`
+- Cache version: `gym-app-cache-v81` — **bump this every time `index.html`
   changes**, or the phone will keep serving the old cached copy. This is
   the single most common thing to forget when wrapping up a session.
   There's also an `APP_VERSION` constant near the top of `index.html`'s
