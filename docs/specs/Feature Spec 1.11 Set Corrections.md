@@ -1,6 +1,6 @@
 # Feature Spec 1.11: Set Corrections
 
-Status: Implemented in v81 (published 12 December 2026). Tested in the browser; awaiting the user's test on the phone.
+Status: Implemented in v81 (published 12 December 2026); v82 (published 13 December 2026) adds the Reset confirmation and the run-out rest rule from the focus mode design. Tested in the browser; awaiting the user's test on the phone.
 
 ## 1. Problem
 
@@ -17,7 +17,7 @@ Workout Focus Mode (1.3) needs a simple "go back a set" too.
 ### Back One Set (exercise ⋮)
 
 - Shown on Today's Workout, for the active exercise (or superset pair), when its last Start Set tap has not been taken back yet.
-- Takes back that tap: the set count goes down by one (for both exercises of a pair), and the rest that ran before the tap comes back (it may already be over). The workout clock is not touched.
+- Takes back that tap: the set count goes down by one (for both exercises of a pair). If the rest that ran before the tap is still running, it comes back. If it has run out in the meantime (v82), no rest shows: the bar waits at Start Set, and the countdown starts again with that tap. The workout clock is not touched.
 - Once per tap: after going back, Back One Set is not offered again until the next Start Set.
 - Message "Back to set 1 of 3" (or "No set started") with Undo.
 - The 6-second Undo on the bar stays as it was.
@@ -25,6 +25,7 @@ Workout Focus Mode (1.3) needs a simple "go back a set" too.
 ### Reset This Exercise (exercise ⋮)
 
 - Shown for any exercise (or pair) with a set counted. Replaces Restart This Exercise.
+- Asks first (v82): "Reset Name?", "Set count goes back to 0.", Cancel / Reset.
 - Its set count goes to 0 and nothing starts. On the active exercise the rest time stops.
 - A finished exercise can then be started again with Start This Exercise.
 - Message `Reset: "Name"` with Undo.

@@ -1037,7 +1037,7 @@
 
 <script>
   // Keep this in sync with CACHE_NAME in sw.js when bumping versions.
-  const APP_VERSION = "gym-app-cache-v81";
+  const APP_VERSION = "gym-app-cache-v82";
 
   const PROGRAM_KEY = "gymapp_program_v1"; // legacy single program (pre-v59), migrated then removed
   const PROGRAMS_KEY = "gymapp_programs_v1";
@@ -2566,7 +2566,10 @@
     const p = getProgress(w);
     const n = p.back.n - 1;
     u.forEach(x => { if (n > 0) p.done[x.id] = Math.min(n, setsTotal(x)); else delete p.done[x.id]; });
-    p.rest = p.back.rest;
+    // A rest that has run out in the meantime does not come back as
+    // overtime: the bar waits at Start Set until the next tap.
+    const r = p.back.rest;
+    p.rest = r && !(Number(r.endAt) > 0 && r.endAt <= Date.now()) ? r : null;
     delete p.back;
     setUndo = null;
     if (!saveQueue()) { w.progress = JSON.parse(before); refreshAfterProgress(); return; }
@@ -2575,7 +2578,10 @@
     showMessage(n > 0 ? `Back to set ${n} of ${total}` : "No set started", "Undo", () => restoreProgress(w.id, before));
   }
   // Reset This Exercise (exercise ⋮): its set count goes to 0 and nothing
-  // starts. On the active unit the rest time stops as well.
+  // starts. On the active unit the rest time stops as well. Asks first.
+  function requestResetExercise(u) {
+    openConfirm(`Reset ${unitName(u)}?`, "Set count goes back to 0.", () => resetExercise(u), "Reset");
+  }
   function resetExercise(u) {
     const w = todaysWorkout();
     if (!w) return;
@@ -3077,7 +3083,7 @@
     if (unit) {
       const count = unitCount(tw, unit);
       if (canGoBackOneSet(tw, unit)) start.push({ label: "Back One Set", icon: "back", onSelect: () => backOneSet(unit) });
-      if (count > 0) start.push({ label: "Reset This Exercise", icon: "restore", onSelect: () => resetExercise(unit) });
+      if (count > 0) start.push({ label: "Reset This Exercise", icon: "restore", onSelect: () => requestResetExercise(unit) });
       else start.push({ label: "Start This Exercise", icon: "play", onSelect: () => requestStartExercise(ex) });
     }
     openSheet({

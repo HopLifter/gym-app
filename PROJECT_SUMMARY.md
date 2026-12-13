@@ -5,8 +5,29 @@ section wins over an older one, and the code wins over both. "Live
 setup", "Why these tech choices" and "Known limitations" further down are
 kept current.
 
+## Set Corrections follow-up (Roadmap 1.11, v82, 13 December 2026)
+`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v82`. From the focus mode
+(1.3) mockup round 7, applied to the normal Today screen at the user's
+request:
+
+- **Reset This Exercise asks first:** `requestResetExercise()` opens the
+  confirm modal ("Reset Name?", "Set count goes back to 0.", Reset);
+  `resetExercise()` is unchanged (still shows the Undo message).
+- **Back One Set after the rest ran out:** `backOneSet()` restores
+  `progress.back.rest` only if it is paused or still running; a rest whose
+  `endAt` has passed becomes `null`, so the bar shows no overtime and waits
+  at Start Set.
+- v81 published in commit `441e617` (12 December 2026).
+- Tested in the browser with the baseline backup (localhost:8150): back
+  with the rest running (rest kept, Start Set 2) and run out (rest null,
+  Start Set 2, clock still running); Reset via the menu → dialog → 0/3,
+  Start Set 1, Undo message; Cancel keeps the count. Committed and published 13 December 2026;
+  snapshot `20261213`. Awaiting the phone test.
+- Focus mode design decision (1.3): the Next box scrolls with a bottom fade
+  when its list is longer than the space (option A).
+
 ## Set Corrections (Roadmap 1.11, v81, 11 December 2026)
-`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v81`. Spec:
+`CACHE_NAME` and `APP_VERSION` were `gym-app-cache-v81` (now v82). Spec:
 `docs/specs/Feature Spec 1.11 Set Corrections.md`. Built and tested in the
 browser with the baseline backup. On 12 December 2026 the user agreed the
 two defaults (Reset Workout removes the start plan; Back One Set goes back
@@ -781,7 +802,7 @@ no subscriptions.
 - Section headings below that say "session" were written at different
   times. Use `git log` for the real dates.
 - No backend/server — all data lives in the browser's localStorage on the phone
-- Cache version: `gym-app-cache-v81` — **bump this every time `index.html`
+- Cache version: `gym-app-cache-v82` — **bump this every time `index.html`
   changes**, or the phone will keep serving the old cached copy. This is
   the single most common thing to forget when wrapping up a session.
   There's also an `APP_VERSION` constant near the top of `index.html`'s
