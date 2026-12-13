@@ -6,17 +6,23 @@ Rules for working on GymLog and the Program Builder. Claude Code follows these e
 - One git repo holds both projects: `C:\Projects\gym-app` (GitHub `HopLifter/gym-app`, branch `main`). Git history and the files in this repo are the source of truth.
 - **GymLog** (phone app): offline-first workout tracker, plain HTML/CSS/JS. `index.html` (the whole app) and `sw.js` (offline cache) in the repo root. Live: https://hoplifter.github.io/gym-app/
 - **Program Builder** (desktop site): `builder/index.html`, a separate page with its own `builder/PROJECT_SUMMARY.md` and `builder/CLAUDE.md`. Live: https://hoplifter.github.io/gym-app/builder/
-- Shared documents exist once, in the repo: `ROADMAP.md`, `PROJECT_SUMMARY.md` (GymLog), `docs/Program Import Format.md`, `docs/specs/` (feature specs), `docs/mockups/`, `docs/reference/`.
+- Shared documents exist once. In the repo: `ROADMAP.md`, `PROJECT_SUMMARY.md` (GymLog), `builder/PROJECT_SUMMARY.md`, this `docs/WORKFLOW.md`.
+- **Every other project document lives in OneDrive, not in the repo:** `C:\Users\cjroy\OneDrive\Personal Projects\GymLog\docs\` (written "OneDrive docs/" in the summaries and the roadmap). Layout:
+  - `GymLog/specs/` and `GymLog/mockups/`: feature specs and mock-ups for the phone app.
+  - `Program Builder/specs/` and `Program Builder/mockups/`: the same for the builder.
+  - `Program Import Format.md`: the format shared by both.
+  - `reference/`: background material.
+  - New specs, mock-ups (also a local copy of any mock-up published as an artifact) and other written documents for either project go here. Never add them to the repo. This folder is the one exception to "never work inside OneDrive"; it is not a snapshot.
 - Read `PROJECT_SUMMARY.md` (and `builder/PROJECT_SUMMARY.md` for builder work) before changing anything. They record design decisions (custom modals instead of `alert()`/`confirm()`, custom dd/mm/yyyy date fields, etc.) that new work must follow.
-- Keep the two projects in sync. A change to the import format updates `docs/Program Import Format.md` and the builder's AI prompt in the same commit. A roadmap change is made once, in `ROADMAP.md`.
+- Keep the two projects in sync. A change to the import format updates `OneDrive docs/Program Import Format.md` and the builder's AI prompt together. A roadmap change is made once, in `ROADMAP.md`.
 - The builder never reads or writes a `gymapp_` localStorage key; its keys start with `builder_`.
 
 ## Working on a change
-1. Work in `C:\Projects\gym-app` only, never inside OneDrive. Run `git pull` and `git status` first.
+1. Work in `C:\Projects\gym-app` only, never inside OneDrive (except the OneDrive docs folder for documents). Run `git pull` and `git status` first.
 2. Make the change. Keep commits small and each about one thing.
 3. Update `PROJECT_SUMMARY.md` (and `builder/PROJECT_SUMMARY.md` if the builder changed) to describe what changed and why.
 4. Update `ROADMAP.md` so it matches reality: mark items implemented (with the version), add new items, keep the suggested order current.
-5. Specs live in `docs/specs/`. Set a spec's status to "Implemented in vNN" when it ships.
+5. Specs live in `OneDrive docs/GymLog/specs/` or `OneDrive docs/Program Builder/specs/`. Set a spec's status to "Implemented in vNN" when it ships.
 
 ## Version bump (whenever GymLog's `index.html` changes)
 - Bump `CACHE_NAME` in `sw.js` (e.g. `gym-app-cache-v63` to `v64`).
@@ -57,6 +63,6 @@ Only publish when the user says they are happy and asks for it. A request to pub
 Before saying a session is finished, after any publish or snapshot, check and fix these without waiting for the user to ask:
 1. Each version touched this session has its status line in `PROJECT_SUMMARY.md` / `builder/PROJECT_SUMMARY.md`: tested or not, published (commit hash), snapshot folder name.
 2. `ROADMAP.md`: items and suggested order match what shipped; tests the user still has to do are in section 5, "Open user tests".
-3. Spec statuses in `docs/specs/` match (built, awaiting test, implemented).
+3. Spec statuses in the OneDrive docs specs folders match (built, awaiting test, implemented).
 4. `git status` is clean and `main` matches `origin/main`. If step 1 left doc-only changes after the push, tell the user and ask to commit and push them (pushing still needs the user's yes).
 5. Report the result of this checklist in the closing message, including anything still open.

@@ -25,10 +25,14 @@ request:
   snapshot `20261213`. Awaiting the phone test.
 - Focus mode design decision (1.3): the Next box scrolls with a bottom fade
   when its list is longer than the space (option A).
+- 1.3 spec drafted 13 December 2026: `OneDrive docs/GymLog/specs/Feature Spec 1.3 Workout
+  Focus Mode.md`. Not built. Reopen after reload and Screen Wake Lock: yes
+  (user, 13 December 2026); Android back skipped (iPhone only). Spec and mock-ups
+  moved to OneDrive docs the same day.
 
 ## Set Corrections (Roadmap 1.11, v81, 11 December 2026)
 `CACHE_NAME` and `APP_VERSION` were `gym-app-cache-v81` (now v82). Spec:
-`docs/specs/Feature Spec 1.11 Set Corrections.md`. Built and tested in the
+`OneDrive docs/GymLog/specs/Feature Spec 1.11 Set Corrections.md`. Built and tested in the
 browser with the baseline backup. On 12 December 2026 the user agreed the
 two defaults (Reset Workout removes the start plan; Back One Set goes back
 one set only) and asked to publish: committed and published 12 December
@@ -75,7 +79,7 @@ miss in the exercise notes; GymLog shows nothing new. `index.html` and
 
 ## Builder references and Repeat asks (v80, 6 December 2026)
 `CACHE_NAME` and `APP_VERSION` were `gym-app-cache-v80` (now v81). Spec:
-`docs/specs/Feature Spec 2.1 Program Builder Phase 4 Results.md`
+`OneDrive docs/Program Builder/specs/Feature Spec 2.1 Program Builder Phase 4 Results.md`
 (section 3). Ships with Program Builder b2. Built and tested in the browser
 (script plus the real Repeat sheet); **not tested on the phone** (see
 ROADMAP.md, "Open user tests"). Committed and published on 7 December 2026
@@ -101,7 +105,7 @@ ROADMAP.md, "Open user tests"). Committed and published on 7 December 2026
 
 ## Planned vs. Actual Tracking (Roadmap 1.9, v79, 6 December 2026)
 `CACHE_NAME` and `APP_VERSION` were `gym-app-cache-v79` (now v80). Spec:
-`docs/specs/Feature Spec 1.9 Planned vs Actual.md`. Built and tested in
+`OneDrive docs/GymLog/specs/Feature Spec 1.9 Planned vs Actual.md`. Built and tested in
 the browser with the baseline backup; awaiting the user's test. Published
 (`a307dc0`); no snapshot of its own (included in `20261207`). Nothing new
 on screen (user decision: the comparison lives in the Program Builder).
@@ -137,8 +141,8 @@ on screen (user decision: the comparison lives in the Program Builder).
 
 ## Set Groups and a compact exercise row (Roadmap 1.8, v78, 2 December 2026)
 `CACHE_NAME` and `APP_VERSION` were `gym-app-cache-v78` (now v79). Spec:
-`docs/specs/Feature Spec 1.8 Set Groups.md`. Mockup (approved after three
-rounds): `docs/mockups/GymLog Set Groups and Compact Row - Options.html`.
+`OneDrive docs/GymLog/specs/Feature Spec 1.8 Set Groups.md`. Mockup (approved after three
+rounds): `OneDrive docs/GymLog/mockups/GymLog Set Groups and Compact Row - Options.html`.
 Tested and approved by the user, committed and published; snapshot
 `20261202`. Waits for the phone test.
 
@@ -206,7 +210,7 @@ Tested and approved by the user, committed and published; snapshot
 
 ## Repeat Workout from the Queue (v77, 27 November 2026)
 `CACHE_NAME` and `APP_VERSION` were `gym-app-cache-v77` (now v78). Spec:
-`docs/specs/Feature Spec Repeat Workout.md` (section "From the Queue").
+`OneDrive docs/GymLog/specs/Feature Spec Repeat Workout.md` (section "From the Queue").
 No data model change. Approved by the user, committed and published;
 snapshot `20261127_V2`. Waits for the phone test.
 
@@ -232,7 +236,7 @@ snapshot `20261127_V2`. Waits for the phone test.
 
 ## Repeat Workout (v76, 27 November 2026)
 `CACHE_NAME` and `APP_VERSION` were `gym-app-cache-v76` (now v77). Spec:
-`docs/specs/Feature Spec Repeat Workout.md`. No data model change. Approved by the
+`OneDrive docs/GymLog/specs/Feature Spec Repeat Workout.md`. No data model change. Approved by the
 user, committed and published; snapshot `20261127`. Waits for the phone
 test.
 
@@ -342,7 +346,7 @@ user pastes into GymLog's existing Import box. See
 `CACHE_NAME` and `APP_VERSION` were `gym-app-cache-v73` (now v74, see stop
 9). Committed and published with v74; the user has not tested it yet. No data model change (the import file format
 and the saved data are the same; old backups work). Mockups:
-`docs/mockups/GymLog UI Overhaul - Stop 8 Import and Progress.html`.
+`OneDrive docs/GymLog/mockups/GymLog UI Overhaul - Stop 8 Import and Progress.html`.
 
 - **Decisions (user accepted I1 to I5, P1, P2 and option A):** a check
   screen before every program import; names that differ only in spelling
@@ -407,7 +411,7 @@ and the saved data are the same; old backups work). Mockups:
   a whole amount and stays between 1 and 10; the AI prompt says RPE is a
   whole number. Old programs with half steps still open. RIR keeps half
   steps.
-- **Documents:** `docs/Program Import Format.md` (check screen, RPE whole
+- **Documents:** `OneDrive docs/Program Import Format.md` (check screen, RPE whole
   number, examples), ROADMAP.md (stop 8 done; reminders for variant
   names, file transfer on a managed iPhone, repeat a workout).
 - **Tested** in the desktop browser at 375 px with the restored baseline:
@@ -422,7 +426,7 @@ and the saved data are the same; old backups work). Mockups:
 ## UI/UX overhaul, stop 7: backup and restore (v72, 17 November 2026)
 `CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v72`. Committed and
 published at the user's request; the user has not tested it on the phone
-yet. Mockups: `docs/mockups/GymLog UI Overhaul - Stop 7 Backup and Restore.html`.
+yet. Mockups: `OneDrive docs/GymLog/mockups/GymLog UI Overhaul - Stop 7 Backup and Restore.html`.
 
 - **Data model (user accepted D1 to D4).** Old backups and saved data
   work unchanged; no migration.
@@ -484,7 +488,7 @@ yet. Mockups: `docs/mockups/GymLog UI Overhaul - Stop 7 Backup and Restore.html`
 ## UI/UX overhaul, stop 6: exercise picker (v71, 17 November 2026)
 `CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v71`. Approved by the user,
 committed and published. No data model change. Mockups:
-`docs/mockups/GymLog UI Overhaul - Stop 6 Exercise Picker.html`.
+`OneDrive docs/GymLog/mockups/GymLog UI Overhaul - Stop 6 Exercise Picker.html`.
 
 - **Decisions (user accepted Q1 to Q5):** a new name always goes on the
   Exercise List; "Add Exercise" fills sets, reps, weight, RPE and rest from
@@ -533,7 +537,7 @@ committed and published. No data model change. Mockups:
 ## UI/UX overhaul, stop 5: other screens (v70, 16 November 2026)
 `CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v70`. Approved by the user,
 committed and published. No data model change. Mockups:
-`docs/mockups/GymLog UI Overhaul - Stop 5 Other Screens.html`.
+`OneDrive docs/GymLog/mockups/GymLog UI Overhaul - Stop 5 Other Screens.html`.
 
 - **Decisions (user, after the mockups):** P1 only in part: Restore to
   Queue acts at once with Undo, but Delete from Queue and Delete from
@@ -668,7 +672,7 @@ Where this section and the v65 section below disagree, this section is correct.
   a temporary superset. Not run on a phone.
 
 ## UI/UX overhaul, stop 3: New workout screen (v65, 16 November 2026)
-Stop 2 was the mockups (`docs/mockups/GymLog UI Overhaul - Workout Screen
+Stop 2 was the mockups (`OneDrive docs/GymLog/mockups/GymLog UI Overhaul - Workout Screen
 Options.html`; option A was chosen). Stop 3 rebuilds the Workout screen to
 that mockup. `CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v65`. No data
 model change. Sections further down that describe exercise cards, the date
@@ -797,8 +801,11 @@ no subscriptions.
 - Repo layout: `index.html` (the whole app) + `sw.js` (offline caching) +
   `manifest.json` and `icon-180.png`, `icon-192.png`, `icon-512.png`
   (home-screen name and icon, v74); `builder/` (Program Builder, own `PROJECT_SUMMARY.md`); `ROADMAP.md`;
-  `PROJECT_SUMMARY.md` (this file); `CLAUDE.md`; `docs/` (`WORKFLOW.md`,
-  `Program Import Format.md`, `specs/`, `reference/`, `mockups/`).
+  `PROJECT_SUMMARY.md` (this file); `CLAUDE.md`; `docs/WORKFLOW.md`.
+  Specs, mock-ups, `Program Import Format.md` and reference files live
+  outside the repo since 13 December 2026, in
+  `C:\Users\cjroy\OneDrive\Personal Projects\GymLog\docs\` ("OneDrive
+  docs/": `GymLog/`, `Program Builder/`, `reference/`).
 - Section headings below that say "session" were written at different
   times. Use `git log` for the real dates.
 - No backend/server — all data lives in the browser's localStorage on the phone
@@ -866,7 +873,7 @@ history, as the `builder/` folder:
   pushed; the old address `hoplifter.github.io/gym-program-builder/` is the
   previous home). Plain HTML/CSS/JS in one `index.html`, no service worker.
   `builder/PROJECT_SUMMARY.md` (data model, behaviour, testing limits) and
-  `docs/specs/Feature Spec 2.1 Program Builder Phase 1.md` are the hand-over
+  `OneDrive docs/Program Builder/specs/Feature Spec 2.1 Program Builder Phase 1.md` are the hand-over
   documents for it.
 - GymLog's service worker covers the whole `/gym-app/` path, but it only
   caches `index.html` and `sw.js`; any other request, including the builder,
