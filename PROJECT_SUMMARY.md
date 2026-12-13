@@ -5,8 +5,56 @@ section wins over an older one, and the code wins over both. "Live
 setup", "Why these tech choices" and "Known limitations" further down are
 kept current.
 
+## Workout Focus Mode (Roadmap 1.3, v83, 13 December 2026)
+`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v83`. Spec:
+`OneDrive docs/GymLog/specs/Feature Spec 1.3 Workout Focus Mode.md`
+(section 8 lists the as-built differences); final mock-up
+`OneDrive docs/GymLog/mockups/Workout Focus Mode - Round 7.html`.
+**Built and tested in the browser; published 13 December 2026, snapshot
+`20261213_V2`; awaiting the iPhone test.**
+
+- **What it is:** a full-screen overlay (`#focusScreen`, z-index 46: above
+  the tab bar and set bar, below the picker, sheets and dialogs) showing
+  Today's Workout while it runs. Fixed grid rows (header 56 px, now 136 px,
+  ring 268 px, Next box, button), so the ring never moves. Only displays
+  existing state (`w.timer`, `w.progress`, the exercises); no editing.
+- **Open / close:** `openFocus()` from Start Workout
+  (`startWorkoutFromBar()`) and from the Focus icon (`#focusOpenBtn`,
+  replaces the date in Today's header once the workout has started,
+  `syncFocusButton()`); `closeFocus()` from ✕ and at the start of
+  `completeActiveWorkout()`. `renderFocus()` closes it by itself when
+  Today's Workout changes or is no longer started.
+- **Rendering:** `renderFocus()` every 250 ms while open and visible
+  (`syncFocusInterval()`), and from `refreshAfterProgress()`. Parts:
+  `renderFocusNow()` (exercise x of y, name and note, set squares or
+  "Set n of total" past 12, target via `focusTargetLine()` = `groupLine()`
+  of the next set's group; superset rows with "Done"), `renderFocusRing()`
+  (Ready / Next set in / Paused / Rest over + "Over 5:00" / No rest / All
+  done), `renderFocusNext()` (scrolls; `.more` fade while not at the end).
+- **Shared with the set bar:** `barButtonText()` and `barPrimaryAction()`
+  (the bar's click handler now calls it), `unitRestSeconds()` (also used by
+  `startSet()`). The ⋮ sheet (`openFocusMenu()`) offers only Back One Set
+  and Reset This Exercise; ⋮ is invisible when neither applies. Messages
+  sit above the focus button (`positionMessageBar()`).
+- **Reopen after reload:** `localStorage["gymlogFocusOpen"]` = the workout
+  id (no `gymapp_` prefix, so other tabs do not reload; not in backups).
+  Checked once at startup.
+- **Screen stays on:** `requestFocusWakeLock()` / `releaseFocusWakeLock()`
+  (Screen Wake Lock; asked again on `visibilitychange`). Refused by the
+  preview browser, so untested; to check on the iPhone (iOS 18.4+).
+- **Finish Workout dialog** (both screens): "Workout will be moved into
+  History." plus the duration; the incomplete-exercises line stays.
+- Tested in the browser (localhost:8151, baseline backup with two
+  supersets and set groups added, 390 × 844 and 375 × 667): every ring
+  state, ring top identical (206 px) on all screens and both sizes, set
+  group targets, Done lines, Start Set wording for supersets, Next box
+  scroll and fade, ⋮ Back One Set (rest restored) and Reset (dialog,
+  Ready, ⋮ hidden), reopen after reload, ✕ and the header icon, Finish
+  (short text, focus closed, History). One bug found and fixed: a hidden
+  Next box let the button move up on the last screen.
+
 ## Set Corrections follow-up (Roadmap 1.11, v82, 13 December 2026)
-`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v82`. From the focus mode
+`CACHE_NAME` and `APP_VERSION` were `gym-app-cache-v82` (now v83). From the focus mode
 (1.3) mockup round 7, applied to the normal Today screen at the user's
 request:
 
@@ -22,7 +70,7 @@ request:
   with the rest running (rest kept, Start Set 2) and run out (rest null,
   Start Set 2, clock still running); Reset via the menu → dialog → 0/3,
   Start Set 1, Undo message; Cancel keeps the count. Committed and published 13 December 2026;
-  snapshot `20261213`. Awaiting the phone test.
+  snapshot `20261213`. Phone test passed (user, 13 December 2026).
 - Focus mode design decision (1.3): the Next box scrolls with a bottom fade
   when its list is longer than the space (option A).
 - 1.3 spec drafted 13 December 2026: `OneDrive docs/GymLog/specs/Feature Spec 1.3 Workout
@@ -36,7 +84,7 @@ request:
 browser with the baseline backup. On 12 December 2026 the user agreed the
 two defaults (Reset Workout removes the start plan; Back One Set goes back
 one set only) and asked to publish: committed and published 12 December
-2026; snapshot `20261212`. **Waits for the phone test.** Came out of the
+2026; snapshot `20261212`. Phone test passed 13 December 2026. Came out of the
 Workout Focus Mode (1.3) design
 rounds: a mistaken Start Set could only be taken back for 6 seconds.
 
@@ -809,7 +857,7 @@ no subscriptions.
 - Section headings below that say "session" were written at different
   times. Use `git log` for the real dates.
 - No backend/server — all data lives in the browser's localStorage on the phone
-- Cache version: `gym-app-cache-v82` — **bump this every time `index.html`
+- Cache version: `gym-app-cache-v83` — **bump this every time `index.html`
   changes**, or the phone will keep serving the old cached copy. This is
   the single most common thing to forget when wrapping up a session.
   There's also an `APP_VERSION` constant near the top of `index.html`'s
