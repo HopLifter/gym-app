@@ -10,8 +10,8 @@ kept current.
 `OneDrive docs/GymLog/specs/Feature Spec 1.3 Workout Focus Mode.md`
 (section 8 lists the as-built differences); final mock-up
 `OneDrive docs/GymLog/mockups/Workout Focus Mode - Round 7.html`.
-**Built and tested in the browser; published 13 December 2026, snapshot
-`20261213_V2`; awaiting the iPhone test.**
+**Built and tested in the browser; published 13 December 2026 in commit
+`b834a8d`, snapshot `20261213_V2`; awaiting the iPhone test.**
 
 - **What it is:** a full-screen overlay (`#focusScreen`, z-index 46: above
   the tab bar and set bar, below the picker, sheets and dialogs) showing
@@ -69,14 +69,14 @@ request:
 - Tested in the browser with the baseline backup (localhost:8150): back
   with the rest running (rest kept, Start Set 2) and run out (rest null,
   Start Set 2, clock still running); Reset via the menu → dialog → 0/3,
-  Start Set 1, Undo message; Cancel keeps the count. Committed and published 13 December 2026;
-  snapshot `20261213`. Phone test passed (user, 13 December 2026).
+  Start Set 1, Undo message; Cancel keeps the count. Committed and published 13 December 2026
+  in commit `2a7e4be`; snapshot `20261213`. Phone test passed (user, 13 December 2026).
 - Focus mode design decision (1.3): the Next box scrolls with a bottom fade
   when its list is longer than the space (option A).
 - 1.3 spec drafted 13 December 2026: `OneDrive docs/GymLog/specs/Feature Spec 1.3 Workout
   Focus Mode.md`. Not built. Reopen after reload and Screen Wake Lock: yes
   (user, 13 December 2026); Android back skipped (iPhone only). Spec and mock-ups
-  moved to OneDrive docs the same day.
+  moved to OneDrive docs the same day. Docs move: commit `10fc31c`.
 
 ## Set Corrections (Roadmap 1.11, v81, 11 December 2026)
 `CACHE_NAME` and `APP_VERSION` were `gym-app-cache-v81` (now v82). Spec:

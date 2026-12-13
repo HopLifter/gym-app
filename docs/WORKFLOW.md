@@ -61,8 +61,8 @@ Only publish when the user says they are happy and asks for it. A request to pub
 
 ## Closing a session (do this unasked)
 Before saying a session is finished, after any publish or snapshot, check and fix these without waiting for the user to ask:
-1. Each version touched this session has its status line in `PROJECT_SUMMARY.md` / `builder/PROJECT_SUMMARY.md`: tested or not, published (commit hash), snapshot folder name.
+1. Each version touched this session has its status line in `PROJECT_SUMMARY.md` / `builder/PROJECT_SUMMARY.md`: tested or not, published (date), snapshot folder name. Write all of this **before** the publishing commit, so it goes out in that same push. No commit hashes: a commit cannot contain its own hash, and `git log` has them.
 2. `ROADMAP.md`: items and suggested order match what shipped; tests the user still has to do are in section 5, "Open user tests".
 3. Spec statuses in the OneDrive docs specs folders match (built, awaiting test, implemented).
-4. `git status` is clean and `main` matches `origin/main`. If step 1 left doc-only changes after the push, tell the user and ask to commit and push them (pushing still needs the user's yes).
+4. `git status` is clean and `main` matches `origin/main`. There should be no doc-only changes left after a push; if there are, include them in the next commit instead of asking for a separate push.
 5. Report the result of this checklist in the closing message, including anything still open.
