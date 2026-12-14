@@ -15,8 +15,43 @@ them to the new folder names.
 **Before changing a feature, read its section(s) here.** The feature index in
 `PROJECT_SUMMARY.md` says which section to look for.
 
+## Focus Mode feedback (Roadmap 1.3, v84, 14 December 2026)
+`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v84`. From the user's
+first real workout in focus mode (v83, 14 December 2026).
+**Built and tested in the browser; published 14 December 2026, snapshot `2026-12-14 v84 b2`; awaiting the iPhone test.**
+
+- **Header copies Today's:** ✕ is a 32 px boxed button where the Focus
+  button sits on Today (`.f-close`); the clock sits where Today's clock
+  is (same font, 50% opacity when paused); ⋮ has no box and is Today's
+  `header-menu-btn` (`.f-menu`). Measured: ✕ (16, 20), clock (68, 26),
+  ⋮ (338, 12) on both screens at 390 × 844.
+- **Note on its own line** under the exercise name (`.f-note`, italic,
+  cut off with … when long). Supersets still show no notes.
+- **Set squares under the ring** (`#focusSets`, `renderFocusSets()`);
+  "Set n of total" past 12 sets also moved there. Zones are now header
+  60 px, now 128 px, ring + squares 284 px.
+- **Next box** sits at the bottom of its space (`align-self: end`) and
+  shows only once the exercise's last set has started
+  (`renderFocusNext(w, next, uDone)`).
+- **RPE in focus mode:** an RPE button left of the main button
+  (`#focusRpeBtn`, `renderFocusRpe()`) shows the exercise's RPE ("8 · 7"
+  for a superset, "–" when empty) and is available at all times. It opens
+  a sheet with 1–10 per exercise (`openFocusRpe()`, `pickFocusRpe()`). A
+  tap sets `ex.rpe` (the same field as Today's RPE box) and saves with
+  `saveQueue()`, so the 1.9 plan keeps the planned RPE; a second tap on
+  the chosen number clears it. One exercise: the sheet closes; superset:
+  it stays open, with Done. `openSheet()` now also takes `bodyHTML` and
+  `cancelLabel` for option sheets.
+- Tested in the browser (localhost:8126, baseline backup, 390 × 844 and
+  375 × 667): header positions identical to Today; note line; squares
+  under the ring through sets 1–3; Next box hidden on sets 1–2 and shown
+  at the bottom on set 3; RPE 9 saved, shown on Today's RPE box, plan
+  still 7; superset sheet (two blocks, stays open, both set to 10, a
+  second tap clears one, button "– · 10"); All sets done screen; ⋮ sheet;
+  no console errors.
+
 ## Workout Focus Mode (Roadmap 1.3, v83, 13 December 2026)
-`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v83`. Spec:
+`CACHE_NAME` and `APP_VERSION` were `gym-app-cache-v83` (now v84). Spec:
 `OneDrive docs/GymLog/specs/Feature Spec 1.3 Workout Focus Mode.md`
 (section 8 lists the as-built differences); final mock-up
 `OneDrive docs/GymLog/mockups/Workout Focus Mode - Round 7.html`.

@@ -805,40 +805,48 @@
     max-width: 480px; margin: 0 auto;
     background: var(--bg);
     display: grid;
-    grid-template-rows: 56px 136px 268px minmax(0, 1fr) auto;
+    grid-template-rows: 60px 128px 284px minmax(0, 1fr) auto;
     padding-top: var(--safe-top);
   }
-  .f-head { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--s2); }
-  .f-icon {
-    width: 44px; height: 44px; display: grid; place-items: center;
-    padding: 0; border: none; background: none; color: var(--text); cursor: pointer;
+  /* The header row copies Today's eyebrow row (v84): ✕ where the Focus
+     button is, the clock where Today's clock is, ⋮ without a box. */
+  .f-head {
+    display: flex; align-items: center; gap: var(--s3);
+    height: 48px; margin-top: var(--s3); padding: 0 var(--s4);
   }
-  .f-icon > span {
-    width: 32px; height: 32px; display: grid; place-items: center;
+  .f-close {
+    position: relative; width: 32px; height: 32px; flex-shrink: 0;
+    display: grid; place-items: center; padding: 0; margin-right: var(--s2);
     border: 1.5px solid var(--control); border-radius: var(--r-control);
+    background: none; color: var(--text); cursor: pointer;
   }
-  .f-icon .icon { width: 18px; height: 18px; }
-  .f-icon.invisible { visibility: hidden; }
-  .f-clock { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .f-clock.paused { color: var(--text-2); }
+  .f-close::after { content: ""; position: absolute; inset: -6px; }
+  .f-close .icon { width: 18px; height: 18px; }
+  .f-menu { margin-left: auto; }
+  .f-menu.invisible { visibility: hidden; }
+  .f-clock { font-size: var(--f-name); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .f-clock.paused { opacity: 0.5; }
   .f-now { text-align: center; padding: 0 var(--s4); overflow: hidden; }
   .f-count { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-2); }
   .f-name { font-size: var(--f-name); font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .f-name i { color: var(--text-2); font-weight: 400; }
-  .f-sq { display: flex; gap: 6px; justify-content: center; margin: 10px 0 8px; }
+  .f-note { font-size: 14px; font-style: italic; color: var(--text-2); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .f-now .f-target { margin-top: 10px; }
+  /* Set squares sit under the ring (v84). */
+  .f-sets { margin-top: 14px; min-height: 20px; display: flex; align-items: center; }
+  .f-sq { display: flex; gap: 6px; justify-content: center; }
   .f-sq i { width: 26px; height: 8px; border-radius: 2px; background: var(--line); }
   .f-sq i.on { background: var(--accent); }
-  .f-sq-text { font-size: var(--f-label); color: var(--text-2); margin: 8px 0 6px; }
+  .f-sq-text { font-size: var(--f-label); color: var(--text-2); }
   .f-target { font-size: 34px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .f-pair {
     display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px;
-    align-items: baseline; text-align: left; max-width: 340px; margin: 0 auto;
+    align-items: baseline; text-align: left; max-width: 340px; margin: 10px auto 0;
   }
   .f-pair span { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .f-pair b { font-size: 22px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .f-pair .dn { color: var(--text-2); }
   .f-pair b.dn { font-size: 16px; font-weight: 600; }
-  .f-mid { display: flex; align-items: center; justify-content: center; }
+  .f-mid { display: flex; flex-direction: column; align-items: center; padding-top: var(--s2); }
   .f-ring { position: relative; width: 240px; height: 240px; }
   .f-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
   .f-ring circle { fill: none; stroke-width: 7; }
@@ -853,8 +861,8 @@
   .f-ring.over .f-t, .f-ring.over .f-lb { color: var(--danger); }
   .f-ring.idle .f-t { font-size: 30px; color: var(--text-2); margin-bottom: 4px; }
   .f-next {
-    align-self: start; max-height: calc(100% - var(--s3)); overflow-y: auto;
-    margin: var(--s1) var(--s4) 0; padding: 10px var(--s3);
+    align-self: end; max-height: calc(100% - var(--s3)); overflow-y: auto;
+    margin: 0 var(--s4) var(--s3); padding: 10px var(--s3);
     border: 1px solid var(--line); border-radius: 12px;
   }
   .f-next.empty { visibility: hidden; }
@@ -869,7 +877,23 @@
   .f-undo { text-align: center; font-size: var(--f-label); color: var(--text-2); margin-bottom: 8px; }
   .f-undo:empty { display: none; }
   .f-undo button { background: none; border: none; padding: 4px; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
-  .f-btn { height: 60px; font-size: 18px; }
+  .f-actions { display: flex; gap: var(--s3); }
+  .f-btn { flex: 1; min-width: 0; height: 60px; font-size: 18px; }
+  /* RPE button left of the main button (v84); opens the RPE picker. */
+  .f-rpe {
+    flex: 0 0 auto; width: auto; min-width: 68px; height: 60px; padding: 0 var(--s2);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  }
+  .f-rpe small { font-size: 11px; font-weight: 700; letter-spacing: .05em; color: var(--text-2); }
+  .f-rpe b { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* RPE picker in the sheet: 1 to 10, one block of buttons per exercise. */
+  .rpe-ex { font-weight: 600; margin-top: var(--s3); }
+  .rpe-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s2); margin: var(--s2) 0 var(--s3); }
+  .rpe-pick {
+    height: 48px; border: 1.5px solid var(--control); border-radius: var(--r-control);
+    background: none; color: var(--text); font: inherit; font-size: 18px; font-weight: 700; cursor: pointer;
+  }
+  .rpe-pick.on { background: var(--accent); border-color: var(--accent); color: #0B0D0C; }
 </style>
 </head>
 <body>
@@ -1060,9 +1084,9 @@
 <!-- Workout Focus Mode (1.3): full-screen view of the running workout -->
 <div class="focus hidden" id="focusScreen" role="dialog" aria-modal="true" aria-label="Workout focus mode">
   <div class="f-head">
-    <button type="button" class="f-icon" id="focusCloseBtn" aria-label="Leave focus mode"><span><svg class="icon"><use href="#i-x"/></svg></span></button>
+    <button type="button" class="f-close" id="focusCloseBtn" aria-label="Leave focus mode"><svg class="icon"><use href="#i-x"/></svg></button>
     <span class="f-clock" id="focusClock"></span>
-    <button type="button" class="f-icon" id="focusMenuBtn" aria-label="Exercise menu"><span><svg class="icon"><use href="#i-more"/></svg></span></button>
+    <button type="button" class="header-menu-btn f-menu" id="focusMenuBtn" aria-label="Exercise menu"><svg class="icon"><use href="#i-more"/></svg></button>
   </div>
   <div class="f-now" id="focusNow"></div>
   <div class="f-mid">
@@ -1070,11 +1094,15 @@
       <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="f-track" cx="60" cy="60" r="54"/><circle class="f-arc" id="focusArc" cx="60" cy="60" r="54"/></svg>
       <div class="f-in" id="focusRingIn"></div>
     </div>
+    <div class="f-sets" id="focusSets"></div>
   </div>
   <div class="f-next empty" id="focusNext"></div>
   <div class="f-foot">
     <div class="f-undo" id="focusUndo"></div>
-    <button type="button" class="btn primary f-btn" id="focusBtn"></button>
+    <div class="f-actions">
+      <button type="button" class="btn secondary f-rpe" id="focusRpeBtn"></button>
+      <button type="button" class="btn primary f-btn" id="focusBtn"></button>
+    </div>
   </div>
 </div>
 
@@ -1147,7 +1175,7 @@
 
 <script>
   // Keep this in sync with CACHE_NAME in sw.js when bumping versions.
-  const APP_VERSION = "gym-app-cache-v83";
+  const APP_VERSION = "gym-app-cache-v84";
 
   const PROGRAM_KEY = "gymapp_program_v1"; // legacy single program (pre-v59), migrated then removed
   const PROGRAMS_KEY = "gymapp_programs_v1";
@@ -2907,15 +2935,7 @@
     }
     const units = workoutUnits(w);
     const idx = units.findIndex(x => x[0].id === u[0].id);
-    const total = unitTotal(u), n = unitCount(w, u);
-    let squares = "";
-    if (total <= 12) {
-      for (let i = 1; i <= total; i++) squares += `<i${i <= n ? ' class="on"' : ""}></i>`;
-      squares = `<div class="f-sq" aria-label="${n} of ${total} sets started">${squares}</div>`;
-    } else {
-      squares = `<div class="f-sq-text">Set ${n} of ${total}</div>`;
-    }
-    let head, target;
+    let head, target, noteLine = "";
     if (u.length > 1) {
       head = "Superset";
       target = `<div class="f-pair">${u.map(x => setsDone(w, x) >= setsTotal(x)
@@ -2923,10 +2943,63 @@
         : `<span>${escapeHtml(x.name || "Exercise")}</span><b>${escapeHtml(focusTargetLine(w, x))}</b>`).join("")}</div>`;
     } else {
       const x = u[0], note = exerciseNote(x);
-      head = escapeHtml(x.name || "Exercise") + (note ? ` <i>${escapeHtml(note)}</i>` : "");
+      head = escapeHtml(x.name || "Exercise");
+      if (note) noteLine = `<div class="f-note">${escapeHtml(note)}</div>`;
       target = `<div class="f-target">${escapeHtml(focusTargetLine(w, x))}</div>`;
     }
-    return `<div class="f-count">Exercise ${idx + 1} of ${units.length}</div><div class="f-name">${head}</div>${squares}${target}`;
+    return `<div class="f-count">Exercise ${idx + 1} of ${units.length}</div><div class="f-name">${head}</div>${noteLine}${target}`;
+  }
+  // Set squares under the ring (v84); "Set n of total" past 12 sets.
+  function renderFocusSets(w, u, allDone) {
+    let html = "";
+    if (!allDone) {
+      const total = unitTotal(u), n = unitCount(w, u);
+      if (total <= 12) {
+        for (let i = 1; i <= total; i++) html += `<i${i <= n ? ' class="on"' : ""}></i>`;
+        html = `<div class="f-sq" aria-label="${n} of ${total} sets started">${html}</div>`;
+      } else {
+        html = `<div class="f-sq-text">Set ${n} of ${total}</div>`;
+      }
+    }
+    setBarHTML("focusSets", html);
+  }
+  // RPE button (v84): the exercise's RPE, "8 · 7" for a superset, "–"
+  // when there is none. The picker writes ex.rpe, the same field as
+  // the RPE box on Today.
+  function renderFocusRpe(u) {
+    const vals = u.map(x => hasValue(x.rpe) ? String(x.rpe) : "–");
+    setBarHTML("focusRpeBtn", `<small>RPE</small><b>${escapeHtml(vals.join(" · "))}</b>`);
+  }
+  function rpePickerHTML(u) {
+    return u.map(x => `${u.length > 1 ? `<div class="rpe-ex">${escapeHtml(x.name || "Exercise")}</div>` : ""}<div class="rpe-grid">${
+      Array.from({ length: 10 }, (_, i) => i + 1).map(n =>
+        `<button type="button" class="rpe-pick${String(x.rpe) === String(n) ? " on" : ""}" data-ex="${escapeAttr(x.id)}" data-rpe="${n}">${n}</button>`).join("")}</div>`).join("");
+  }
+  function openFocusRpe() {
+    const w = todaysWorkout(), u = w && activeUnit(w);
+    if (!u) return;
+    openSheet({
+      title: "RPE", sub: u.length > 1 ? "Superset" : (u[0].name || "Exercise"),
+      bodyHTML: rpePickerHTML(u), cancelLabel: u.length > 1 ? "Done" : "Cancel"
+    });
+  }
+  // A tap on a number sets that exercise's RPE; a second tap on the
+  // chosen number clears it. One exercise: the sheet closes. Superset:
+  // it stays open for the other exercise.
+  function pickFocusRpe(btn) {
+    const w = todaysWorkout(), u = w && activeUnit(w);
+    const x = u && u.find(e => e.id === btn.dataset.ex);
+    if (!x) { closeSheet(); return; }
+    const n = Number(btn.dataset.rpe);
+    x.rpe = String(x.rpe) === String(n) ? "" : n;
+    saveQueue();
+    refreshAfterProgress();
+    if (u.length > 1) {
+      btn.closest(".rpe-grid").querySelectorAll(".rpe-pick").forEach(b =>
+        b.classList.toggle("on", String(x.rpe) === b.dataset.rpe));
+    } else {
+      closeSheet();
+    }
   }
   // The ring: one state at a time (see the spec's table).
   function renderFocusRing(w, u, uDone, next, allDone) {
@@ -2961,9 +3034,10 @@
     arc.style.display = frac > 0 ? "" : "none";
     setBarHTML("focusRingIn", `<span class="f-lb">${lb}</span><span class="f-t${t.length > 5 && cls !== "idle" ? " long" : ""}">${t}</span><span class="f-sub">${sub}</span>`);
   }
-  function renderFocusNext(w, next, allDone) {
+  // Shown only once the exercise's last set has started (v84).
+  function renderFocusNext(w, next, uDone) {
     const box = document.getElementById("focusNext");
-    if (!next || allDone) {
+    if (!next || !uDone) {
       box.classList.add("empty");
       setBarHTML("focusNext", "");
       return;
@@ -2995,7 +3069,9 @@
     clock.classList.toggle("paused", !!w.timer && w.timer.status !== "running");
     setBarHTML("focusNow", renderFocusNow(w, u, allDone));
     renderFocusRing(w, u, uDone, next, allDone);
-    renderFocusNext(w, next, allDone);
+    renderFocusSets(w, u, allDone);
+    renderFocusNext(w, next, uDone);
+    renderFocusRpe(u);
     if (setUndo && Date.now() >= setUndo.until) setUndo = null;
     setBarHTML("focusUndo", setUndo && setUndo.workoutId === w.id
       ? `${escapeHtml(setUndo.label)} · <button type="button" data-focus="undo">Undo</button>` : "");
@@ -3016,6 +3092,7 @@
   document.getElementById("focusCloseBtn").addEventListener("click", closeFocus);
   document.getElementById("focusOpenBtn").addEventListener("click", openFocus);
   document.getElementById("focusMenuBtn").addEventListener("click", openFocusMenu);
+  document.getElementById("focusRpeBtn").addEventListener("click", openFocusRpe);
   document.getElementById("focusBtn").addEventListener("click", barPrimaryAction);
   document.getElementById("focusUndo").addEventListener("click", (e) => {
     if (e.target.closest('[data-focus="undo"]')) undoSetDone();
@@ -3617,7 +3694,7 @@
   // shows a question with a body (bodyHTML must be escaped by the caller)
   // and two full-width buttons: the red action on top, Cancel below it.
   let sheetOptions = [];
-  function openSheet({ title, sub, options = [], bodyHTML = "", confirm = null }) {
+  function openSheet({ title, sub, options = [], bodyHTML = "", confirm = null, cancelLabel = "Cancel" }) {
     sheetOptions = confirm ? [{ ...confirm }] : options;
     document.getElementById("sheet").innerHTML = confirm ? `
       <div class="sheet-title">${escapeHtml(title)}</div>
@@ -3631,8 +3708,9 @@
         <div class="sheet-title">${escapeHtml(title)}</div>
         ${sub ? `<div class="sheet-sub">${escapeHtml(sub)}</div>` : ""}
       </div>
+      ${bodyHTML}
       ${options.map((o, i) => `<button type="button" class="sheet-opt${o.danger ? " danger" : ""}" data-index="${i}"${o.disabled ? " disabled" : ""}>${o.icon ? `<svg class="icon"><use href="#i-${o.icon}"/></svg>` : ""}${escapeHtml(o.label)}</button>`).join("")}
-      <button type="button" class="sheet-opt cancel" data-index="-1">Cancel</button>`;
+      <button type="button" class="sheet-opt cancel" data-index="-1">${escapeHtml(cancelLabel)}</button>`;
     document.getElementById("sheetOverlay").classList.remove("hidden");
   }
   function closeSheet() {
@@ -3640,6 +3718,8 @@
     sheetOptions = [];
   }
   document.getElementById("sheetOverlay").addEventListener("click", (e) => {
+    const rpe = e.target.closest(".rpe-pick");
+    if (rpe) { pickFocusRpe(rpe); return; }
     const btn = e.target.closest(".sheet-opt");
     if (!btn && e.target.closest(".sheet")) return; // a tap on the title
     const opt = btn ? sheetOptions[Number(btn.dataset.index)] : null;
