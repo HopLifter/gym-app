@@ -19,7 +19,7 @@ them to the new folder names.
 `CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v85`. Why: the user moves to
 a new managed iPhone, which cannot pick a backup file in GymLog. Last open part
 of "Get files onto a managed iPhone" (ROADMAP section 6).
-**Built and tested in the browser; published 14 December 2026, snapshot `2026-12-14 v85 b3`; awaiting the iPhone test.**
+**Built and tested in the browser; published 14 December 2026, snapshot `2026-12-14 v85 b3`; tested by the user on an iPhone (14 December 2026, the paste path; the app needed one restart to load v85). Done.**
 
 - **GymLog:** Settings → Restore from Backup opens a sheet like Import: paste
   box, Choose File (fills the box), Check Backup (`#restoreOverlay`,
