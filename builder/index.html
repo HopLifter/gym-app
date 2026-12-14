@@ -434,7 +434,7 @@
    Pure functions: no drawing code here, so they are easy to test and reuse.
    ========================================================================== */
 
-var BUILDER_VERSION = 'b2';                 // the builder's revision: +1 with every change to builder/ (shown at the bottom)
+var BUILDER_VERSION = 'b3';                 // the builder's revision: +1 with every change to builder/ (shown at the bottom)
 var DRAFT_KEY = 'builder_draft_v1';        // Phase 1 draft: read once to move it into the library, never written or deleted
 var PROGRAMS_KEY = 'builder_programs_v1';   // the library: array of { id, name, modified, program }
 var OPEN_KEY = 'builder_open_v1';           // { kind: 'program', id } of the item open in the editor
@@ -2417,7 +2417,7 @@ function copyText(text, doneText) {
 // `file` is a GymLog import file: { program: { name }, workouts: [...] }.
 function sendToPhone(file) {
   if (typeof CompressionStream === 'undefined') {
-    showMessage('Send to phone', 'This browser cannot pack the program into a link. Use a current Chrome or Edge.');
+    showMessage('Send to phone', 'This browser cannot pack the file into a link. Use a current Chrome or Edge.');
     return;
   }
   var link;
@@ -2429,24 +2429,48 @@ function sendToPhone(file) {
   }, function () {
     // Without the QR library (no internet) the link can still be copied and emailed.
     if (link) openPhoneDialog(file, link, null);
-    else showMessage('Send to phone', 'The program could not be packed into a link.');
+    else showMessage('Send to phone', 'The file could not be packed into a link.');
   });
 }
 
+// A GymLog backup (Back Up All Data): data keys that start with "gymapp_". The builder only
+// reads the file; it never touches GymLog's own storage.
+function isGymLogBackup(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+  if (data._meta && data._meta.app === 'GymLog') return true;
+  return Object.keys(data).some(function (k) { return k.indexOf('gymapp_') === 0; });
+}
+
+function backupWorkoutCount(data) {
+  try { var h = JSON.parse(data.gymapp_history_v1); return Array.isArray(h) ? h.length : null; } catch (err) { return null; }
+}
+
 function openPhoneDialog(file, link, canvas) {
-  var name = file.program && file.program.name ? file.program.name : 'Program';
+  var backup = isGymLogBackup(file);
+  var thing = backup ? 'backup' : 'program';
+  var head;
+  if (backup) {
+    var n = backupWorkoutCount(file);
+    var made = file._meta && file._meta.exportedAt ? ' · made ' + String(file._meta.exportedAt).slice(0, 10).split('-').reverse().join('/') : '';
+    head = el('p', null, [el('b', { text: 'GymLog backup' }), el('span', { className: 'dim', text: (n === null ? '' : ' · ' + plural(n, 'workout') + ' in History') + made })]);
+  } else {
+    var name = file.program && file.program.name ? file.program.name : 'Program';
+    head = el('p', null, [el('b', { text: name }), el('span', { className: 'dim', text: ' · ' + plural(file.workouts.length, 'workout') })]);
+  }
   var steps = el('ol', null, [
     el('li', { text: canvas ? 'Point the phone camera at the code, and open the link.' : 'Copy the link and send it to the phone (for example by email). Open it there.' }),
-    el('li', { text: 'On the page that opens, tap Copy Program.' }),
-    el('li', { text: 'In GymLog: Settings, Program Management, Import. Paste into the text box and tap Check File.' })
+    el('li', { text: backup ? 'On the page that opens, tap Copy Backup.' : 'On the page that opens, tap Copy Program.' }),
+    el('li', { text: backup
+      ? 'In GymLog: Settings, Restore from Backup. Paste into the text box and tap Check Backup.'
+      : 'In GymLog: Settings, Program Management, Import. Paste into the text box and tap Check File.' })
   ]);
   var side = el('div', null, [
-    el('p', null, [el('b', { text: name }), el('span', { className: 'dim', text: ' · ' + plural(file.workouts.length, 'workout') })]),
+    head,
     steps,
     canvas ? null : el('p', { className: 'warn-text', text: link.length > 2900
-      ? 'The program is too large for one QR code. Use Copy link.'
+      ? 'The ' + thing + ' is too large for one QR code. Use Copy link.'
       : 'The QR code could not be made (no internet?). Use Copy link.' }),
-    el('p', { className: 'dim', text: 'The program is inside the link itself. It is not uploaded anywhere.' })
+    el('p', { className: 'dim', text: 'The ' + thing + ' is inside the link itself. It is not uploaded anywhere.' })
   ].filter(Boolean));
   openModal({
     title: 'Send to phone',
@@ -2464,8 +2488,9 @@ function sendFileToPhone() {
   pickTextFile(2 * 1024 * 1024, function (text) {
     var data;
     try { data = JSON.parse(text); } catch (err) { data = null; }
+    if (isGymLogBackup(data)) { sendToPhone(data); return; }
     if (!data || typeof data !== 'object' || !Array.isArray(data.workouts) || data.workouts.length === 0) {
-      showMessage('Send file to phone', 'This is not a GymLog import file. It must have a "workouts" list. (A .program.json file is for the builder: open it, then use Export for GymLog.)');
+      showMessage('Send file to phone', 'This is not a GymLog import file or a GymLog backup. An import file must have a "workouts" list. (A .program.json file is for the builder: open it, then use Export for GymLog.)');
       return;
     }
     sendToPhone(data);
@@ -4701,7 +4726,7 @@ function renderLibrary() {
     el('span', { className: 'title', text: 'Library' }),
     el('div', { className: 'spacer' }, [
       importBtn,
-      el('button', { text: 'Send file to phone', title: 'Send a GymLog import file (for example from the AI) to the phone', onclick: sendFileToPhone }),
+      el('button', { text: 'Send file to phone', title: 'Send a GymLog import file (for example from the AI) or a GymLog backup to the phone', onclick: sendFileToPhone }),
       el('button', { text: 'Back up everything', title: 'Save templates, athletes and programs in one file', onclick: exportEverything })
     ])
   ]));

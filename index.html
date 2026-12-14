@@ -1173,9 +1173,24 @@
   </div>
 </div>
 
+<!-- Restore modal (v85): paste box, because a managed iPhone cannot pick a file -->
+<div class="modal-overlay hidden" id="restoreOverlay">
+  <div class="modal-box">
+    <div class="modal-title">Restore from Backup</div>
+    <div class="modal-text">Paste the backup text, or choose a file. The next screen shows what is in it before anything changes.</div>
+    <div class="import-error hidden" id="restoreError"></div>
+    <textarea class="import-textarea" id="restoreTextarea" placeholder='{"_meta": {"app": "GymLog", ...}, ...}'></textarea>
+    <label class="import-file-label" for="importAllDataFileInput">Choose File</label>
+    <div class="modal-actions">
+      <button class="modal-btn-cancel" id="restoreCancelBtn">Cancel</button>
+      <button class="modal-btn-primary" id="restoreConfirmBtn">Check Backup</button>
+    </div>
+  </div>
+</div>
+
 <script>
   // Keep this in sync with CACHE_NAME in sw.js when bumping versions.
-  const APP_VERSION = "gym-app-cache-v84";
+  const APP_VERSION = "gym-app-cache-v85";
 
   const PROGRAM_KEY = "gymapp_program_v1"; // legacy single program (pre-v59), migrated then removed
   const PROGRAMS_KEY = "gymapp_programs_v1";
@@ -2339,7 +2354,7 @@
     if (cur) document.getElementById("settingsEndProgramBtn").addEventListener("click", confirmEndProgram);
     document.getElementById("settingsExportGymLogBtn").addEventListener("click", openExportGymLogModal);
     document.getElementById("settingsExportAllDataBtn").addEventListener("click", exportAllData);
-    document.getElementById("settingsImportAllDataBtn").addEventListener("click", () => document.getElementById("importAllDataFileInput").click());
+    document.getElementById("settingsImportAllDataBtn").addEventListener("click", openRestoreModal);
     document.getElementById("settingsExerciseListBtn").addEventListener("click", () => showScreen("exerciseList"));
   }
 
@@ -5541,28 +5556,44 @@
     );
   }
 
+  // Restore from Backup (v85): a paste box, like Import, because a managed
+  // iPhone cannot pick a file. "Choose File" fills the same box.
+  let restoreFileName = "";
+  function openRestoreModal() {
+    document.getElementById("restoreError").classList.add("hidden");
+    document.getElementById("restoreTextarea").value = "";
+    document.getElementById("importAllDataFileInput").value = "";
+    restoreFileName = "";
+    document.getElementById("restoreOverlay").classList.remove("hidden");
+  }
   function handleImportAllDataFile(e) {
     const file = e.target.files[0];
     e.target.value = ""; // reset so re-selecting the same file re-fires change
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      let data;
-      try {
-        data = JSON.parse(reader.result);
-      } catch (err) {
-        openNotice("Import failed", "Invalid JSON — couldn't parse the file.");
-        return;
-      }
-      const validationError = validateAllDataFile(data);
-      if (validationError) {
-        openNotice("Import failed", validationError);
-        return;
-      }
-      openRestoreCheck(data, file.name);
+      document.getElementById("restoreTextarea").value = reader.result;
+      restoreFileName = file.name;
     };
     reader.readAsText(file);
   }
+  document.getElementById("restoreTextarea").addEventListener("input", () => { restoreFileName = ""; });
+  document.getElementById("restoreCancelBtn").addEventListener("click", () => {
+    document.getElementById("restoreOverlay").classList.add("hidden");
+  });
+  document.getElementById("restoreConfirmBtn").addEventListener("click", () => {
+    const raw = document.getElementById("restoreTextarea").value.trim();
+    const errEl = document.getElementById("restoreError");
+    const fail = (text) => { errEl.textContent = text; errEl.classList.remove("hidden"); };
+    errEl.classList.add("hidden");
+    if (!raw) { fail("Paste the backup text first, or choose a file."); return; }
+    let data;
+    try { data = JSON.parse(raw); } catch (err) { fail("This text is not complete. Copy the whole backup again."); return; }
+    const validationError = validateAllDataFile(data);
+    if (validationError) { fail(validationError); return; }
+    document.getElementById("restoreOverlay").classList.add("hidden");
+    openRestoreCheck(data, restoreFileName || "Pasted backup");
+  });
   function openRestoreCheck(data, fileName) {
     openSheet({
       title: "Replace All Data?",

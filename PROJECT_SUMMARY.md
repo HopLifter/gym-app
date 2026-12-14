@@ -12,6 +12,7 @@ Where each feature's details live. "CL" = the section with that heading in
 
 | Feature | Version | Details |
 |---|---|---|
+| Restore by paste (backup via Send file to phone) | v85 | CL "Restore by paste" |
 | Workout Focus Mode (Roadmap 1.3) | v83, v84 | CL "Workout Focus Mode", "Focus Mode feedback" |
 | Set Corrections: Back One Set, Reset This Exercise (1.11) | v81, v82 | CL "Set Corrections", "Set Corrections follow-up" |
 | Planned vs. Actual (`plan` field) (1.9) | v79 | CL "Planned vs. Actual Tracking" |
@@ -49,7 +50,7 @@ no subscriptions.
   `C:\Users\cjroy\OneDrive\Personal Projects\GymLog\docs\` ("OneDrive
   docs/": `GymLog/`, `Program Builder/`, `reference/`).
 - No backend/server — all data lives in the browser's localStorage on the phone
-- Cache version: `gym-app-cache-v84` — **bump this every time `index.html`
+- Cache version: `gym-app-cache-v85` — **bump this every time `index.html`
   changes**, or the phone will keep serving the old cached copy. This is
   the single most common thing to forget when wrapping up a session.
   There's also an `APP_VERSION` constant near the top of `index.html`'s
@@ -380,7 +381,7 @@ feature index at the top and `CHANGELOG.md` cover the newer features
 **Backup All Data / Restore from Backup**
 - Settings → "Backup All Data" downloads a single date-stamped JSON file
   containing everything (Program, Queue, History, Exercise List).
-- Settings → "Restore from Backup" picks that file back up on any
+- Settings → "Restore from Backup" (v85: paste box or Choose File) reads that file on any
   device/browser and fully replaces current data with it, after a
   confirm modal. Full replace only.
 

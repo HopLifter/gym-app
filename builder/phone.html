@@ -61,14 +61,20 @@
 </head>
 <body>
 <h1>Send to GymLog</h1>
-<p class="sub" id="lead">Opening the program…</p>
+<p class="sub" id="lead">Opening…</p>
 
 <div id="ready" hidden>
   <p class="name" id="progName"></p>
   <p class="facts" id="progFacts"></p>
   <button class="btn primary" type="button" id="copyBtn">Copy Program</button>
   <p class="status" id="status" role="status"></p>
-  <ol class="steps">
+  <ol class="steps" id="backupSteps" hidden>
+    <li>Open <b>GymLog</b>.</li>
+    <li>Go to <b>Settings</b>, <b>Restore from Backup</b>.</li>
+    <li>Touch and hold the empty text box, then tap <b>Paste</b>.</li>
+    <li>Tap <b>Check Backup</b>.</li>
+  </ol>
+  <ol class="steps" id="programSteps">
     <li>Open <b>GymLog</b>.</li>
     <li>Go to <b>Settings</b>, <b>Program Management</b>, <b>Import</b>.</li>
     <li>Touch and hold the empty text box, then tap <b>Paste</b>.</li>
@@ -127,6 +133,28 @@
     document.getElementById('ready').hidden = false;
   }
 
+  // A GymLog backup (Back Up All Data) has data keys that start with "gymapp_".
+  function isBackup(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+    if (data._meta && data._meta.app === 'GymLog') return true;
+    return Object.keys(data).some(function (k) { return k.indexOf('gymapp_') === 0; });
+  }
+
+  function showBackup(data) {
+    var facts = [];
+    try { var h = JSON.parse(data.gymapp_history_v1); if (Array.isArray(h)) facts.push(plural(h.length, 'workout') + ' in History'); } catch (e) {}
+    if (data._meta && typeof data._meta.exportedAt === 'string') facts.push('made ' + data._meta.exportedAt.slice(0, 10).split('-').reverse().join('/'));
+    document.getElementById('progName').textContent = 'GymLog backup';
+    document.getElementById('progFacts').textContent = facts.join(' · ');
+    document.getElementById('copyBtn').textContent = 'Copy Backup';
+    document.getElementById('programSteps').hidden = true;
+    document.getElementById('backupSteps').hidden = false;
+    document.getElementById('text').setAttribute('aria-label', 'Backup text');
+    document.title = 'GymLog backup · Send to GymLog';
+    lead.textContent = 'Copy the backup, then paste it into GymLog.';
+    document.getElementById('ready').hidden = false;
+  }
+
   // Old way to copy, for browsers without navigator.clipboard: select a hidden box and copy.
   function copyOldWay() {
     var box = document.createElement('textarea');
@@ -179,6 +207,7 @@
   try { base64urlToBytes(code); } catch (e) { fail('This link is broken. It may have been cut short. Make a new link in the Program Builder.'); return; }
   unpack(code).then(function (result) {
     var data = JSON.parse(result);
+    if (isBackup(data)) { text = JSON.stringify(data, null, 2); showBackup(data); return; }
     if (!data || typeof data !== 'object' || !Array.isArray(data.workouts) || data.workouts.length === 0) throw new Error('not a program');
     text = JSON.stringify(data, null, 2);
     show(data);

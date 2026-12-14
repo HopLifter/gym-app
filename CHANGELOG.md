@@ -15,6 +15,31 @@ them to the new folder names.
 **Before changing a feature, read its section(s) here.** The feature index in
 `PROJECT_SUMMARY.md` says which section to look for.
 
+## Restore by paste (v85 + Builder b3, 14 December 2026)
+`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v85`. Why: the user moves to
+a new managed iPhone, which cannot pick a backup file in GymLog. Last open part
+of "Get files onto a managed iPhone" (ROADMAP section 6).
+**Built and tested in the browser; published 14 December 2026, snapshot `2026-12-14 v85 b3`; awaiting the iPhone test.**
+
+- **GymLog:** Settings → Restore from Backup opens a sheet like Import: paste
+  box, Choose File (fills the box), Check Backup (`#restoreOverlay`,
+  `openRestoreModal()`, `restoreFileName`). The text goes through the same
+  `validateAllDataFile` and v72 restore check (`openRestoreCheck`); a paste is
+  named "Pasted backup". Errors show in the sheet: empty box, cut-off text,
+  not a backup.
+- **Builder b3:** Send file to phone also takes a GymLog backup
+  (`isGymLogBackup`: `_meta.app` or a `gymapp_` key; the builder only reads the
+  file). The dialog shows the workout count, the date and the Restore steps.
+  A backup is too large for a QR code: use Copy link and email it.
+- **phone.html:** a backup link shows "GymLog backup", the counts, Copy Backup
+  and the Restore steps (`isBackup`, `showBackup`).
+- Tested in the browser with the user's real backup of 14 December 2026
+  (72 KB, 48 workouts): link 10,519 characters; unpacked text equals the file;
+  empty GymLog → paste → Check Backup → Replace All Data; after the reload
+  History 48, Queue 9, Block 2 current, 59 exercises, Undo Last Restore
+  offered. Empty, cut-off and wrong text give their messages. No console
+  errors.
+
 ## Focus Mode feedback (Roadmap 1.3, v84, 14 December 2026)
 `CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v84`. From the user's
 first real workout in focus mode (v83, 14 December 2026).
