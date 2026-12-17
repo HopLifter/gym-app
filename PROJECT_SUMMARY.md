@@ -13,7 +13,7 @@ Where each feature's details live. "CL" = the section with that heading in
 | Feature | Version | Details |
 |---|---|---|
 | Restore by paste (backup via Send file to phone) | v85 | CL "Restore by paste" |
-| Workout Focus Mode (Roadmap 1.3) | v83, v84 | CL "Workout Focus Mode", "Focus Mode feedback" |
+| Workout Focus Mode (Roadmap 1.3) | v83, v84, v86 | CL "Workout Focus Mode", "Focus Mode feedback", "Focus Mode note" |
 | Set Corrections: Back One Set, Reset This Exercise (1.11) | v81, v82 | CL "Set Corrections", "Set Corrections follow-up" |
 | Planned vs. Actual (`plan` field) (1.9) | v79 | CL "Planned vs. Actual Tracking" |
 | Set Groups, compact exercise row (1.8) | v78 | CL "Set Groups and a compact exercise row" |
@@ -50,7 +50,7 @@ no subscriptions.
   `C:\Users\cjroy\OneDrive\Personal Projects\GymLog\docs\` ("OneDrive
   docs/": `GymLog/`, `Program Builder/`, `reference/`).
 - No backend/server — all data lives in the browser's localStorage on the phone
-- Cache version: `gym-app-cache-v85` — **bump this every time `index.html`
+- Cache version: `gym-app-cache-v86` — **bump this every time `index.html`
   changes**, or the phone will keep serving the old cached copy. This is
   the single most common thing to forget when wrapping up a session.
   There's also an `APP_VERSION` constant near the top of `index.html`'s

@@ -15,6 +15,31 @@ them to the new folder names.
 **Before changing a feature, read its section(s) here.** The feature index in
 `PROJECT_SUMMARY.md` says which section to look for.
 
+## Focus Mode note: two lines, then scroll (Roadmap 1.3, v86, 17 December 2026)
+`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v86`. Why: the user closed
+the 1.3 phone test (17 December 2026, everything passed); the one piece of
+feedback was that a long exercise note was cut off with … and could not be
+read in full.
+**Built and tested in the browser; published 17 December 2026, snapshot `2026-12-17 v86 b3`; awaiting the iPhone test.**
+
+- `.f-note` in focus mode wraps to at most two lines (18 px line height,
+  `max-height` 36 px) instead of one line with …; a longer note scrolls inside
+  itself (`overflow-y: auto`, `overscroll-behavior: contain`, so the page
+  does not move), and its bottom fades while there is more text
+  (`.f-note.more`, `updateFocusNoteFade()`, called after each render of
+  `#focusNow` and on scroll, caught in the capture phase since scroll does
+  not bubble).
+- Two lines fit in the fixed 128 px "now" zone, so the ring stays where it
+  was. The zone is only rewritten when its text changes (`setBarHTML`), so a
+  scrolled note keeps its place while the timer runs.
+- Supersets still show no notes.
+- Tested in the browser at 390 × 844 with the real baseline backup
+  (Hamstring Curl Machine): a two-line note shows in full, no fade, zone
+  128 px, ring top 196 px as before; a five-line note shows two lines with
+  the fade, scrolls to the end (fade gone, page not scrolled); after Start
+  Set 1 and 3 s of timer the note keeps its scroll position. No console
+  errors.
+
 ## Restore by paste (v85 + Builder b3, 14 December 2026)
 `CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v85`. Why: the user moves to
 a new managed iPhone, which cannot pick a backup file in GymLog. Last open part
@@ -43,7 +68,7 @@ of "Get files onto a managed iPhone" (ROADMAP section 6).
 ## Focus Mode feedback (Roadmap 1.3, v84, 14 December 2026)
 `CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v84`. From the user's
 first real workout in focus mode (v83, 14 December 2026).
-**Built and tested in the browser; published 14 December 2026, snapshot `2026-12-14 v84 b2`; awaiting the iPhone test.**
+**Built and tested in the browser; published 14 December 2026, snapshot `2026-12-14 v84 b2`; tested by the user on the iPhone (17 December 2026, every check passed). Done. Follow-up: the long note, v86.**
 
 - **Header copies Today's:** ✕ is a 32 px boxed button where the Focus
   button sits on Today (`.f-close`); the clock sits where Today's clock
@@ -81,7 +106,7 @@ first real workout in focus mode (v83, 14 December 2026).
 (section 8 lists the as-built differences); final mock-up
 `OneDrive docs/GymLog/mockups/Workout Focus Mode - Round 7.html`.
 **Built and tested in the browser; published 13 December 2026 in commit
-`b834a8d`, snapshot `20261213_V2`; awaiting the iPhone test.**
+`b834a8d`, snapshot `20261213_V2`; tested by the user on the iPhone (14 and 17 December 2026, every check passed). Done.**
 
 - **What it is:** a full-screen overlay (`#focusScreen`, z-index 46: above
   the tab bar and set bar, below the picker, sheets and dialogs) showing

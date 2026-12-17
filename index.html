@@ -829,7 +829,17 @@
   .f-now { text-align: center; padding: 0 var(--s4); overflow: hidden; }
   .f-count { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-2); }
   .f-name { font-size: var(--f-name); font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .f-note { font-size: 14px; font-style: italic; color: var(--text-2); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Up to two lines; a longer note scrolls inside itself and fades at the
+     bottom while there is more (v86). Fits the fixed "now" zone. */
+  .f-note {
+    font-size: 14px; font-style: italic; color: var(--text-2); margin-top: 1px;
+    line-height: 18px; max-height: 36px; overflow-y: auto; overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+  }
+  .f-note.more {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
+  }
   .f-now .f-target { margin-top: 10px; }
   /* Set squares sit under the ring (v84). */
   .f-sets { margin-top: 14px; min-height: 20px; display: flex; align-items: center; }
@@ -1190,7 +1200,7 @@
 
 <script>
   // Keep this in sync with CACHE_NAME in sw.js when bumping versions.
-  const APP_VERSION = "gym-app-cache-v85";
+  const APP_VERSION = "gym-app-cache-v86";
 
   const PROGRAM_KEY = "gymapp_program_v1"; // legacy single program (pre-v59), migrated then removed
   const PROGRAMS_KEY = "gymapp_programs_v1";
@@ -3071,6 +3081,11 @@
     const box = document.getElementById("focusNext");
     box.classList.toggle("more", box.scrollTop + box.clientHeight < box.scrollHeight - 2);
   }
+  // A note longer than two lines scrolls; the bottom fades while there is more.
+  function updateFocusNoteFade() {
+    const note = document.querySelector("#focusNow .f-note");
+    if (note) note.classList.toggle("more", note.scrollTop + note.clientHeight < note.scrollHeight - 2);
+  }
   function renderFocus() {
     if (!focusOpen) return;
     const w = todaysWorkout();
@@ -3083,6 +3098,7 @@
     clock.textContent = w.timer ? formatElapsed(workoutTimerElapsedMs(w.timer)) : "";
     clock.classList.toggle("paused", !!w.timer && w.timer.status !== "running");
     setBarHTML("focusNow", renderFocusNow(w, u, allDone));
+    updateFocusNoteFade();
     renderFocusRing(w, u, uDone, next, allDone);
     renderFocusSets(w, u, allDone);
     renderFocusNext(w, next, uDone);
@@ -3113,6 +3129,8 @@
     if (e.target.closest('[data-focus="undo"]')) undoSetDone();
   });
   document.getElementById("focusNext").addEventListener("scroll", updateFocusNextFade, { passive: true });
+  // Scroll does not bubble, so the note's scroll is caught in the capture phase.
+  document.getElementById("focusNow").addEventListener("scroll", updateFocusNoteFade, { capture: true, passive: true });
   document.addEventListener("visibilitychange", () => {
     syncFocusInterval();
     if (document.visibilityState === "visible" && focusOpen) { renderFocus(); requestFocusWakeLock(); }
