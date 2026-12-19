@@ -22,7 +22,7 @@ unnoticed. Spec `OneDrive docs/GymLog/specs/Feature Spec 1.12 Automated
 Self-Test.md`; every case with steps and expected results in `OneDrive
 docs/GymLog/GymLog Test Cases.md`. Both steps (1 and 2) are in v87; step 2
 changed only the test page and its data, not the app.
-**Built and tested in the browser (self-test 52 / 52 passed); published 19 December 2026, snapshot `2026-12-19 v87 b3`; awaiting the phone run (ROADMAP "Open user tests").**
+**Built and tested in the browser (self-test 52 / 52 passed); published 19 December 2026, snapshot `2026-12-19 v87 b3`; tested by the user on the iPhone (19 December 2026, passed). Done.**
 
 - **Test mode** (only with `?selftest` in the address, never saved):
   - A script at the top of `<head>` runs before everything else. It patches
