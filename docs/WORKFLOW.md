@@ -7,7 +7,7 @@ Rules for working on GymLog and the Program Builder. Claude Code follows these e
   - `gym-app\`: this git repo, public on GitHub.
   - `private\`: everything personal or not for the repo, never in git: `docs\` (below), `TestData\` (real baseline backup and the local test server), `Program Backups\` (real training programs), `Phone Backups\` (Back Up All Data files from the phone), `Archive\` (old exports and duplicates).
   - `.claude\launch.json`: the local test server (`gymlog-repo`).
-- **OneDrive is backup only.** Never work in `C:\Users\cjroy\OneDrive\Personal Projects\GymLog\`. It holds `Snapshots\` (read-only build archive, see below) and `Private Backup\`, a copy of `private\` made by `tools\backup.ps1` (see "Closing a session"). The older folders there (`docs\`, `TestData\`, `Program Backups\`, `Archive\`) are the pre-move originals, kept until the user deletes them.
+- **OneDrive is backup only.** Never work in `C:\Users\cjroy\OneDrive\Personal Projects\GymLog\`. It holds `Snapshots\` (read-only build archive, see below) and `Private Backup\`, made by `tools\backup.ps1` (see "Closing a session"): a mirror of `private\`, plus `_Workspace\` with the files that are in neither git nor `private\` (the workspace `CLAUDE.md`, `.claude\`, the repo's local pre-commit hook and Claude's memory notes; its `README.md` says where each one goes back on a new PC). The pre-move originals were deleted on 19 December 2026.
 - One git repo holds both projects: `C:\Projects\GymLog\gym-app` (GitHub `HopLifter/gym-app`, branch `main`). Git history and the files in this repo are the source of truth.
 - **GymLog** (phone app): offline-first workout tracker, plain HTML/CSS/JS. `index.html` (the whole app) and `sw.js` (offline cache) in the repo root. Live: https://hoplifter.github.io/gym-app/
 - **Program Builder** (desktop site): `builder/index.html`, a separate page with its own `builder/PROJECT_SUMMARY.md` and `builder/CLAUDE.md`. Live: https://hoplifter.github.io/gym-app/builder/
@@ -74,5 +74,5 @@ Before saying a session is finished, after any publish or snapshot, check and fi
 2. `ROADMAP.md`: items and suggested order match what shipped; tests the user still has to do are in section 5, "Open user tests".
 3. Spec statuses in the private docs specs folders match (built, awaiting test, implemented).
 4. `git status` is clean and `main` matches `origin/main`. There should be no doc-only changes left after a push; if there are, include them in the next commit instead of asking for a separate push.
-5. Back up `private\` to OneDrive: `powershell -ExecutionPolicy Bypass -File tools\backup.ps1`. Do it at the end of every session, also one with no publish. It ends with a line saying how many files it copied.
+5. Back up `private\` and the workspace files to OneDrive: `powershell -ExecutionPolicy Bypass -File tools\backup.ps1`. Do it at the end of every session, also one with no publish. It ends with a line saying how many files it copied and a "Workspace:" line; a yellow "Not found" line means a workspace file is missing.
 6. Report the result of this checklist in the closing message, including anything still open.
