@@ -10,6 +10,7 @@ Rules for working on GymLog and the Program Builder. Claude Code follows these e
 - **OneDrive `C:\Users\cjroy\OneDrive\Personal Projects\GymLog\`** holds, besides `docs\`: `Snapshots\` (read-only build archive, see below), `TestData\` (real baseline backup and the local test server), `Program Backups\` (real training programs), `Archive\` (old exports and duplicates).
 - **Every other project document lives in OneDrive, not in the repo:** `C:\Users\cjroy\OneDrive\Personal Projects\GymLog\docs\` (written "OneDrive docs/" in the summaries and the roadmap). Layout:
   - `GymLog/specs/` and `GymLog/mockups/`: feature specs and mock-ups for the phone app.
+  - `GymLog/GymLog Test Cases.md`: every automated self-test case (Roadmap 1.12), with steps and expected results.
   - `Program Builder/specs/` and `Program Builder/mockups/`: the same for the builder.
   - `Program Import Format.md`: the format shared by both.
   - `reference/`: background material.
@@ -24,6 +25,8 @@ Rules for working on GymLog and the Program Builder. Claude Code follows these e
 3. GymLog: add a section at the top of `CHANGELOG.md` for the build (what changed, why, how it was tested, status line), and update `PROJECT_SUMMARY.md` where the current state changed (feature index, data model, design rules, limitations). Builder: update `builder/PROJECT_SUMMARY.md`.
 4. Update `ROADMAP.md` so it matches reality: mark items implemented (with the version), add new items, keep the suggested order current.
 5. Specs live in `OneDrive docs/GymLog/specs/` or `OneDrive docs/Program Builder/specs/`. Set a spec's status to "Implemented in vNN" when it ships.
+6. Test cases (GymLog, from 18 December 2026): every new spec or fix has a "Test cases" section that names the existing cases in `OneDrive docs/GymLog/GymLog Test Cases.md` it changes (by ID) and the new cases it needs (steps, expected results). The build updates that document and `selftest.html` together. A bug the user reports gets a case that would have caught it.
+7. Self-test (GymLog, from v87): before every build report, start the `gymlog-repo` server (OneDrive `.claude\launch.json`, port 8126) and open `http://localhost:8126/selftest.html?auto` in the browser pane. Every line must be green (grey "skipped" is allowed only for REAL on a server without the baseline); fix and run again otherwise. Never hand over a build with a red line. The build report and the `CHANGELOG.md` "how tested" text give the total line (for example `Self-test: 52 / 52 passed`). When a build changes something where iPhone Safari may differ (layout, scrolling, focus mode), the build report also asks the user for a phone run: open `https://hoplifter.github.io/gym-app/selftest.html` in Safari (never inside the GymLog app), tap Run all, report the total line.
 
 ## Version bump (whenever GymLog's `index.html` changes)
 - Bump `CACHE_NAME` in `sw.js` (e.g. `gym-app-cache-v63` to `v64`).
@@ -38,7 +41,7 @@ Rules for working on GymLog and the Program Builder. Claude Code follows these e
 
 ## Build snapshots in OneDrive (archive)
 Every publish gets one snapshot in `C:\Users\cjroy\OneDrive\Personal Projects\GymLog\Snapshots\`, a read-only local copy of what goes public. Builds that are not published get none (git has them).
-- Make it with `powershell -ExecutionPolicy Bypass -File tools\snapshot.ps1`. It names the folder `YYYY-MM-DD vNN bN` (date, `APP_VERSION`, `BUILDER_VERSION`), copies `index.html`, `sw.js`, `manifest.json`, the `icon-*.png` files, `builder/`, `PROJECT_SUMMARY.md`, `CHANGELOG.md` and `ROADMAP.md`, refuses to overwrite an existing folder, and stops if `CACHE_NAME` and `APP_VERSION` differ.
+- Make it with `powershell -ExecutionPolicy Bypass -File tools\snapshot.ps1`. It names the folder `YYYY-MM-DD vNN bN` (date, `APP_VERSION`, `BUILDER_VERSION`), copies `index.html`, `sw.js`, `manifest.json`, `selftest.html`, the `icon-*.png` files, `builder/`, `selftest/`, `PROJECT_SUMMARY.md`, `CHANGELOG.md` and `ROADMAP.md`, refuses to overwrite an existing folder, and stops if `CACHE_NAME` and `APP_VERSION` differ.
 - `-Preview` prints the folder name without copying. Use it to write the snapshot name into the notes before the snapshot.
 - Never edit a snapshot folder, and never work inside one. `Snapshots\README.md` maps the old `YYYYMMDD_Vn` names (used in notes before 13 December 2026) to the current folder names.
 - This is a backup. If a snapshot and the repo disagree, the repo is right.
@@ -47,7 +50,7 @@ Every publish gets one snapshot in `C:\Users\cjroy\OneDrive\Personal Projects\Gy
 ## Publishing to GitHub
 Only publish when the user says they are happy and asks for it. A request to publish covers that one push only.
 
-1. Confirm the version bump was done (if `index.html` changed), and that `CHANGELOG.md`, the summaries and `ROADMAP.md` are up to date, including the status line with the snapshot name from `tools\snapshot.ps1 -Preview`.
+1. Confirm the version bump was done (if `index.html` changed), that the self-test passed on the final code (GymLog), and that `CHANGELOG.md`, the summaries and `ROADMAP.md` are up to date, including the status line with the snapshot name from `tools\snapshot.ps1 -Preview`.
 2. `git pull`, then `git status` and `git diff --stat`. Show the user a short summary of what is changing.
 3. Run `tools\snapshot.ps1` (see above).
 4. Commit with a clear message that includes the new cache version when it changed.

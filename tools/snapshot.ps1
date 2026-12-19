@@ -36,9 +36,9 @@ $version = $appVersion -replace '^gym-app-cache-', ''
 $name    = '{0} {1} {2}' -f (Get-Date -Format 'yyyy-MM-dd'), $version, $builder
 $target  = Join-Path $Destination $name
 
-$files = @('index.html', 'sw.js', 'manifest.json', 'PROJECT_SUMMARY.md', 'CHANGELOG.md', 'ROADMAP.md')
+$files = @('index.html', 'sw.js', 'manifest.json', 'selftest.html', 'PROJECT_SUMMARY.md', 'CHANGELOG.md', 'ROADMAP.md')
 $files += Get-ChildItem -Path $repo -Filter 'icon-*.png' | ForEach-Object { $_.Name }
-$folders = @('builder')
+$folders = @('builder', 'selftest')
 
 Write-Host "Snapshot folder: $name"
 Write-Host "Destination:     $Destination"

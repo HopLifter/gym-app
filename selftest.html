@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>GymLog Self-Test</title>
+<!--
+  GymLog self-test (Roadmap 1.12). Spec and every test case:
+  OneDrive docs/GymLog/specs/Feature Spec 1.12 Automated Self-Test.md and
+  OneDrive docs/GymLog/GymLog Test Cases.md. The case IDs below match that
+  document; change both together.
+
+  It opens the app in a frame (index.html?selftest, test mode) at the
+  iPhone 17 size and taps through it. In test mode the app saves under
+  "gymtest_..." names only and a lock refuses every other key, so the real
+  data ("gymapp_...") is never touched. Only fake data is used here.
+  ?auto starts the run on its own. window.selftestResult holds the result.
+-->
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 16px; background: #0B0D0C; color: #E8ECE9; font: 15px/1.4 system-ui, -apple-system, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #8A948E; font-size: 13px; margin-bottom: 12px; }
+  .wrap { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+  .panel { flex: 1 1 360px; min-width: 300px; max-width: 640px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  button { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 10px; border: 1px solid #2A302C; background: #161A18; color: #E8ECE9; cursor: pointer; }
+  button.primary { background: #3DDC84; border-color: #3DDC84; color: #0B0D0C; font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  .total { font-weight: 600; font-size: 16px; margin: 8px 0 12px; min-height: 22px; }
+  .total.pass { color: #3DDC84; } .total.fail { color: #FF6B6B; }
+  .group { margin: 14px 0 4px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #8A948E; }
+  .row { display: grid; grid-template-columns: 22px 64px 1fr; gap: 6px; padding: 4px 0; border-bottom: 1px solid #1C211E; font-size: 14px; }
+  .row .st { text-align: center; }
+  .row .id { color: #8A948E; font-variant-numeric: tabular-nums; }
+  .row.pass .st { color: #3DDC84; } .row.fail .st { color: #FF6B6B; } .row.skip .st, .row.skip .t { color: #6B746F; }
+  .row.run .st { color: #FFB347; }
+  .err { grid-column: 3; color: #FF9B9B; font-size: 13px; white-space: pre-wrap; }
+  .frame-box { flex: 0 0 auto; }
+  .frame-box .label { font-size: 12px; color: #8A948E; margin-bottom: 4px; }
+  iframe { width: 402px; height: 874px; border: 1px solid #2A302C; border-radius: 12px; background: #000; display: block; }
+  @media (max-width: 860px) { .frame-box { width: 100%; overflow-x: auto; } }
+</style>
+</head>
+<body>
+<h1>GymLog Self-Test</h1>
+<div class="sub">Fake data only, in separate test storage. Your real GymLog data is never read or changed. <span id="appVersion"></span></div>
+<div class="wrap">
+  <div class="panel">
+    <div class="controls">
+      <button class="primary" id="runAll">Run all</button>
+      <button id="copy" disabled>Copy results</button>
+    </div>
+    <div class="total" id="total"></div>
+    <div id="results"></div>
+  </div>
+  <div class="frame-box">
+    <div class="label">App in test mode (iPhone 17, 402 × 874)</div>
+    <iframe id="app" title="GymLog in test mode"></iframe>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const PREFIX = "gymtest";
+  const frame = document.getElementById("app");
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+  // ---------- Cases ----------
+  // Each group runs its cases in order, sharing one app state; every group
+  // starts from empty test storage (see "How to read this" in the test
+  // cases document).
+  const groups = [];
+  let curGroup = null;
+  function group(id, title, setup, independent = false) { curGroup = { id, title, setup, independent, cases: [] }; groups.push(curGroup); }
+  function tc(id, title, fn) { curGroup.cases.push({ id, title, fn, status: "", error: "" }); }
+
+  // ---------- Small helpers ----------
+  class Fail extends Error {}
+  class Skip extends Error {} // a case that cannot run here (grey, not red)
+  function expect(cond, msg) { if (!cond) throw new Fail(msg); }
+  function eq(actual, expected, what) {
+    const a = JSON.stringify(actual), e = JSON.stringify(expected);
+    if (a !== e) throw new Fail(`${what}: expected ${e}, found ${a}`);
+  }
+  async function waitFor(fn, what, ms = 3000) {
+    const end = Date.now() + ms;
+    let last;
+    while (Date.now() < end) {
+      try { last = fn(); if (last) return last; } catch (e) { last = e; }
+      await sleep(40);
+    }
+    throw new Fail(`Timed out waiting for: ${what}`);
+  }
+  const W = () => frame.contentWindow;
+  const D = () => frame.contentDocument;
+  const $ = (sel) => D().querySelector(sel);
+  const $$ = (sel) => [...D().querySelectorAll(sel)];
+  const app = (expr) => W().eval(expr); // read the app's own state
+  function visible(el) {
+    if (!el) return false;
+    const s = W().getComputedStyle(el);
+    if (s.display === "none" || s.visibility === "hidden") return false;
+    if (el.closest(".hidden")) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+  // The visible button (or other control) whose own text is exactly `text`.
+  function control(text, root) {
+    const els = [...(root || D()).querySelectorAll("button, label, [role=button]")];
+    return els.find(el => visible(el) && el.textContent.trim() === text) || null;
+  }
+  async function tap(el, what) {
+    expect(el, `Not found: ${what || "control"}`);
+    expect(visible(el), `Not visible: ${what || el.textContent.trim()}`);
+    el.click();
+    await sleep(60);
+  }
+  async function tapText(text, root) { await tap(control(text, root), `"${text}"`); }
+  async function type(el, value, what) {
+    expect(el, `Not found: ${what}`);
+    el.focus();
+    el.value = value;
+    el.dispatchEvent(new (W().Event)("input", { bubbles: true }));
+    el.blur();
+    el.dispatchEvent(new (W().Event)("change", { bubbles: true }));
+    await sleep(60);
+  }
+  const barBtn = () => $("#setDoneBtn");
+  const barText = () => barBtn().textContent.trim();
+  async function tapBar(expectedText) {
+    if (expectedText) eq(barText(), expectedText, "Set bar button");
+    await tap(barBtn(), "set bar button");
+  }
+  // Saved test data, read from storage (the app's own key names).
+  function data(name) {
+    const raw = localStorage.getItem(`${PREFIX}_${name}`);
+    return raw === null ? null : JSON.parse(raw);
+  }
+  const queueSorted = () => (data("queue_v1") || []).slice().sort((a, b) => a.order - b.order);
+  const today = () => queueSorted()[0];
+  const exByName = (w, name) => w.exercises.find(x => x.name === name);
+  function todayISO() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+
+  // ---------- Test storage ----------
+  function clearTestStorage() {
+    for (const area of [localStorage, sessionStorage]) {
+      Object.keys(area).filter(k => k.startsWith(PREFIX)).forEach(k => area.removeItem(k));
+    }
+  }
+  function writeTestData(d) {
+    for (const [name, value] of Object.entries(d)) localStorage.setItem(`${PREFIX}_${name}`, JSON.stringify(value));
+  }
+  // Fingerprint of everything that is not test storage (SAF-01).
+  function realFingerprint() {
+    const out = {};
+    for (const [label, area] of [["local", localStorage], ["session", sessionStorage]]) {
+      Object.keys(area).filter(k => !k.startsWith(PREFIX)).sort().forEach(k => { out[`${label}:${k}`] = area.getItem(k); });
+    }
+    return out;
+  }
+
+  // ---------- Test data ----------
+  let program = null; // selftest/program.json
+  let idn = 0;
+  const id = (p) => `st-${p}-${++idn}`;
+  // The test program as the app would hold it after an import, plus the
+  // set groups that the import format cannot carry (1.8): Test Bench gets
+  // 1 × 3 × 85 kg and 2 × 8 × 70 kg after its main line.
+  function seedFromProgram() {
+    const prog = { id: id("prog"), name: program.program.name, importedAt: todayISO(), status: "current" };
+    const queue = program.workouts.map((wd, i) => {
+      const exercises = wd.exercises.map(e => ({
+        id: id("ex"), name: e.name, sets: e.sets ?? 3, reps: e.reps ?? 10, weight: e.weight ?? 0,
+        rpe: e.rpe ?? "", rest: e.rest ?? 60, notes: e.notes || "", supersetId: null
+      }));
+      const bySuper = {};
+      wd.exercises.forEach((e, k) => { if (e.superset) (bySuper[e.superset] = bySuper[e.superset] || []).push(k); });
+      Object.values(bySuper).forEach(ks => { const g = id("grp"); ks.forEach(k => { exercises[k].supersetId = g; }); });
+      exercises.filter(x => x.name === "Test Bench" && x.sets === 3).forEach(x => {
+        x.extraGroups = [{ sets: 1, reps: 3, weight: 85 }, { sets: 2, reps: 8, weight: 70 }];
+      });
+      const w = { id: id("wk"), programId: prog.id, label: wd.label, date: null, status: "queued", order: i, exercises };
+      if (wd.description) w.description = wd.description;
+      return w;
+    });
+    const names = [...new Set(program.workouts.flatMap(w => w.exercises.map(e => e.name)))].sort((a, b) => a.localeCompare(b));
+    return { programs_v1: [prog], queue_v1: queue, history_v1: [], exercise_list_v1: names };
+  }
+  const EMPTY = { programs_v1: [], queue_v1: [], history_v1: [], exercise_list_v1: [] };
+  // As after NRM-10: Variety Day finished today, Focus Day on Today.
+  function seedAfterA() {
+    const s = seedFromProgram();
+    const a = s.queue_v1.shift();
+    s.queue_v1.forEach((w, i) => { w.order = i; });
+    delete a.order;
+    Object.assign(a, { status: "completed", date: todayISO(), durationSec: 1500, comment: "Self-test comment" });
+    s.history_v1 = [a];
+    return s;
+  }
+  // REP: the finished Variety Day as a Program Builder workout (v80 refs).
+  function seedWithRefs() {
+    const s = seedAfterA();
+    const a = s.history_v1[0];
+    a.ref = { program: "st-builder-prog", week: 1, workout: "st-builder-wk-a" };
+    a.exercises.forEach((x, i) => { x.ref = { exercise: `st-builder-ex-${i + 1}`, group: 0 }; });
+    return s;
+  }
+  // The five data keys a backup holds, as saved text.
+  const DATA_NAMES = ["program_v1", "programs_v1", "queue_v1", "history_v1", "exercise_list_v1"];
+  const dataSnapshot = () => Object.fromEntries(DATA_NAMES.map(n => [n, localStorage.getItem(`${PREFIX}_${n}`)]));
+
+  // ---------- The app frame ----------
+  function loadFrame() {
+    return new Promise((resolve) => {
+      frame.onload = () => resolve();
+      frame.src = `index.html?selftest&run=${Date.now()}`;
+    });
+  }
+  const appReady = () => waitFor(() => W().__selftest && $("#bottomNav") && W().GYMLOG_TEST_MODE === true, "the app to start in test mode", 8000);
+  async function openApp(testData) {
+    clearTestStorage();
+    if (testData) writeTestData(testData);
+    await loadFrame();
+    await appReady();
+    await sleep(150);
+  }
+  // What the app logged before it reloads, so the guard checks still see it.
+  const carried = { dialogs: [], errors: [], blocked: [] };
+  function carryLog() {
+    const log = W() && W().__selftest;
+    if (log) for (const k of Object.keys(carried)) carried[k].push(...log[k]);
+  }
+  // Waits for the app to reload: by the test page (`trigger` omitted) or
+  // by the app itself (a restore reloads). The address keeps ?selftest.
+  async function reloadApp(trigger) {
+    carryLog();
+    const loaded = new Promise((resolve) => { frame.onload = () => resolve(); });
+    if (trigger) await trigger(); else W().location.reload();
+    await loaded;
+    await appReady();
+    await sleep(150);
+  }
+  // Back Up All Data makes a file download. In the frame the test page
+  // takes the file's text instead, so nothing is downloaded.
+  function catchDownload() {
+    const caught = { text: null, name: null };
+    const w = W();
+    w.URL.createObjectURL = (blob) => { blob.text().then(t => { caught.text = t; }); return "about:blank#selftest"; };
+    w.URL.revokeObjectURL = () => {};
+    w.HTMLAnchorElement.prototype.click = function () { if (this.hasAttribute("download")) caught.name = this.getAttribute("download"); };
+    return caught;
+  }
+
+  // ---------- App controls ----------
+  const exRow = (exId) => $(`#workout .exercise[data-id="${exId}"]`);
+  async function openRow(exId) {
+    if ($(`#workout .exercise.open[data-id="${exId}"]`)) return;
+    const row = await waitFor(() => exRow(exId), "the exercise row");
+    await tap(row.querySelector('[data-action="toggle-open"]'), "the exercise row");
+    await waitFor(() => $(`#workout .exercise.open[data-id="${exId}"]`), "the row to open");
+  }
+  const sheetOpen = () => visible($("#sheetOverlay"));
+  const sheetLabels = () => $$("#sheet .sheet-opt").filter(visible).map(b => b.textContent.trim());
+  // The ⋮ is on an open row, so the row is opened first.
+  async function exMenu(exId) {
+    await openRow(exId);
+    const row = $(`#workout .exercise.open[data-id="${exId}"]`);
+    await tap(row.querySelector('[data-action="menu"]'), "the exercise ⋮");
+    await waitFor(sheetOpen, "the exercise menu");
+  }
+  async function pick(label) {
+    await waitFor(sheetOpen, "a menu");
+    const btn = $$("#sheet .sheet-opt").find(b => visible(b) && b.textContent.trim() === label);
+    expect(btn, `Menu option "${label}" (the menu shows: ${sheetLabels().join(", ")})`);
+    await tap(btn, label);
+  }
+  async function cancelSheet() { if (sheetOpen()) await tap($("#sheet .sheet-opt.cancel") || $("#sheet .modal-btn-cancel"), "Cancel"); }
+  async function confirmDialog(title, button) {
+    await waitFor(() => visible($("#confirmOverlay")), `the "${title}" dialog`);
+    eq($("#confirmTitle").textContent, title, "Dialog title");
+    if (button) { eq($("#confirmDangerBtn").textContent.trim(), button, "Dialog button"); await tap($("#confirmDangerBtn"), button); }
+  }
+  const message = () => visible($("#msgBar")) ? $("#msgText").textContent.trim() : "";
+  async function waitMessage(text) {
+    await waitFor(() => message() === text, `the message "${text}" (shows "${message()}")`);
+  }
+  const done = (exId) => ((today().progress || {}).done || {})[exId] || 0;
+  async function tapFocus(expectedText) {
+    if (expectedText) eq($("#focusBtn").textContent.trim(), expectedText, "Focus mode button");
+    await tap($("#focusBtn"), "the focus mode button");
+  }
+  const squares = () => $$("#focusSets .f-sq i");
+  const squaresOn = () => squares().filter(i => i.classList.contains("on")).length;
+  async function settingsRow(id) {
+    await tap($("#bottomNavSettings"), "Settings");
+    await tap(await waitFor(() => $(`#${id}`), `the Settings row ${id}`), id);
+  }
+  async function pasteRestore(text) {
+    await settingsRow("settingsImportAllDataBtn");
+    await waitFor(() => visible($("#restoreOverlay")), "the Restore from Backup box");
+    await type($("#restoreTextarea"), text, "the restore paste box");
+    await tap($("#restoreConfirmBtn"), "Check Backup");
+  }
+  // Paste a backup and Replace All Data; the app reloads.
+  async function restoreText(text) {
+    await pasteRestore(text);
+    await waitFor(() => sheetOpen() && /Replace All Data\?/.test($("#sheet").textContent), "the Replace All Data? check");
+    const check = $("#sheet").textContent;
+    await reloadApp(() => pick("Replace All Data"));
+    return check;
+  }
+
+  // ---------- Guard checks (GRD), run after every case ----------
+  const guards = {
+    "GRD-01": { title: "No browser alert(), confirm() or prompt()", fails: [] },
+    "GRD-02": { title: "No error in the app's console", fails: [] },
+    "GRD-03": { title: "Dates and weights in the house style (no yyyy-mm-dd or lb on screen)", fails: [] },
+    "GRD-04": { title: "Nothing wider than 402 px", fails: [] },
+    "GRD-05": { title: "APP_VERSION matches CACHE_NAME in sw.js", fails: [] },
+    "GRD-06": { title: "No \"undefined\", \"NaN\" or \"null\" on screen", fails: [] },
+    "GRD-07": { title: "No storage key refused by the test-mode lock", fails: [] }
+  };
+  let expectedBlocked = 0; // refusals a case caused on purpose (SAF-02)
+  function screenText() {
+    const body = D() && D().body;
+    return body ? body.innerText : "";
+  }
+  function runGuards(where) {
+    if (!W() || !W().__selftest) return;
+    const log = W().__selftest;
+    for (const k of Object.keys(carried)) { log[k].unshift(...carried[k]); carried[k].length = 0; }
+    if (log.dialogs.length) guards["GRD-01"].fails.push(`${where}: ${log.dialogs.join(", ")}`);
+    if (log.errors.length) guards["GRD-02"].fails.push(`${where}: ${log.errors.join(" | ")}`);
+    const text = screenText();
+    const iso = text.match(/\b\d{4}-\d{2}-\d{2}\b/);
+    if (iso) guards["GRD-03"].fails.push(`${where}: "${iso[0]}" on screen`);
+    const lb = text.match(/\d\s*lbs?\b/i);
+    if (lb) guards["GRD-03"].fails.push(`${where}: "${lb[0]}" on screen`);
+    $$("input.date-input").filter(visible).forEach(inp => {
+      if (inp.value && !/^\d{2}\/\d{2}\/\d{4}$/.test(inp.value)) guards["GRD-03"].fails.push(`${where}: date field shows "${inp.value}"`);
+    });
+    const de = D().documentElement;
+    if (de.scrollWidth > de.clientWidth + 1) guards["GRD-04"].fails.push(`${where}: page is ${de.scrollWidth} px wide`);
+    const bad = text.match(/\b(undefined|NaN|null)\b/);
+    if (bad) guards["GRD-06"].fails.push(`${where}: "${bad[0]}" on screen`);
+    if (log.blocked.length > expectedBlocked) guards["GRD-07"].fails.push(`${where}: ${log.blocked.slice(expectedBlocked).join(", ")}`);
+    log.dialogs.length = 0; log.errors.length = 0; log.blocked.length = 0; expectedBlocked = 0;
+  }
+
+  // =====================================================================
+  // SAF: the real data is never touched
+  // =====================================================================
+  let fingerprintBefore = null;
+  group("SAF", "The real data is never touched", () => openApp(seedFromProgram()), true);
+  tc("SAF-02", "Test mode cannot reach a real key", async () => {
+    // A probe key only the self-test page writes (never a real GymLog key).
+    localStorage.setItem("selftest_probe", "kept");
+    try {
+      const ls = W().localStorage;
+      eq(ls.getItem("selftest_probe"), null, "Read of a non-test key in the app");
+      ls.setItem("gymapp_selftest_probe", "written");
+      ls.removeItem("selftest_probe");
+      eq(localStorage.getItem("gymapp_selftest_probe"), null, "A write to gymapp_selftest_probe");
+      eq(localStorage.getItem("selftest_probe"), "kept", "The probe key after a remove");
+      eq(W().__selftest.blocked.length, 3, "Refusals logged");
+      expectedBlocked = 3;
+      // The app's own names are mapped to test names.
+      eq(app('storageKey("gymapp_queue_v1")'), "gymtest_queue_v1", "Queue key in test mode");
+      eq(app('storageKey("gymlogFocusOpen")'), "gymtestFocusOpen", "Focus key in test mode");
+      expect(localStorage.getItem("gymtest_queue_v1") !== null, "The app's queue is saved under gymtest_queue_v1");
+    } finally {
+      localStorage.removeItem("selftest_probe");
+      localStorage.removeItem("gymapp_selftest_probe");
+    }
+  });
+  tc("SAF-03", "Normal opening never enters test mode", async () => {
+    const manifest = await (await fetch(`manifest.json?run=${Date.now()}`, { cache: "no-store" })).json();
+    expect(!/selftest/.test(manifest.start_url), `Home Screen start address is "${manifest.start_url}"`);
+    const src = await (await fetch(`index.html?src=${Date.now()}`, { cache: "no-store" })).text();
+    const on = src.split("GYMLOG_TEST_MODE = true").length - 1;
+    eq(on, 1, "Places that switch test mode on");
+    const head = src.slice(0, src.indexOf("GYMLOG_TEST_MODE = true"));
+    const guardLine = head.slice(head.lastIndexOf("if ("));
+    expect(/selftest/.test(guardLine) && /location\.search/.test(guardLine) && /return;/.test(guardLine),
+      "Test mode is switched on only behind the ?selftest address check");
+    const saved = [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter(k => !k.startsWith(PREFIX) && /selftest|testmode/i.test(k));
+    eq(saved, [], "Keys outside test storage that mention test mode");
+  });
+  tc("SAF-04", "The test-mode marker changes nothing else", async () => {
+    const mark = $("#testMark");
+    expect(mark && visible(mark.querySelector("span")), "The TEST label shows");
+    expect(/255, 138, 0/.test(W().getComputedStyle(mark).boxShadow), "The orange frame shows");
+    const targets = ["#setDoneBtn", "#headerMenuBtn", "#bottomNavHistory", "#bottomNavToday", "#bottomNavQueue", "#bottomNavSettings", "#dayTitle", "#workout .ex-row"];
+    const rects = () => targets.map(s => { const el = $(s); expect(el, `Not found: ${s}`); const r = el.getBoundingClientRect(); return [s, Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; });
+    const withMark = rects();
+    mark.style.display = "none";
+    const without = rects();
+    mark.style.display = "";
+    eq(withMark, without, "Positions with and without the marker");
+    const label = mark.querySelector("span").getBoundingClientRect();
+    const under = D().elementFromPoint(label.left + label.width / 2, label.top + label.height / 2);
+    expect(under && !mark.contains(under), "A tap on the TEST label reaches the app, not the label");
+  });
+
+  // =====================================================================
+  // IMP: import
+  // =====================================================================
+  group("IMP", "Import", () => openApp(EMPTY));
+  tc("IMP-01", "Import the test program", async () => {
+    await waitFor(() => visible($("#emptyState")), "the empty Today screen");
+    await tap($("#emptyImportBtn"), "Start New Program");
+    await waitFor(() => visible($("#importOverlay")), "the Import Program box");
+    await type($("#importTextarea"), JSON.stringify(program, null, 2), "the paste box");
+    await tap($("#importConfirmBtn"), "Check File");
+    await waitFor(() => visible($("#importCheckScreen")), "the Check Import screen");
+    eq($("#importProgName").value, "Self-Test Program", "Program name on Check Import");
+    eq($("#importCheckConfirmBtn").textContent.trim(), "Start New Program", "Check Import button");
+    await tap($("#importCheckConfirmBtn"), "Start New Program");
+    await waitFor(() => (data("programs_v1") || []).length === 1, "the program to be saved");
+    const progs = data("programs_v1");
+    eq(progs[0].status, "current", "Program status");
+    eq(progs[0].name, "Self-Test Program", "Program name");
+    const q = queueSorted();
+    eq(q.map(w => w.label), ["Variety Day", "Focus Day", "Spare Day"], "Queue order");
+    const a = q[0];
+    eq(a.description, "Self-test: normal mode", "Variety Day description");
+    const row = exByName(a, "Test Row"), curl = exByName(a, "Test Curl"), dip = exByName(a, "Test Dip"), face = exByName(a, "Test Face Pull");
+    expect(row.supersetId && row.supersetId === curl.supersetId, "Test Row and Test Curl are a superset pair");
+    expect(dip.supersetId && dip.supersetId === face.supersetId && dip.supersetId !== row.supersetId, "Test Dip and Test Face Pull are a second pair");
+    eq([row.rest, curl.rest], [3, 3], "Superset rests (seconds)");
+    expect(a.exercises.every(x => x.rest === 3), "Every rest is saved as 3 seconds");
+    eq(exByName(a, "Test Curl").weight, 12.5, "Decimal weight");
+    const list = data("exercise_list_v1");
+    const names = ["Test Bench", "Test Calf Raise", "Test Curl", "Test Dip", "Test Face Pull", "Test Plank", "Test Row", "Test Squat"];
+    eq(list, names, "Exercise List (alphabetical)");
+    await waitFor(() => /Added: Self-Test Program · 3 workouts/.test($("#msgText").textContent), "the message \"Added: Self-Test Program · 3 workouts\"");
+    await tap($("#bottomNavToday"), "Today");
+    eq($("#dayTitle").value, "Variety Day", "Today's title");
+    eq($("#workoutDesc").textContent.trim(), "Self-test: normal mode", "Today's description");
+  });
+  tc("IMP-02", "Add a next program", async () => {
+    await tap($("#bottomNavSettings"), "Settings");
+    await tapText("Add Next Program", $("#settingsList"));
+    await waitFor(() => visible($("#importOverlay")), "the Import Program box");
+    await type($("#importTextarea"), JSON.stringify(program), "the paste box");
+    await tap($("#importConfirmBtn"), "Check File");
+    await waitFor(() => visible($("#importCheckScreen")), "the Check Import screen");
+    eq($("#importCheckConfirmBtn").textContent.trim(), "Add Next Program", "Check Import button");
+    await tap($("#importCheckConfirmBtn"), "Add Next Program");
+    await waitFor(() => (data("programs_v1") || []).length === 2, "the second program to be saved");
+    eq(data("programs_v1").map(p => p.status), ["current", "next"], "Program statuses");
+    eq(queueSorted().length, 6, "Workouts in the queue");
+    eq(today().label, "Variety Day", "Today's Workout");
+    eq(data("exercise_list_v1").length, 8, "Exercise List (no duplicates)");
+  });
+
+  // =====================================================================
+  // NRM: a full workout in normal mode (Workout A, Variety Day)
+  // =====================================================================
+  group("NRM", "A full workout in normal mode", () => openApp(seedFromProgram()));
+  tc("NRM-01", "Start the workout", async () => {
+    eq($("#dayTitle").value, "Variety Day", "Today's title");
+    await tapBar("Start Workout");
+    await waitFor(() => visible($("#focusScreen")), "focus mode to open (Start Workout opens it)");
+    await tap($("#focusCloseBtn"), "✕ (leave focus mode)");
+    await waitFor(() => !visible($("#focusScreen")), "focus mode to close");
+    const w = today();
+    eq(w.timer && w.timer.status, "running", "Workout clock");
+    eq(w.plan && w.plan.when, "start", "Plan taken at the start");
+    eq(w.plan.exercises.length, 8, "Exercises in the plan");
+    eq(barText(), "Start Set 1", "Set bar button");
+  });
+  tc("NRM-02", "A single set", async () => {
+    await tapBar("Start Set 1");
+    const w = today();
+    eq(w.progress.done[exByName(w, "Test Squat").id], 1, "Test Squat sets done");
+    eq(w.progress.rest, null, "Rest after the last set of an exercise");
+    eq(barText(), "Next Exercise", "Set bar button");
+  });
+  tc("NRM-03", "Twelve sets", async () => {
+    await tapBar("Next Exercise");
+    for (let n = 1; n <= 12; n++) {
+      await tapBar(`Start Set ${n}`);
+      if (n < 12) {
+        eq(barText(), `Start Set ${n + 1}`, `Set bar button after set ${n}`);
+        expect(visible($("#setBarTime")), `The rest shows after set ${n}`);
+      }
+      if (n === 3) await nrm04();
+    }
+    const w = today();
+    eq(w.progress.done[exByName(w, "Test Calf Raise").id], 12, "Test Calf Raise sets done");
+    eq(barText(), "Next Exercise", "Set bar button after set 12");
+  });
+  // NRM-04 runs inside NRM-03, after set 3.
+  let nrm04Error = null;
+  async function nrm04() {
+    try {
+      await sleep(3600);
+      await waitFor(() => $("#setBar").classList.contains("over"), "the rest to run out");
+      expect(/^\+/.test($("#setBarTime").textContent.trim()), `Rest time shows "${$("#setBarTime").textContent.trim()}" (expected +0:0x)`);
+      eq(barText(), "Start Set 4", "Set bar button after the rest ran out");
+      eq(today().timer.status, "running", "Workout clock");
+    } catch (e) { nrm04Error = e; }
+  }
+  tc("NRM-04", "A rest that runs out", async () => {
+    if (nrm04Error) throw nrm04Error;
+  });
+  tc("NRM-05", "Change a value during the workout (plan vs. actual)", async () => {
+    await tapBar("Next Exercise");
+    const w0 = today(), bench = exByName(w0, "Test Bench");
+    const card = await waitFor(() => $(`#workout .exercise.open[data-id="${bench.id}"]`), "the Test Bench row to open");
+    await type(card.querySelector('.ex-grid[data-group="0"] input[data-field="weight"]'), "82.5", "Test Bench weight");
+    const w = today(), b = exByName(w, "Test Bench");
+    eq(b.weight, 82.5, "Saved weight");
+    eq(w.plan.exercises.find(x => x.id === b.id).weight, 80, "Weight in the plan");
+  });
+  tc("NRM-06", "Set groups", async () => {
+    const benchId = exByName(today(), "Test Bench").id;
+    const marks = () => $$(`#workout .exercise.open[data-id="${benchId}"] .ex-grid`).map(r => r.classList.contains("done") ? "done" : r.classList.contains("next") ? "next" : "");
+    eq(marks(), ["next", "", ""], "Line marks before set 1");
+    for (let n = 1; n <= 6; n++) {
+      await tapBar(`Start Set ${n}`);
+      if (n === 3) eq(marks(), ["done", "next", ""], "Line marks after set 3");
+      if (n === 4) eq(marks(), ["done", "done", "next"], "Line marks after set 4");
+    }
+    eq(today().progress.done[benchId], 6, "Test Bench sets done (3 + 1 + 2)");
+    eq(barText(), "Next Exercise", "Set bar button");
+  });
+  tc("NRM-07", "A superset round", async () => {
+    await tapBar("Next Exercise");
+    const w0 = today(), row = exByName(w0, "Test Row"), curl = exByName(w0, "Test Curl");
+    for (let n = 1; n <= 3; n++) {
+      await tapBar(`Start Set ${n}`);
+      const p = today().progress.done;
+      eq([p[row.id], p[curl.id]], [n, n], `Test Row and Test Curl after round ${n}`);
+    }
+    eq(barText(), "Next Exercise", "Set bar button");
+  });
+  tc("NRM-08", "A superset right after a superset", async () => {
+    await tapBar("Next Exercise");
+    const w0 = today(), dip = exByName(w0, "Test Dip"), face = exByName(w0, "Test Face Pull");
+    eq(today().progress.activeId, dip.id, "Next Exercise goes to Test Dip + Test Face Pull");
+    for (let n = 1; n <= 2; n++) await tapBar(`Start Set ${n}`);
+    const p = today().progress.done;
+    eq([p[dip.id], p[face.id]], [2, 2], "Both exercises after 2 rounds");
+    const dipRow = $(`#workout .exercise[data-id="${dip.id}"]`);
+    expect(dipRow && !/\b0 kg/.test(dipRow.textContent), "Test Dip (0 kg) shows no \"0 kg\"");
+  });
+  tc("NRM-09", "Empty fields and the long note", async () => {
+    await tapBar("Next Exercise");
+    const plank = exByName(today(), "Test Plank");
+    for (let n = 1; n <= 3; n++) await tapBar(n === 1 ? "Start Set 1" : `Start Set ${n}`);
+    eq(barText(), "Finish Workout", "Set bar button after the last set of the workout");
+    // Close the open row to see the summary line.
+    const title = $(`#workout .exercise.open[data-id="${plank.id}"] [data-action="toggle-open"]`);
+    if (title) await tap(title, "Test Plank title");
+    const rowEl = await waitFor(() => $(`#workout .exercise:not(.open)[data-id="${plank.id}"]`), "the Test Plank row");
+    const sub = rowEl.querySelector(".ex-sub").textContent;
+    expect(sub.includes("3 × –"), `Summary shows "3 × –" (found "${sub.slice(0, 40)}")`);
+    const note = rowEl.querySelector(".ex-note");
+    expect(note && note.textContent === plank.notes.trim(), "The long note is on the row in full");
+  });
+  tc("NRM-10", "Finish", async () => {
+    await type($("#workoutComment"), "Self-test comment", "the workout comment");
+    await tapBar("Finish Workout");
+    await waitFor(() => visible($("#confirmOverlay")), "the Finish Workout? dialog");
+    eq($("#confirmTitle").textContent, "Finish Workout?", "Dialog title");
+    await tap($("#confirmDangerBtn"), "Finish Workout (dialog)");
+    await waitFor(() => (data("history_v1") || []).length === 1, "the workout to be in History");
+    const h = data("history_v1")[0];
+    eq(h.label, "Variety Day", "History workout");
+    eq(h.date, todayISO(), "Date saved");
+    expect(h.durationSec > 0, `Duration saved (found ${h.durationSec})`);
+    eq(h.comment, "Self-test comment", "Comment saved");
+    eq(h.plan && h.plan.when, "start", "Plan kept");
+    eq("progress" in h, false, "Set progress in History");
+    eq(exByName(h, "Test Bench").weight, 82.5, "Actual weight in History");
+    const q = queueSorted();
+    eq(q.length, 2, "Workouts left in the queue");
+    eq(q[0].label, "Focus Day", "Today's Workout now");
+    // The app lands on the finished workout's Past Workout view.
+    await waitFor(() => $("#dayTitle").value === "Variety Day" && visible($("#editToggleBtn")), "the Past Workout view of Variety Day");
+    await waitFor(() => /Last backup/.test($("#msgText").textContent) && visible($("#msgBar")), "the backup reminder");
+    await tap($("#bottomNavToday"), "Today");
+    await waitFor(() => $("#dayTitle").value === "Focus Day", "Today to show Focus Day");
+    await tap($("#bottomNavHistory"), "History");
+    await waitFor(() => /Variety Day/.test($("#historyList").textContent), "Variety Day in the History list");
+  });
+
+  // =====================================================================
+  // COR: corrections in normal mode (1.11), Variety Day started
+  // =====================================================================
+  const ids = {}; // exercise ids of Today's Workout, by name
+  function rememberIds() { today().exercises.forEach(x => { ids[x.name] = x.id; }); }
+  group("COR", "Corrections in normal mode", async () => {
+    await openApp(seedFromProgram());
+    rememberIds();
+    await tapBar("Start Workout");
+    await waitFor(() => visible($("#focusScreen")), "focus mode to open");
+    await tap($("#focusCloseBtn"), "✕ (leave focus mode)");
+    await waitFor(() => !visible($("#focusScreen")), "focus mode to close");
+  });
+  let corBefore = null;
+  tc("COR-01", "Back One Set during the rest", async () => {
+    await tapBar("Start Set 1");      // Test Squat, its only set
+    await tapBar("Next Exercise");    // Test Calf Raise
+    await tapBar("Start Set 1");
+    const restBefore = today().progress.rest;
+    expect(restBefore, "A rest runs after set 1");
+    await tapBar("Start Set 2");
+    corBefore = JSON.stringify(today().progress);
+    const timer = JSON.stringify(today().timer);
+    await exMenu(ids["Test Calf Raise"]);
+    await pick("Back One Set");
+    eq(done(ids["Test Calf Raise"]), 1, "Test Calf Raise sets done");
+    eq(today().progress.rest, restBefore, "The rest from before the 2nd tap");
+    await waitMessage("Back to set 1 of 12");
+    eq($("#msgAction").textContent.trim(), "Undo", "Message button");
+    eq(JSON.stringify(today().timer), timer, "Workout clock");
+    eq(barText(), "Start Set 2", "Set bar button");
+    await exMenu(ids["Test Calf Raise"]);
+    expect(!sheetLabels().includes("Back One Set"), "⋮ no longer offers Back One Set");
+    await cancelSheet();
+  });
+  tc("COR-02", "Undo after Back One Set", async () => {
+    // The menu above replaced nothing: the message and its Undo still show.
+    await tap($("#msgAction"), "Undo");
+    eq(done(ids["Test Calf Raise"]), 2, "Test Calf Raise sets done");
+    eq(JSON.stringify(today().progress), corBefore, "Set progress as before Back One Set");
+    eq(barText(), "Start Set 3", "Set bar button");
+  });
+  tc("COR-03", "Back One Set after the rest ran out", async () => {
+    await tapBar("Start Set 3");
+    await sleep(3600);
+    await waitFor(() => $("#setBar").classList.contains("over"), "the rest to run out");
+    await exMenu(ids["Test Calf Raise"]);
+    await pick("Back One Set");
+    eq(done(ids["Test Calf Raise"]), 2, "Test Calf Raise sets done");
+    eq(today().progress.rest, null, "Rest after going back");
+    expect(!$("#setBar").classList.contains("over"), "The bar is not in overtime");
+    eq(barText(), "Start Set 3", "Set bar button");
+    await waitMessage("Back to set 2 of 12");
+  });
+  tc("COR-04", "Back One Set on the first set", async () => {
+    await exMenu(ids["Test Bench"]);
+    await pick("Start This Exercise");
+    await confirmDialog("Replace set timer?", "Confirm");
+    eq(today().progress.activeId, ids["Test Bench"], "Active exercise");
+    eq(done(ids["Test Bench"]), 1, "Test Bench sets done after Start This Exercise");
+    await exMenu(ids["Test Bench"]);
+    await pick("Back One Set");
+    eq(done(ids["Test Bench"]), 0, "Test Bench sets done");
+    await waitMessage("No set started");
+    eq(barText(), "Start Set 1", "Set bar button");
+  });
+  tc("COR-05", "Back One Set on a superset", async () => {
+    await exMenu(ids["Test Row"]);
+    await pick("Start This Exercise"); // Test Bench has no set counted: no question
+    eq(visible($("#confirmOverlay")), false, "A question before starting");
+    await tapBar("Start Set 2");
+    eq([done(ids["Test Row"]), done(ids["Test Curl"])], [2, 2], "Test Row and Test Curl before going back");
+    await exMenu(ids["Test Row"]);
+    await pick("Back One Set");
+    eq([done(ids["Test Row"]), done(ids["Test Curl"])], [1, 1], "Test Row and Test Curl");
+    await waitMessage("Back to set 1 of 3");
+  });
+  tc("COR-06", "Reset This Exercise, Cancel", async () => {
+    const before = JSON.stringify(today().progress);
+    await exMenu(ids["Test Calf Raise"]);
+    await pick("Reset This Exercise");
+    await confirmDialog("Reset Test Calf Raise?");
+    eq($("#confirmText").textContent, "Set count goes back to 0.", "Dialog text");
+    eq($("#confirmDangerBtn").textContent.trim(), "Reset", "Dialog button");
+    await tap($("#confirmCancelBtn"), "Cancel");
+    eq(JSON.stringify(today().progress), before, "Set progress after Cancel");
+  });
+  tc("COR-07", "Reset This Exercise, Reset and Undo", async () => {
+    await tapBar("Start Set 2"); // Test Row + Test Curl, a rest runs
+    const before = JSON.stringify(today().progress);
+    expect(today().progress.rest, "A rest runs before the reset");
+    await exMenu(ids["Test Row"]);
+    await pick("Reset This Exercise");
+    await confirmDialog("Reset Test Row + Test Curl?", "Reset");
+    eq([done(ids["Test Row"]), done(ids["Test Curl"])], [0, 0], "Test Row and Test Curl after Reset");
+    eq(today().progress.rest, null, "Rest after Reset");
+    eq(barText(), "Start Set 1", "Set bar button after Reset");
+    await waitMessage('Reset: "Test Row + Test Curl"');
+    await tap($("#msgAction"), "Undo");
+    eq(JSON.stringify(today().progress), before, "Set progress after Undo");
+  });
+  tc("COR-08", "Start This Exercise on a finished exercise", async () => {
+    eq(done(ids["Test Squat"]), 1, "Test Squat is finished");
+    await exMenu(ids["Test Squat"]);
+    expect(!sheetLabels().includes("Start This Exercise"), "A finished exercise offers no Start This Exercise");
+    await pick("Reset This Exercise");
+    await confirmDialog("Reset Test Squat?", "Reset");
+    eq(done(ids["Test Squat"]), 0, "Test Squat after Reset");
+    await exMenu(ids["Test Squat"]);
+    await pick("Start This Exercise");
+    await confirmDialog("Replace set timer?", "Confirm"); // Test Row + Test Curl is in the middle
+    eq(today().progress.activeId, ids["Test Squat"], "Active exercise");
+    eq(done(ids["Test Squat"]), 1, "Test Squat sets done (Start This Exercise starts its set)");
+    eq(barText(), "Next Exercise", "Set bar button");
+  });
+  tc("COR-09", "Reset Workout", async () => {
+    await openRow(ids["Test Calf Raise"]);
+    await type($(`#workout .exercise.open[data-id="${ids["Test Calf Raise"]}"] .ex-grid[data-group="0"] input[data-field="weight"]`), "42.5", "Test Calf Raise weight");
+    eq(exByName(today(), "Test Calf Raise").weight, 42.5, "Changed weight");
+    await tap($("#headerMenuBtn"), "workout ⋮");
+    await pick("Reset Workout");
+    await confirmDialog("Reset workout?", "Reset Workout");
+    const w = today();
+    eq(["timer" in w, "progress" in w, "plan" in w], [false, false, false], "Clock, set progress and plan after Reset Workout");
+    eq(exByName(w, "Test Calf Raise").weight, 42.5, "The changed weight stays");
+    eq(barText(), "Start Workout", "Set bar button");
+    expect(!visible($("#setBarTime")), "No rest shows");
+    await tapBar("Start Workout");
+    await waitFor(() => visible($("#focusScreen")), "focus mode to open");
+    const p = today().plan;
+    eq(p && p.when, "start", "A new plan at the new start");
+    eq(p.exercises.find(x => x.name === "Test Calf Raise").weight, 42.5, "The new plan holds the changed weight");
+    await tap($("#focusCloseBtn"), "✕");
+  });
+
+  // =====================================================================
+  // FOC: a full workout in focus mode (1.3), Focus Day
+  // =====================================================================
+  group("FOC", "A full workout in focus mode", async () => {
+    await openApp(seedAfterA());
+    rememberIds();
+  });
+  let focNextAfterFirst = null;
+  tc("FOC-01", "Start Workout opens focus mode", async () => {
+    eq($("#dayTitle").value, "Focus Day", "Today's title");
+    await tapBar("Start Workout");
+    await waitFor(() => visible($("#focusScreen")), "focus mode to open");
+    expect(visible($("#focusRing")), "The ring shows");
+    eq($("#focusNow .f-name").textContent, "Superset", "Heading");
+    const pair = [...$$("#focusNow .f-pair span")].map(s => s.textContent);
+    eq(pair, ["Test Dip", "Test Face Pull"], "Exercises");
+    const targets = [...$$("#focusNow .f-pair b")].map(b => b.textContent);
+    eq(targets, ["2 × 8", "2 × 15 · 15 kg"], "Targets (sets × reps · weight, one line each)");
+    eq(squares().length, 2, "Set squares");
+    eq(squaresOn(), 0, "Filled squares");
+    eq($("#focusBtn").textContent.trim(), "Start Set 1", "Button");
+  });
+  tc("FOC-02", "A superset round in focus mode", async () => {
+    for (let n = 1; n <= 2; n++) {
+      await tapFocus(`Start Set ${n}`);
+      eq(squaresOn(), n, `Filled squares after set ${n}`);
+      eq([done(ids["Test Dip"]), done(ids["Test Face Pull"])], [n, n], `Test Dip and Test Face Pull after set ${n}`);
+      expect(!/Round/.test($("#focusScreen").textContent), "No \"Round\" on the focus screen");
+      if (n === 1) focNextAfterFirst = $("#focusNext").classList.contains("empty");
+    }
+  });
+  const nextBox = () => ({
+    shown: !$("#focusNext").classList.contains("empty"),
+    head: ($("#focusNext .f-nl") || {}).textContent,
+    names: $$("#focusNext .f-nn").map(e => e.textContent),
+    lines: $$("#focusNext .f-ng").map(e => e.textContent),
+    fits: $("#focusNext").scrollHeight <= $("#focusNext").clientHeight + 2
+  });
+  tc("FOC-03", "The Next box", async () => {
+    eq(focNextAfterFirst, true, "The Next box is empty after set 1 of 2");
+    let b = nextBox();
+    expect(b.shown, "The Next box shows from the last set");
+    eq([b.head, b.names, b.lines], ["Next: Superset", ["Test Row", "Test Curl"], ["3 × 10 · 50 kg", "3 × 12 · 12.5 kg"]], "Next box after Test Dip + Test Face Pull");
+    expect(b.fits, "Everything in the Next box fits (superset after a superset)");
+    await tapFocus("Next Exercise");
+    await tapFocus("Start Set 1");
+    await tapFocus("Start Set 2");
+    eq(nextBox().shown, false, "The Next box before the last set");
+    await tapFocus("Start Set 3");
+    b = nextBox();
+    eq([b.shown, b.head, b.names, b.lines], [true, "Next", ["Test Calf Raise"], ["12 × 15 · 40 kg"]], "Next box after Test Row + Test Curl");
+  });
+  tc("FOC-04", "Twelve sets in focus mode", async () => {
+    await tapFocus("Next Exercise");
+    eq(squares().length, 12, "Set squares");
+    const sq = $("#focusSets .f-sq").getBoundingClientRect();
+    expect(sq.left >= 0 && sq.right <= 402, `The 12 squares fit on screen (${Math.round(sq.left)}–${Math.round(sq.right)} px)`);
+    const ring = JSON.stringify($("#focusRing").getBoundingClientRect());
+    for (let n = 1; n <= 12; n++) {
+      await tapFocus(`Start Set ${n}`);
+      eq(squaresOn(), n, `Filled squares after set ${n}`);
+    }
+    eq(JSON.stringify($("#focusRing").getBoundingClientRect()), ring, "The ring did not move");
+    const b = nextBox();
+    eq([b.names, b.lines], [["Test Bench"], ["3 × 5 · 80 kg", "1 × 3 · 85 kg", "2 × 8 · 70 kg"]], "Next box: Test Bench, one set group per line");
+    expect(b.fits, "Everything in the Next box fits");
+  });
+  tc("FOC-05", "Set groups in focus mode", async () => {
+    await tapFocus("Next Exercise");
+    const target = () => $("#focusNow .f-target").textContent;
+    eq(target(), "3 × 5 · 80 kg", "Target before set 1");
+    for (let n = 1; n <= 6; n++) {
+      await tapFocus(`Start Set ${n}`);
+      if (n === 3) eq(target(), "1 × 3 · 85 kg", "Target for set 4");
+      if (n === 4) eq(target(), "2 × 8 · 70 kg", "Target for set 5");
+    }
+    eq(done(ids["Test Bench"]), 6, "Test Bench sets done");
+  });
+  tc("FOC-06", "The long note", async () => {
+    await tapFocus("Next Exercise");
+    const note = await waitFor(() => $("#focusNow .f-note"), "the note on the focus screen");
+    eq(note.textContent, exByName(today(), "Test Plank").notes.trim(), "Note text");
+    const lh = parseFloat(W().getComputedStyle(note).lineHeight);
+    expect(Math.abs(note.clientHeight - 2 * lh) <= 2, `The note shows two lines (box ${note.clientHeight} px, line ${lh} px)`);
+    expect(note.scrollHeight > note.clientHeight, "The note is taller than its box");
+    expect(note.classList.contains("more"), "The note fades at the bottom");
+    const ring = JSON.stringify($("#focusRing").getBoundingClientRect());
+    note.scrollTop = note.scrollHeight;
+    note.dispatchEvent(new (W().Event)("scroll"));
+    await sleep(100);
+    const end = note.scrollTop;
+    expect(end > 0 && end + note.clientHeight >= note.scrollHeight - 2, "The note scrolls to its end inside its box");
+    eq(JSON.stringify($("#focusRing").getBoundingClientRect()), ring, "The ring did not move");
+    await tapFocus("Start Set 1");
+    await sleep(700); // a few refreshes of the rest timer
+    const same = $("#focusNow .f-note");
+    expect(same === note && note.scrollTop === end, "The scroll position stays while the rest timer runs");
+  });
+  tc("FOC-07", "⋮ in focus mode", async () => {
+    await tapFocus("Start Set 2");
+    await tap($("#focusMenuBtn"), "⋮ in focus mode");
+    eq(sheetLabels().slice(0, -1), ["Back One Set", "Reset This Exercise"], "Focus menu options");
+    await pick("Back One Set");
+    eq(done(ids["Test Plank"]), 1, "Test Plank sets done");
+    eq(squaresOn(), 1, "Filled squares");
+    await waitMessage("Back to set 1 of 3");
+    await tap($("#focusMenuBtn"), "⋮ in focus mode");
+    await pick("Reset This Exercise");
+    await confirmDialog("Reset Test Plank?", "Reset");
+    eq(done(ids["Test Plank"]), 0, "Test Plank after Reset");
+    eq([squaresOn(), $("#focusBtn").textContent.trim()], [0, "Start Set 1"], "Focus screen after Reset");
+    await waitMessage('Reset: "Test Plank"');
+    expect(visible($("#focusScreen")), "Focus mode stays open");
+  });
+  tc("FOC-08", "✕ and back", async () => {
+    await tapFocus("Start Set 1");
+    const clock = today().timer.startedAt;
+    await tap($("#focusCloseBtn"), "✕");
+    await waitFor(() => !visible($("#focusScreen")), "focus mode to close");
+    eq($("#dayTitle").value, "Focus Day", "Today's title");
+    eq(done(ids["Test Plank"]), 1, "Test Plank sets done");
+    eq(barText(), "Start Set 2", "Set bar button");
+    expect(visible($("#timerClock")), "The workout clock shows on Today");
+    eq(today().timer.startedAt, clock, "The workout clock");
+    eq(localStorage.getItem(`${PREFIX}FocusOpen`), null, "The open-focus marker after ✕");
+    await tap($("#focusOpenBtn"), "the Focus button");
+    await waitFor(() => visible($("#focusScreen")), "focus mode to open again");
+    eq([$("#focusNow .f-name").textContent, squaresOn(), $("#focusBtn").textContent.trim()], ["Test Plank", 1, "Start Set 2"], "Focus mode on the same exercise and set");
+  });
+  tc("FOC-09", "Finish from focus mode", async () => {
+    await tapFocus("Start Set 2");
+    await tapFocus("Start Set 3");
+    await tapFocus("Finish Workout");
+    await confirmDialog("Finish Workout?", "Finish Workout");
+    await waitFor(() => (data("history_v1") || []).length === 2, "Focus Day to be in History");
+    eq(data("history_v1").map(w => w.label).sort(), ["Focus Day", "Variety Day"], "History");
+    await waitFor(() => !visible($("#focusScreen")), "focus mode to close");
+    eq(localStorage.getItem(`${PREFIX}FocusOpen`), null, "The open-focus marker");
+    eq(queueSorted().map(w => w.label), ["Spare Day"], "Queue");
+  });
+
+  // =====================================================================
+  // REL: reload in the middle of a workout
+  // =====================================================================
+  group("REL", "Reload in the middle of a workout", async () => {
+    await openApp(seedFromProgram());
+    rememberIds();
+  });
+  tc("REL-01", "Reload in normal mode", async () => {
+    await tapBar("Start Workout");
+    await waitFor(() => visible($("#focusScreen")), "focus mode to open");
+    await tap($("#focusCloseBtn"), "✕");
+    await tapBar("Start Set 1");
+    await tapBar("Next Exercise");
+    await tapBar("Start Set 1");
+    await sleep(1100);
+    await tapBar("Start Set 2");
+    const before = { timer: JSON.stringify(today().timer), progress: JSON.stringify(today().progress), ms: app("workoutTimerElapsedMs(todaysWorkout().timer)") };
+    await reloadApp();
+    eq(JSON.stringify(today().timer), before.timer, "Saved workout clock");
+    eq(JSON.stringify(today().progress), before.progress, "Saved set progress");
+    expect(app("workoutTimerElapsedMs(todaysWorkout().timer)") >= before.ms, "The clock continues (not from 0)");
+    expect(visible($("#timerClock")) && $("#timerClock").textContent.trim() !== "0:00", `The clock shows "${$("#timerClock").textContent.trim()}"`);
+    eq(done(ids["Test Calf Raise"]), 2, "Test Calf Raise sets done");
+    eq(barText(), "Start Set 3", "Set bar button");
+    const r = today().progress.rest;
+    expect(visible($("#setBarTime")) && (r.endAt > Date.now() ? !$("#setBar").classList.contains("over") : $("#setBar").classList.contains("over")),
+      "The rest continues, or shows overtime when it has run out");
+    eq(visible($("#focusScreen")), false, "Focus mode (was closed)");
+  });
+  tc("REL-02", "Reload in focus mode", async () => {
+    await tap($("#focusOpenBtn"), "the Focus button");
+    await waitFor(() => visible($("#focusScreen")), "focus mode to open");
+    await tapFocus("Start Set 3");
+    await reloadApp();
+    await waitFor(() => visible($("#focusScreen")), "focus mode to reopen on its own");
+    eq([$("#focusNow .f-name").textContent, squaresOn(), $("#focusBtn").textContent.trim()], ["Test Calf Raise", 3, "Start Set 4"], "Focus mode on the same exercise and set");
+    await tap($("#focusCloseBtn"), "✕");
+  });
+
+  // =====================================================================
+  // BAK: backup and restore
+  // =====================================================================
+  group("BAK", "Backup and restore", () => openApp(seedAfterA()));
+  let bakFile = null, bakData = null;
+  tc("BAK-01", "Round trip", async () => {
+    bakData = dataSnapshot();
+    const caught = catchDownload();
+    await settingsRow("settingsExportAllDataBtn");
+    await waitFor(() => caught.text !== null, "the backup file");
+    eq(caught.name, `gym-data-${todayISO()}.json`, "File name");
+    await waitMessage(`Backup file made: ${caught.name}`);
+    expect(/^Last backup: today/.test($("#settingsExportAllDataBtn").textContent.replace("Back Up All Data", "").trim()), "The Back Up row says \"Last backup: today\"");
+    expect(data("last_backup_v1") && data("last_backup_v1").file === caught.name, "The last backup is saved");
+    bakFile = JSON.parse(caught.text);
+    eq(bakFile._meta.counts, { history: 1, queue: 2, programs: 1, exercises: 8 }, "The file's _meta counts");
+    eq(bakFile._meta.appVersion, app("APP_VERSION"), "The file's app version");
+    DATA_NAMES.forEach(n => eq(bakFile[`gymapp_${n}`], bakData[n], `gymapp_${n} in the file`));
+    // Clear the data (an empty program, queue, History and list), then restore.
+    writeTestData(EMPTY);
+    localStorage.removeItem(`${PREFIX}_program_v1`);
+    await reloadApp();
+    eq(data("queue_v1"), [], "Queue after clearing");
+    const check = await restoreText(caught.text);
+    expect(/1 workout/.test(check) && /Self-Test Program/.test(check), "The check shows the file's History and program");
+    await waitFor(() => /^Restored: backup from /.test(message()), `the message "Restored: backup from …" (shows "${message()}")`);
+    eq(dataSnapshot(), bakData, "Every data key after the restore");
+    expect(visible($("#settingsUndoRestoreBtn")), "Settings offers Undo Last Restore");
+  });
+  tc("BAK-02", "Undo Last Restore", async () => {
+    await tap($("#settingsUndoRestoreBtn"), "Undo Last Restore");
+    await waitFor(() => visible($("#confirmOverlay")), "the Undo Last Restore? dialog");
+    eq($("#confirmTitle").textContent, "Undo Last Restore?", "Dialog title");
+    await reloadApp(() => tap($("#confirmDangerBtn"), "Undo Restore"));
+    await waitMessage("Restore undone");
+    eq([data("queue_v1"), data("history_v1"), data("programs_v1"), data("exercise_list_v1")], [[], [], [], []], "The data is back to the cleared state");
+  });
+  tc("BAK-03", "A broken paste", async () => {
+    const before = dataSnapshot();
+    const err = () => visible($("#restoreError")) ? $("#restoreError").textContent : "";
+    await pasteRestore("");
+    eq(err(), "Paste the backup text first, or choose a file.", "Error for empty text");
+    await type($("#restoreTextarea"), '{"gymapp_queue_v1": "[', "the restore paste box");
+    await tap($("#restoreConfirmBtn"), "Check Backup");
+    eq(err(), "This text is not complete. Copy the whole backup again.", "Error for cut-off text");
+    await type($("#restoreTextarea"), '{"hello": "world"}', "the restore paste box");
+    await tap($("#restoreConfirmBtn"), "Check Backup");
+    eq(err(), "This file doesn't look like a gym data backup.", "Error for text that is not a backup");
+    eq(sheetOpen(), false, "The Replace All Data? check");
+    await tap($("#restoreCancelBtn"), "Cancel");
+    eq(dataSnapshot(), before, "The data");
+  });
+
+  // =====================================================================
+  // MIG: old data
+  // =====================================================================
+  group("MIG", "Old data", () => openApp(seedFromProgram()));
+  tc("MIG-01", "Restore a v58 backup", async () => {
+    const text = await (await fetch(`selftest/old-data-v58.json?run=${Date.now()}`, { cache: "no-store" })).text();
+    const old = JSON.parse(text);
+    const check = await restoreText(text);
+    expect(/older backup file/.test(check), "The check says it is an older backup file");
+    expect(/Old Test Program/.test(check), "The check shows the old program");
+    await waitMessage("Restored: backup file");
+    const progs = data("programs_v1");
+    eq(progs.map(p => [p.id, p.name, p.status]), [["old-prog-1", "Old Test Program", "current"]], "Programs after the migration");
+    eq(data("program_v1"), null, "The old program key");
+    eq([data("queue_v1").length, data("history_v1").length], [2, 3], "Queue and History");
+    eq(data("exercise_list_v1"), JSON.parse(old.gymapp_exercise_list_v1), "Exercise List");
+    await reloadApp();
+    eq(data("program_v1"), null, "The old program key after a reload");
+    eq(data("programs_v1").length, 1, "Programs after a reload");
+    eq($("#dayTitle").value, "Old Day C", "Today shows the first queued workout");
+  });
+
+  // =====================================================================
+  // REP: Repeat Workout
+  // =====================================================================
+  group("REP", "Repeat Workout", () => openApp(seedWithRefs()));
+  async function historyMenu(label) {
+    await tap($("#bottomNavHistory"), "History");
+    const row = await waitFor(() => $$("#historyList .list-row").find(r => r.textContent.includes(label)), `${label} in History`);
+    await tap(row.querySelector('[data-action="item-menu"]'), `${label} ⋮`);
+    await waitFor(sheetOpen, "the workout menu");
+  }
+  tc("REP-01", "Redo a program workout", async () => {
+    const src = data("history_v1")[0];
+    await historyMenu("Variety Day");
+    await pick("Repeat Workout");
+    await waitFor(() => sheetOpen() && $("#sheet .sheet-title").textContent === 'Repeat "Variety Day"', "the Redo or Ad-hoc question");
+    await pick("Redo Program Workout");
+    const q = queueSorted();
+    eq(q.map(w => w.label), ["Variety Day", "Focus Day", "Spare Day"], "Queue (the copy is Today's Workout)");
+    const c = q[0];
+    expect(c.id !== src.id && c.exercises.every((x, i) => x.id !== src.exercises[i].id), "The copy has new ids");
+    eq(c.ref, src.ref, "Workout reference kept");
+    eq(c.exercises.map(x => x.ref), src.exercises.map(x => x.ref), "Exercise references kept");
+    eq(c.programId, null, "Program of the copy");
+    eq(["timer" in c, "progress" in c, "comment" in c], [false, false, false], "Clock, set progress and comment of the copy");
+    eq(data("history_v1").length, 1, "History keeps the original");
+    await waitMessage('Repeated to Today: "Variety Day"');
+    await tap($("#msgAction"), "Undo");
+    eq(queueSorted().map(w => w.label), ["Focus Day", "Spare Day"], "Queue after Undo");
+  });
+  tc("REP-02", "Ad-hoc copy", async () => {
+    await historyMenu("Variety Day");
+    await pick("Repeat Workout");
+    await pick("Ad-hoc Workout");
+    const c = queueSorted()[0];
+    eq(c.label, "Variety Day", "Today's Workout");
+    eq(["ref" in c, c.exercises.some(x => "ref" in x), c.programId], [false, false, null], "References and program of the copy");
+    const a = c.exercises.find(x => x.name === "Test Bench");
+    eq(a.extraGroups, [{ sets: 1, reps: 3, weight: 85 }, { sets: 2, reps: 8, weight: 70 }], "Set groups copied");
+    await waitMessage('Repeated to Today: "Variety Day"');
+    await tap($("#msgAction"), "Undo");
+    eq(queueSorted().map(w => w.label), ["Focus Day", "Spare Day"], "Queue after Undo");
+  });
+  tc("REP-03", "Repeat from the Queue", async () => {
+    await tap($("#bottomNavQueue"), "Queue");
+    const row = await waitFor(() => $$("#queueList .list-row[data-id]").find(r => r.textContent.includes("Spare Day")), "Spare Day in the Queue");
+    await tap(row.querySelector('[data-action="item-menu"]'), "Spare Day ⋮");
+    await pick("Repeat Workout"); // no reference: no Redo or Ad-hoc question
+    eq(queueSorted().map(w => w.label), ["Focus Day", "Spare Day", "Spare Day"], "Queue (the copy goes behind it)");
+    await waitMessage('Repeated: "Spare Day"');
+    await waitFor(() => $$("#queueList .list-row[data-id]").filter(r => r.textContent.includes("Spare Day")).length === 2, "the copy in the Queue list");
+    await tap($("#msgAction"), "Undo");
+    eq(queueSorted().map(w => w.label), ["Focus Day", "Spare Day"], "Queue after Undo");
+  });
+
+  // =====================================================================
+  // REAL: the real baseline (local test server only; skipped elsewhere)
+  // =====================================================================
+  let baseline = null;
+  group("REAL", "The real baseline (local only)", async () => {
+    let res = null;
+    try { res = await fetch(`/__baseline.json?run=${Date.now()}`, { cache: "no-store" }); } catch (e) {}
+    if (!res || !res.ok) throw new Skip("No /__baseline.json here (it is served only by the local test server)");
+    baseline = await res.text();
+    await openApp(EMPTY);
+  });
+  tc("REAL-01", "Restore and check", async () => {
+    const file = JSON.parse(baseline);
+    const n = (k) => JSON.parse(file[k]).length;
+    await restoreText(baseline);
+    await waitFor(() => /^Restored: /.test(message()), "the Restored message");
+    const progs = data("programs_v1");
+    eq([progs.length, progs.filter(p => p.status === "current").length], [1, 1], "Programs after the migration (one current)");
+    eq(data("program_v1"), null, "The old program key");
+    eq([data("history_v1").length, data("queue_v1").length], [n("gymapp_history_v1"), n("gymapp_queue_v1")], "History and queue as in the file");
+    await tap($("#bottomNavHistory"), "History");
+    const rows = await waitFor(() => { const r = $$("#historyList .list-row[data-id]"); return r.length ? r : null; }, "the History list");
+    eq(rows.length, n("gymapp_history_v1"), "Rows in the History list");
+    await tap(rows[0].querySelector(".list-main") || rows[0], "the newest past workout");
+    await waitFor(() => visible($("#editToggleBtn")), "the Past Workout view");
+    expect(/\(kg\)/i.test(screenText()), "The weight column is in kg");
+    expect(/\b\d{1,2} [A-Z][a-z]{2}\b/.test(screenText()), "A date in the house style shows");
+  });
+  tc("REAL-02", "A real workout", async () => {
+    const h0 = data("history_v1").length, q0 = data("queue_v1").length;
+    await tap($("#bottomNavToday"), "Today");
+    await tapBar("Start Workout");
+    await waitFor(() => visible($("#focusScreen")), "focus mode to open");
+    for (let i = 0; i < 400 && $("#focusBtn").textContent.trim() !== "Finish Workout"; i++) await tapFocus();
+    await tapFocus("Finish Workout");
+    await confirmDialog("Finish Workout?", "Finish Workout");
+    await waitFor(() => data("history_v1").length === h0 + 1, "the workout to be in History");
+    eq(data("queue_v1").length, q0 - 1, "Queue");
+  });
+
+  // ---------- Runner ----------
+  const results = document.getElementById("results");
+  const allCases = () => groups.flatMap(g => g.cases);
+  function render() {
+    let html = "";
+    for (const g of groups) {
+      html += `<div class="group">${g.id} · ${g.title}</div>`;
+      html += g.cases.map(rowHTML).join("");
+    }
+    html += `<div class="group">GRD · Checked during every case</div>`;
+    html += Object.entries(guards).map(([gid, gd]) => rowHTML({ id: gid, title: gd.title, status: gd.status || "", error: gd.fails.slice(0, 5).join("\n") })).join("");
+    html += `<div class="group">SAF · After the run</div>`;
+    html += rowHTML(saf01);
+    results.innerHTML = html;
+  }
+  const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  function rowHTML(c) {
+    const st = { pass: "✓", fail: "✗", skip: "–", run: "…" }[c.status] || "";
+    return `<div class="row ${c.status}"><span class="st">${st}</span><span class="id">${c.id}</span><span class="t">${esc(c.title)}</span>${c.error ? `<span class="err">${esc(c.error)}</span>` : ""}</div>`;
+  }
+  const saf01 = { id: "SAF-01", title: "A test run leaves the real data unchanged", status: "", error: "" };
+
+  async function runAll() {
+    const btn = document.getElementById("runAll");
+    btn.disabled = true;
+    document.getElementById("copy").disabled = true;
+    const started = Date.now();
+    allCases().forEach(c => { c.status = ""; c.error = ""; });
+    Object.values(guards).forEach(g => { g.fails = []; g.status = ""; });
+    saf01.status = ""; saf01.error = "";
+    nrm04Error = null;
+    Object.values(carried).forEach(a => { a.length = 0; });
+    render();
+    fingerprintBefore = realFingerprint();
+    try {
+      program = await (await fetch(`selftest/program.json?run=${Date.now()}`, { cache: "no-store" })).json();
+      const sw = await (await fetch(`sw.js?run=${Date.now()}`, { cache: "no-store" })).text();
+      const cache = (sw.match(/CACHE_NAME = "([^"]+)"/) || [])[1];
+      for (const g of groups) {
+        let broken = null, skipped = null;
+        try { await g.setup(); } catch (e) { if (e instanceof Skip) skipped = e; else broken = new Error(`Start of the group failed: ${e.message}`); }
+        if (!broken && !skipped && g === groups[0]) {
+          const v = app("APP_VERSION");
+          document.getElementById("appVersion").textContent = `App: ${v}`;
+          if (v !== cache) guards["GRD-05"].fails.push(`APP_VERSION ${v}, CACHE_NAME ${cache}`);
+        }
+        for (const c of g.cases) {
+          if (skipped) { c.status = "skip"; c.error = skipped.message; render(); continue; }
+          if (broken) { c.status = "fail"; c.error = broken.message; render(); continue; }
+          c.status = "run"; render();
+          try { await c.fn(); c.status = "pass"; }
+          catch (e) {
+            if (e instanceof Skip) { c.status = "skip"; c.error = e.message; skipped = e; }
+            else {
+              c.status = "fail";
+              c.error = e instanceof Fail ? e.message : `Script error: ${e && e.message}`;
+              if (!g.independent) broken = new Error(`${c.id} failed`); // later cases of the group depend on it
+            }
+          }
+          runGuards(c.id);
+          render();
+        }
+      }
+    } catch (e) {
+      saf01.error = `Run stopped: ${e.message}`;
+    }
+    frame.src = "about:blank";
+    await sleep(100);
+    clearTestStorage();
+    // SAF-01: everything outside test storage is unchanged, nothing of the test is left.
+    const after = realFingerprint();
+    const changed = [...new Set([...Object.keys(fingerprintBefore), ...Object.keys(after)])].filter(k => fingerprintBefore[k] !== after[k]);
+    const left = [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter(k => k.startsWith(PREFIX));
+    if (changed.length || left.length) {
+      saf01.status = "fail";
+      saf01.error = [changed.length ? `Changed: ${changed.join(", ")}` : "", left.length ? `Left behind: ${left.join(", ")}` : "", saf01.error].filter(Boolean).join("\n");
+    } else saf01.status = saf01.error ? "fail" : "pass";
+    Object.values(guards).forEach(g => { g.status = g.fails.length ? "fail" : "pass"; });
+    render();
+
+    const rows = [...allCases(), ...Object.entries(guards).map(([gid, g]) => ({ id: gid, title: g.title, status: g.status, error: g.fails.join("; ") })), saf01];
+    const passed = rows.filter(r => r.status === "pass").length;
+    const failed = rows.filter(r => r.status === "fail");
+    const skippedN = rows.filter(r => r.status === "skip").length;
+    const secs = Math.round((Date.now() - started) / 1000);
+    const version = (document.getElementById("appVersion").textContent.match(/v\d+/) || ["?"])[0];
+    const line = `${passed} / ${rows.length} passed${skippedN ? ` · ${skippedN} skipped` : ""} · ${version} · ${secs} s`;
+    const total = document.getElementById("total");
+    total.textContent = line;
+    total.className = "total " + (failed.length ? "fail" : "pass");
+    const report = [`GymLog self-test: ${line}`, `${new Date().toLocaleString("en-GB")} · ${navigator.userAgent}`]
+      .concat(rows.map(r => `${r.status === "pass" ? "PASS" : r.status === "skip" ? "SKIP" : "FAIL"} ${r.id} ${r.title}${r.status !== "pass" && r.error ? ` — ${r.error}` : ""}`)).join("\n");
+    window.selftestResult = { line, passed, total: rows.length, failed: failed.map(r => ({ id: r.id, error: r.error })), skipped: skippedN, report };
+    document.getElementById("copy").disabled = false;
+    btn.disabled = false;
+  }
+
+  document.getElementById("runAll").addEventListener("click", runAll);
+  document.getElementById("copy").addEventListener("click", async () => {
+    const text = window.selftestResult ? window.selftestResult.report : "";
+    try { await navigator.clipboard.writeText(text); document.getElementById("copy").textContent = "Copied"; }
+    catch (e) { document.getElementById("copy").textContent = "Copy failed"; }
+    setTimeout(() => { document.getElementById("copy").textContent = "Copy results"; }, 2000);
+  });
+  render();
+  if (/[?&]auto\b/.test(location.search)) runAll();
+})();
+</script>
+</body>
+</html>

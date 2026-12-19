@@ -1,0 +1,40 @@
+{
+  "program": { "name": "Self-Test Program" },
+  "workouts": [
+    {
+      "label": "Variety Day",
+      "description": "Self-test: normal mode",
+      "exercises": [
+        { "name": "Test Squat", "sets": 1, "reps": 5, "weight": 100, "rpe": 8, "rest": 3, "notes": "" },
+        { "name": "Test Calf Raise", "sets": 12, "reps": 15, "weight": 40, "rest": 3 },
+        { "name": "Test Bench", "sets": 3, "reps": 5, "weight": 80, "rest": 3 },
+        { "name": "Test Row", "sets": 3, "reps": 10, "weight": 50, "rest": 3, "superset": "A" },
+        { "name": "Test Curl", "sets": 3, "reps": 12, "weight": 12.5, "rest": 3, "superset": "A" },
+        { "name": "Test Dip", "sets": 2, "reps": 8, "weight": 0, "rest": 3, "superset": "B" },
+        { "name": "Test Face Pull", "sets": 2, "reps": 15, "weight": 15, "rest": 3, "superset": "B" },
+        { "name": "Test Plank", "sets": 3, "reps": "", "weight": "", "rest": 3, "notes": "Long note for the self-test. Hold the plank with a straight line from head to heels, squeeze the glutes, brace the stomach as if about to be poked, and breathe slowly through the nose. Stop the set as soon as the hips sag or the lower back starts to arch. Rest on the knees between sets if needed. This note is deliberately long so the app has to wrap it, fade it and let it scroll." }
+      ]
+    },
+    {
+      "label": "Focus Day",
+      "description": "Self-test: focus mode",
+      "exercises": [
+        { "name": "Test Dip", "sets": 2, "reps": 8, "weight": 0, "rest": 3, "superset": "B" },
+        { "name": "Test Face Pull", "sets": 2, "reps": 15, "weight": 15, "rest": 3, "superset": "B" },
+        { "name": "Test Row", "sets": 3, "reps": 10, "weight": 50, "rest": 3, "superset": "A" },
+        { "name": "Test Curl", "sets": 3, "reps": 12, "weight": 12.5, "rest": 3, "superset": "A" },
+        { "name": "Test Calf Raise", "sets": 12, "reps": 15, "weight": 40, "rest": 3 },
+        { "name": "Test Bench", "sets": 3, "reps": 5, "weight": 80, "rest": 3 },
+        { "name": "Test Plank", "sets": 3, "reps": "", "weight": "", "rest": 3, "notes": "Long note for the self-test. Hold the plank with a straight line from head to heels, squeeze the glutes, brace the stomach as if about to be poked, and breathe slowly through the nose. Stop the set as soon as the hips sag or the lower back starts to arch. Rest on the knees between sets if needed. This note is deliberately long so the app has to wrap it, fade it and let it scroll." }
+      ]
+    },
+    {
+      "label": "Spare Day",
+      "description": "Self-test: keeps the queue from running empty",
+      "exercises": [
+        { "name": "Test Squat", "sets": 2, "reps": 5, "weight": 90, "rest": 3 },
+        { "name": "Test Bench", "sets": 2, "reps": 5, "weight": 70, "rest": 3 }
+      ]
+    }
+  ]
+}

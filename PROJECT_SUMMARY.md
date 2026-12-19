@@ -12,6 +12,7 @@ Where each feature's details live. "CL" = the section with that heading in
 
 | Feature | Version | Details |
 |---|---|---|
+| Automated self-test, test mode (`?selftest`, Roadmap 1.12) | v87 | CL "Automated Self-Test"; `OneDrive docs/GymLog/GymLog Test Cases.md` |
 | Restore by paste (backup via Send file to phone) | v85 | CL "Restore by paste" |
 | Workout Focus Mode (Roadmap 1.3) | v83, v84, v86 | CL "Workout Focus Mode", "Focus Mode feedback", "Focus Mode note" |
 | Set Corrections: Back One Set, Reset This Exercise (1.11) | v81, v82 | CL "Set Corrections", "Set Corrections follow-up" |
@@ -44,13 +45,15 @@ no subscriptions.
   (home-screen name and icon, v74); `builder/` (Program Builder, own `PROJECT_SUMMARY.md`); `ROADMAP.md`;
   `PROJECT_SUMMARY.md` (this file); `CHANGELOG.md` (GymLog's
   build-by-build history); `CLAUDE.md`; `docs/WORKFLOW.md`;
+  `selftest.html`, `selftest/program.json` and `selftest/old-data-v58.json`
+  (the automated self-test, v87; fake data only);
   `tools/snapshot.ps1` (copies an approved build to OneDrive `Snapshots\`).
   Specs, mock-ups, `Program Import Format.md` and reference files live
   outside the repo since 13 December 2026, in
   `C:\Users\cjroy\OneDrive\Personal Projects\GymLog\docs\` ("OneDrive
   docs/": `GymLog/`, `Program Builder/`, `reference/`).
 - No backend/server — all data lives in the browser's localStorage on the phone
-- Cache version: `gym-app-cache-v86` — **bump this every time `index.html`
+- Cache version: `gym-app-cache-v87` — **bump this every time `index.html`
   changes**, or the phone will keep serving the old cached copy. This is
   the single most common thing to forget when wrapping up a session.
   There's also an `APP_VERSION` constant near the top of `index.html`'s
@@ -140,6 +143,12 @@ data and old backups load unchanged.
     restore), `sessionStorage` flag `gymapp_after_restore`, and
     `gymlogFocusOpen` (v83, the open focus-mode workout id; no `gymapp_`
     prefix on purpose).
+  - Test mode (v87, only with `?selftest`): every key above is saved as
+    `gymtest_...` (`gymlogFocusOpen` as `gymtestFocusOpen`) through
+    `storageKey()`; a lock refuses every other key. New storage code must
+    use `store` / `sessionStore`, never `localStorage` directly, and a new
+    key must start with `gymapp_` (or be added to `storageKey()`), or the
+    self-test fails (GRD-07).
 
 ## Date Handling
 Every date the app displays now reads **dd/mm/yyyy** consistently,

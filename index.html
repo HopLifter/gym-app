@@ -9,6 +9,46 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
+<script>
+  // ---- Test mode (Roadmap 1.12) ----
+  // Only with ?selftest in the address (selftest.html opens the app that
+  // way); never saved, so the Home Screen icon can never start it.
+  // Runs before anything else, so it also covers start-up:
+  // - The lock: in this window, every localStorage / sessionStorage key
+  //   that does not start with "gymtest" is refused (a read gives null, a
+  //   write or remove does nothing) and logged. The app's own keys are
+  //   mapped to "gymtest_..." names by store / sessionStore below, so a
+  //   refused key means a mistake, and the self-test fails on it.
+  // - Browser dialogs (alert/confirm/prompt) and errors are recorded in
+  //   window.__selftest for the self-test's guard checks.
+  (function () {
+    if (!/[?&]selftest(?:[=&]|$)/.test(location.search)) return;
+    window.GYMLOG_TEST_MODE = true;
+    const log = window.__selftest = { blocked: [], dialogs: [], errors: [] };
+    const allowed = (k) => String(k).startsWith("gymtest");
+    ["getItem", "setItem", "removeItem"].forEach((m) => {
+      const orig = Storage.prototype[m];
+      Storage.prototype[m] = function (k, ...rest) {
+        if (!allowed(k)) { log.blocked.push(`${m} ${k}`); return m === "getItem" ? null : undefined; }
+        return orig.call(this, k, ...rest);
+      };
+    });
+    Storage.prototype.clear = function () { log.blocked.push("clear"); };
+    ["alert", "confirm", "prompt"].forEach((n) => {
+      window[n] = function () { log.dialogs.push(n); return n === "confirm" ? false : null; };
+    });
+    window.addEventListener("error", (e) => log.errors.push(String(e.message)));
+    window.addEventListener("unhandledrejection", (e) => log.errors.push("Promise: " + String(e.reason && e.reason.message || e.reason)));
+    const consoleError = console.error;
+    console.error = function (...a) { log.errors.push(a.map(String).join(" ")); return consoleError.apply(this, a); };
+  })();
+</script>
+<style>
+  /* Test mode marker (1.12): drawn on top of everything and lets every
+     tap through, so nothing moves and nothing behaves differently. */
+  .test-mark { position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; box-shadow: inset 0 0 0 3px #FF8A00; }
+  .test-mark span { position: absolute; top: 0; right: 0; padding: 0 7px; border-bottom-left-radius: 6px; background: #FF8A00; color: #0B0D0C; font: 700 10px/14px system-ui, sans-serif; letter-spacing: .08em; }
+</style>
 <style>
   /* ---- Design tokens (UI overhaul, v65) ----
      New work uses these tokens only: 8 colours, 5 font sizes, the
@@ -1200,13 +1240,35 @@
 
 <script>
   // Keep this in sync with CACHE_NAME in sw.js when bumping versions.
-  const APP_VERSION = "gym-app-cache-v86";
+  const APP_VERSION = "gym-app-cache-v87";
 
   const PROGRAM_KEY = "gymapp_program_v1"; // legacy single program (pre-v59), migrated then removed
   const PROGRAMS_KEY = "gymapp_programs_v1";
   const QUEUE_KEY = "gymapp_queue_v1";
   const HISTORY_KEY = "gymapp_history_v1";
   const EXERCISE_LIST_KEY = "gymapp_exercise_list_v1";
+
+  // Test mode (1.12, see the script in <head>): the app keeps its key names
+  // (backups still use "gymapp_..." names), but in test mode each is saved
+  // under "gymtest_..." instead, so the real data is never read or written.
+  // Every localStorage / sessionStorage call in the app goes through these.
+  const TEST_MODE = window.GYMLOG_TEST_MODE === true;
+  function storageKey(key) {
+    if (!TEST_MODE) return key;
+    if (key.startsWith("gymapp_")) return "gymtest_" + key.slice(7);
+    if (key === "gymlogFocusOpen") return "gymtestFocusOpen";
+    return key; // unknown: the lock refuses it and the self-test fails
+  }
+  function mappedStorage(area) {
+    return {
+      getItem: (k) => window[area].getItem(storageKey(k)),
+      setItem: (k, v) => window[area].setItem(storageKey(k), v),
+      removeItem: (k) => window[area].removeItem(storageKey(k))
+    };
+  }
+  const store = mappedStorage("localStorage");
+  const sessionStore = mappedStorage("sessionStorage");
+  if (TEST_MODE) document.body.insertAdjacentHTML("beforeend", '<div class="test-mark" id="testMark" aria-hidden="true"><span>TEST</span></div>');
 
   // ---- Safe storage (v64) ----
   // All reads and writes of localStorage go through these helpers.
@@ -1225,13 +1287,13 @@
   let saveFailed = false;
 
   function readKey(key) {
-    try { return localStorage.getItem(key); } catch (e) { return null; }
+    try { return store.getItem(key); } catch (e) { return null; }
   }
   // Returns true when the value was saved.
   function writeKey(key, value) {
     try {
       if (storageLocked) throw new Error("storage locked");
-      localStorage.setItem(key, value);
+      store.setItem(key, value);
       saveFailed = false;
       return true;
     } catch (e) {
@@ -1254,7 +1316,7 @@
     } catch (e) {}
     corruptKeys.push(key);
     try {
-      localStorage.setItem(key + "_rescue_" + Date.now(), raw);
+      store.setItem(key + "_rescue_" + Date.now(), raw);
     } catch (e) {
       storageLocked = true;
     }
@@ -1415,7 +1477,7 @@
       });
     }
   }
-  try { if (!storageLocked) localStorage.removeItem(PROGRAM_KEY); } catch (e) {}
+  try { if (!storageLocked) store.removeItem(PROGRAM_KEY); } catch (e) {}
   syncProgramState();
 
   let viewSource = "queue"; // "queue" | "history" | "empty"
@@ -2876,7 +2938,7 @@
     if (!(currentScreen === "workout" && isTodayView())) goHome();
     focusOpen = true;
     focusWorkoutId = w.id;
-    try { localStorage.setItem(FOCUS_KEY, w.id); } catch (e) {}
+    try { store.setItem(FOCUS_KEY, w.id); } catch (e) {}
     document.getElementById("focusScreen").classList.remove("hidden");
     document.body.classList.add("focus-open");
     renderFocus();
@@ -2888,7 +2950,7 @@
     if (!focusOpen) return;
     focusOpen = false;
     focusWorkoutId = null;
-    try { localStorage.removeItem(FOCUS_KEY); } catch (e) {}
+    try { store.removeItem(FOCUS_KEY); } catch (e) {}
     document.getElementById("focusScreen").classList.add("hidden");
     document.body.classList.remove("focus-open");
     syncFocusInterval();
@@ -5531,24 +5593,24 @@
   function doImportAllData(data, label = "backup file", doneText = `Restored: ${label}`) {
     const before = {};
     try {
-      ALL_DATA_KEYS.forEach(k => { before[k] = localStorage.getItem(k); });
-      localStorage.setItem(BEFORE_RESTORE_KEY, JSON.stringify({ at: localStamp(), label, data: before }));
+      ALL_DATA_KEYS.forEach(k => { before[k] = store.getItem(k); });
+      store.setItem(BEFORE_RESTORE_KEY, JSON.stringify({ at: localStamp(), label, data: before }));
       ALL_DATA_KEYS.forEach(k => {
         if (!inBackupFile(data, k)) return;
-        if (data[k] === null || data[k] === undefined) localStorage.removeItem(k);
-        else localStorage.setItem(k, data[k]);
+        if (data[k] === null || data[k] === undefined) store.removeItem(k);
+        else store.setItem(k, data[k]);
       });
     } catch (e) {
       try {
         ALL_DATA_KEYS.forEach(k => {
-          if (before[k] === null || before[k] === undefined) localStorage.removeItem(k);
-          else localStorage.setItem(k, before[k]);
+          if (before[k] === null || before[k] === undefined) store.removeItem(k);
+          else store.setItem(k, before[k]);
         });
       } catch (e2) {}
       openNotice("Restore failed", "The backup could not be saved on this phone. Your data was not changed.");
       return false;
     }
-    try { sessionStorage.setItem(AFTER_RESTORE_FLAG, JSON.stringify({ text: doneText })); } catch (e) {}
+    try { sessionStore.setItem(AFTER_RESTORE_FLAG, JSON.stringify({ text: doneText })); } catch (e) {}
     location.reload();
     return true;
   }
@@ -5791,8 +5853,8 @@
   // with Undo (stop 7). The flag is read once.
   let afterRestore = null;
   try {
-    afterRestore = JSON.parse(sessionStorage.getItem(AFTER_RESTORE_FLAG) || "null");
-    sessionStorage.removeItem(AFTER_RESTORE_FLAG);
+    afterRestore = JSON.parse(sessionStore.getItem(AFTER_RESTORE_FLAG) || "null");
+    sessionStore.removeItem(AFTER_RESTORE_FLAG);
   } catch (e) {}
   if (afterRestore && typeof afterRestore.text === "string") {
     showScreen("settings");
@@ -5803,8 +5865,8 @@
   // 1.3: focus mode comes back if it was open for this workout.
   try {
     const fw = todaysWorkout();
-    if (!afterRestore && fw && localStorage.getItem(FOCUS_KEY) === fw.id && focusAllowed(fw)) openFocus();
-    else localStorage.removeItem(FOCUS_KEY);
+    if (!afterRestore && fw && store.getItem(FOCUS_KEY) === fw.id && focusAllowed(fw)) openFocus();
+    else store.removeItem(FOCUS_KEY);
   } catch (e) {}
 
   // Saved data that could not be read at startup (see loadArray()).

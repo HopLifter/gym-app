@@ -15,12 +15,90 @@ them to the new folder names.
 **Before changing a feature, read its section(s) here.** The feature index in
 `PROJECT_SUMMARY.md` says which section to look for.
 
+## Automated Self-Test (Roadmap 1.12, v87, 19 December 2026)
+`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v87`. Why: each build was
+tested by hand, new feature only, so a change could break an older feature
+unnoticed. Spec `OneDrive docs/GymLog/specs/Feature Spec 1.12 Automated
+Self-Test.md`; every case with steps and expected results in `OneDrive
+docs/GymLog/GymLog Test Cases.md`. Both steps (1 and 2) are in v87; step 2
+changed only the test page and its data, not the app.
+**Built and tested in the browser (self-test 52 / 52 passed); published 19 December 2026, snapshot `2026-12-19 v87 b3`; awaiting the phone run (ROADMAP "Open user tests").**
+
+- **Test mode** (only with `?selftest` in the address, never saved):
+  - A script at the top of `<head>` runs before everything else. It patches
+    `Storage.prototype` in the app's own window so any localStorage or
+    sessionStorage key that does not start with `gymtest` is refused (a read
+    gives `null`, a write or remove does nothing) and logged in
+    `window.__selftest.blocked`. It also records browser dialogs
+    (`alert`/`confirm`/`prompt`, which do nothing in test mode) and errors.
+  - `storageKey()` maps the app's key names: `gymapp_x` → `gymtest_x`,
+    `gymlogFocusOpen` → `gymtestFocusOpen`; outside test mode it changes
+    nothing. All 17 direct `localStorage` / `sessionStorage` calls now go
+    through `store` / `sessionStore`, which use it. Backup files keep the
+    `gymapp_` names, so real backups restore into test mode unchanged.
+  - Marker: `#testMark`, a 3 px orange frame (inset `box-shadow`) and a
+    "TEST" label at the top right, `position: fixed`, top `z-index`,
+    `pointer-events: none`: nothing moves and every tap goes through.
+- **`selftest.html`** (repo root, not linked from the app, not in the
+  offline cache): opens `index.html?selftest` in a 402 × 874 frame (iPhone
+  17), taps through the cases, shows ✓/✗ per case with the failed step, a
+  total line, Copy results; `?auto` starts on its own; the result is in
+  `window.selftestResult`. Groups run their cases in order; each group
+  starts from fresh test storage (seeded directly, or empty for IMP).
+  Guard checks (GRD-01 to GRD-07) run after every case. Before and after the
+  run it compares every non-test key (SAF-01) and deletes all test keys.
+- **`selftest/program.json`**: the fake test program (Variety Day, Focus
+  Day, Spare Day). The import format has no set groups, so the seeded data
+  adds Test Bench's two set groups itself.
+- Cases in step 1: SAF-01 to SAF-04, IMP-01 and IMP-02, NRM-01 to NRM-10,
+  GRD-01 to GRD-07 (23). GRD-07 (no key refused by the lock) is new since
+  the spec draft.
+- Tested in the browser pane (local server `gymlog-repo`): 23 / 23 passed in
+  8 s. Regression check: two planted faults (a superset round counting only
+  the first exercise; the History key left unmapped) turned the run red at
+  NRM-07, SAF-02 and GRD-07; the lock refused the unmapped key, and the
+  localhost `gymapp_` data stayed unchanged (SAF-01 passed). Faults removed,
+  file checked identical to before, run green again. Without `?selftest` the
+  app shows no marker and `GYMLOG_TEST_MODE` is unset.
+- **Step 2** (same day, `selftest.html` and `selftest/` only): cases COR-01 to
+  COR-09 (Back One Set, Undo, Reset This Exercise, Start This Exercise,
+  Reset Workout), FOC-01 to FOC-09 (Focus Day through focus mode: squares,
+  Next box, 12 sets, set groups, the long note, ⋮, ✕ and back, Finish),
+  REL-01 and REL-02 (reload mid-workout, normal and focus), BAK-01 to BAK-03
+  (Back Up All Data, Restore by paste, Undo Last Restore, broken pastes),
+  MIG-01 (a v58 backup), REP-01 to REP-03 (Redo, Ad-hoc, from the Queue) and
+  REAL-01 and REAL-02 (the real baseline, restored and worked through, in
+  test storage only). 52 cases in all.
+  - The test page takes the Back Up file's text in the frame, so nothing is
+    downloaded. A restore reloads the app; the page waits for it and keeps
+    what the app logged before the reload for the guard checks.
+  - `selftest/old-data-v58.json`: a fake v58 backup (old single
+    `gymapp_program_v1` key, 2 queued, 3 in History). Not named "backup",
+    which `.gitignore` blocks.
+  - A case that cannot run is skipped (grey, counted in the total line as
+    "n skipped", not a failure): REAL on any server without
+    `/__baseline.json`, such as the live site.
+  - Found while building (the test cases document now matches the app):
+    the exercise ⋮ is on an open row only; Start This Exercise counts the
+    exercise's first set at once; Repeat Workout from History puts the copy
+    first (Today's Workout), from the Queue directly behind the workout; text
+    that is not a backup gets the message "This file doesn't look like a
+    gym data backup." (the "Restore failed" dialog is only for a failed
+    save).
+  - Tested in the browser pane: 52 / 52 passed in 30 s; with
+    `/__baseline.json` hidden, 50 / 52 passed and 2 skipped (total green).
+    Regression check: four planted faults (Back One Set drops the earlier
+    rest; focus mode does not reopen after a reload; the migration keeps the
+    old program key; Redo drops the exercise references) turned the run red
+    at COR-01, REL-02, MIG-01 and REAL-01, and REP-01; SAF-01 stayed green.
+    Faults removed, `index.html` checked identical to before.
+
 ## Focus Mode note: two lines, then scroll (Roadmap 1.3, v86, 17 December 2026)
 `CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v86`. Why: the user closed
 the 1.3 phone test (17 December 2026, everything passed); the one piece of
 feedback was that a long exercise note was cut off with … and could not be
 read in full.
-**Built and tested in the browser; published 17 December 2026, snapshot `2026-12-17 v86 b3`; awaiting the iPhone test.**
+**Built and tested in the browser; published 17 December 2026, snapshot `2026-12-17 v86 b3`; tested by the user on the iPhone (17 December 2026, passed). Done.**
 
 - `.f-note` in focus mode wraps to at most two lines (18 px line height,
   `max-height` 36 px) instead of one line with …; a longer note scrolls inside
