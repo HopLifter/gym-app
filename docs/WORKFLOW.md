@@ -3,30 +3,34 @@
 Rules for working on GymLog and the Program Builder. Claude Code follows these every session.
 
 ## Project
-- One git repo holds both projects: `C:\Projects\gym-app` (GitHub `HopLifter/gym-app`, branch `main`). Git history and the files in this repo are the source of truth.
+- **Folders (since 19 December 2026).** Every session starts in `C:\Projects\GymLog\`, which holds:
+  - `gym-app\`: this git repo, public on GitHub.
+  - `private\`: everything personal or not for the repo, never in git: `docs\` (below), `TestData\` (real baseline backup and the local test server), `Program Backups\` (real training programs), `Phone Backups\` (Back Up All Data files from the phone), `Archive\` (old exports and duplicates).
+  - `.claude\launch.json`: the local test server (`gymlog-repo`).
+- **OneDrive is backup only.** Never work in `C:\Users\cjroy\OneDrive\Personal Projects\GymLog\`. It holds `Snapshots\` (read-only build archive, see below) and `Private Backup\`, a copy of `private\` made by `tools\backup.ps1` (see "Closing a session"). The older folders there (`docs\`, `TestData\`, `Program Backups\`, `Archive\`) are the pre-move originals, kept until the user deletes them.
+- One git repo holds both projects: `C:\Projects\GymLog\gym-app` (GitHub `HopLifter/gym-app`, branch `main`). Git history and the files in this repo are the source of truth.
 - **GymLog** (phone app): offline-first workout tracker, plain HTML/CSS/JS. `index.html` (the whole app) and `sw.js` (offline cache) in the repo root. Live: https://hoplifter.github.io/gym-app/
 - **Program Builder** (desktop site): `builder/index.html`, a separate page with its own `builder/PROJECT_SUMMARY.md` and `builder/CLAUDE.md`. Live: https://hoplifter.github.io/gym-app/builder/
 - Shared documents exist once. In the repo: `ROADMAP.md`, `PROJECT_SUMMARY.md` (GymLog as it is now), `CHANGELOG.md` (GymLog's build-by-build history, newest first), `builder/PROJECT_SUMMARY.md`, this `docs/WORKFLOW.md`.
-- **OneDrive `C:\Users\cjroy\OneDrive\Personal Projects\GymLog\`** holds, besides `docs\`: `Snapshots\` (read-only build archive, see below), `TestData\` (real baseline backup and the local test server), `Program Backups\` (real training programs), `Archive\` (old exports and duplicates).
-- **Every other project document lives in OneDrive, not in the repo:** `C:\Users\cjroy\OneDrive\Personal Projects\GymLog\docs\` (written "OneDrive docs/" in the summaries and the roadmap). Layout:
+- **Every other project document lives outside the repo:** `C:\Projects\GymLog\private\docs\` (written "private docs/" in the summaries and the roadmap; older notes, `CHANGELOG.md` and code comments say "OneDrive docs/", which means the same folder). Layout:
   - `GymLog/specs/` and `GymLog/mockups/`: feature specs and mock-ups for the phone app.
   - `GymLog/GymLog Test Cases.md`: every automated self-test case (Roadmap 1.12), with steps and expected results.
   - `Program Builder/specs/` and `Program Builder/mockups/`: the same for the builder.
   - `Program Import Format.md`: the format shared by both.
   - `reference/`: background material.
-  - New specs, mock-ups (also a local copy of any mock-up published as an artifact) and other written documents for either project go here. Never add them to the repo. This folder is the one exception to "never work inside OneDrive"; it is not a snapshot.
+  - New specs, mock-ups (also a local copy of any mock-up published as an artifact) and other written documents for either project go here. Never add them to the repo.
 - Read `PROJECT_SUMMARY.md` (and `builder/PROJECT_SUMMARY.md` for builder work) before changing anything. They record design decisions (custom modals instead of `alert()`/`confirm()`, custom dd/mm/yyyy date fields, etc.) that new work must follow. Before changing a GymLog feature, also read its section(s) in `CHANGELOG.md` (the summary's feature index names them). Don't read the whole changelog.
-- Keep the two projects in sync. A change to the import format updates `OneDrive docs/Program Import Format.md` and the builder's AI prompt together. A roadmap change is made once, in `ROADMAP.md`.
+- Keep the two projects in sync. A change to the import format updates `private docs/Program Import Format.md` and the builder's AI prompt together. A roadmap change is made once, in `ROADMAP.md`.
 - The builder never reads or writes a `gymapp_` localStorage key; its keys start with `builder_`.
 
 ## Working on a change
-1. Work in `C:\Projects\gym-app` only, never inside OneDrive (except the OneDrive docs folder for documents). Run `git pull` and `git status` first.
+1. Work in `C:\Projects\GymLog\gym-app` for code and `C:\Projects\GymLog\private\` for documents, never inside OneDrive. Run `git pull` and `git status` first.
 2. Make the change. Keep commits small and each about one thing.
 3. GymLog: add a section at the top of `CHANGELOG.md` for the build (what changed, why, how it was tested, status line), and update `PROJECT_SUMMARY.md` where the current state changed (feature index, data model, design rules, limitations). Builder: update `builder/PROJECT_SUMMARY.md`.
 4. Update `ROADMAP.md` so it matches reality: mark items implemented (with the version), add new items, keep the suggested order current.
-5. Specs live in `OneDrive docs/GymLog/specs/` or `OneDrive docs/Program Builder/specs/`. Set a spec's status to "Implemented in vNN" when it ships.
-6. Test cases (GymLog, from 18 December 2026): every new spec or fix has a "Test cases" section that names the existing cases in `OneDrive docs/GymLog/GymLog Test Cases.md` it changes (by ID) and the new cases it needs (steps, expected results). The build updates that document and `selftest.html` together. A bug the user reports gets a case that would have caught it.
-7. Self-test (GymLog, from v87): before every build report, start the `gymlog-repo` server (OneDrive `.claude\launch.json`, port 8126) and open `http://localhost:8126/selftest.html?auto` in the browser pane. Every line must be green (grey "skipped" is allowed only for REAL on a server without the baseline); fix and run again otherwise. Never hand over a build with a red line. The build report and the `CHANGELOG.md` "how tested" text give the total line (for example `Self-test: 52 / 52 passed`). When a build changes something where iPhone Safari may differ (layout, scrolling, focus mode), the build report also asks the user for a phone run: open `https://hoplifter.github.io/gym-app/selftest.html` in Safari (never inside the GymLog app), tap Run all, report the total line.
+5. Specs live in `private docs/GymLog/specs/` or `private docs/Program Builder/specs/`. Set a spec's status to "Implemented in vNN" when it ships.
+6. Test cases (GymLog, from 18 December 2026): every new spec or fix has a "Test cases" section that names the existing cases in `private docs/GymLog/GymLog Test Cases.md` it changes (by ID) and the new cases it needs (steps, expected results). The build updates that document and `selftest.html` together. A bug the user reports gets a case that would have caught it.
+7. Self-test (GymLog, from v87): before every build report, start the `gymlog-repo` server (`C:\Projects\GymLog\.claude\launch.json`, port 8126) and open `http://localhost:8126/selftest.html?auto` in the browser pane. Every line must be green (grey "skipped" is allowed only for REAL on a server without the baseline); fix and run again otherwise. Never hand over a build with a red line. The build report and the `CHANGELOG.md` "how tested" text give the total line (for example `Self-test: 52 / 52 passed`). When a build changes something where iPhone Safari may differ (layout, scrolling, focus mode), the build report also asks the user for a phone run: open `https://hoplifter.github.io/gym-app/selftest.html` in Safari (never inside the GymLog app), tap Run all, report the total line.
 
 ## Version bump (whenever GymLog's `index.html` changes)
 - Bump `CACHE_NAME` in `sw.js` (e.g. `gym-app-cache-v63` to `v64`).
@@ -45,7 +49,7 @@ Every publish gets one snapshot in `C:\Users\cjroy\OneDrive\Personal Projects\Gy
 - `-Preview` prints the folder name without copying. Use it to write the snapshot name into the notes before the snapshot.
 - Never edit a snapshot folder, and never work inside one. `Snapshots\README.md` maps the old `YYYYMMDD_Vn` names (used in notes before 13 December 2026) to the current folder names.
 - This is a backup. If a snapshot and the repo disagree, the repo is right.
-- Never copy `TestData\` or other personal data into the repo.
+- Never copy `private\TestData\` or other personal data into the repo.
 
 ## Publishing to GitHub
 Only publish when the user says they are happy and asks for it. A request to publish covers that one push only.
@@ -68,6 +72,7 @@ Only publish when the user says they are happy and asks for it. A request to pub
 Before saying a session is finished, after any publish or snapshot, check and fix these without waiting for the user to ask:
 1. Each version touched this session has its status line in `CHANGELOG.md` / `builder/PROJECT_SUMMARY.md`: tested or not, published (date), snapshot folder name. Write all of this **before** the publishing commit, so it goes out in that same push. No commit hashes: a commit cannot contain its own hash, and `git log` has them.
 2. `ROADMAP.md`: items and suggested order match what shipped; tests the user still has to do are in section 5, "Open user tests".
-3. Spec statuses in the OneDrive docs specs folders match (built, awaiting test, implemented).
+3. Spec statuses in the private docs specs folders match (built, awaiting test, implemented).
 4. `git status` is clean and `main` matches `origin/main`. There should be no doc-only changes left after a push; if there are, include them in the next commit instead of asking for a separate push.
-5. Report the result of this checklist in the closing message, including anything still open.
+5. Back up `private\` to OneDrive: `powershell -ExecutionPolicy Bypass -File tools\backup.ps1`. Do it at the end of every session, also one with no publish. It ends with a line saying how many files it copied.
+6. Report the result of this checklist in the closing message, including anything still open.

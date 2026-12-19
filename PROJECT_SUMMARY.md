@@ -12,7 +12,7 @@ Where each feature's details live. "CL" = the section with that heading in
 
 | Feature | Version | Details |
 |---|---|---|
-| Automated self-test, test mode (`?selftest`, Roadmap 1.12) | v87 | CL "Automated Self-Test"; `OneDrive docs/GymLog/GymLog Test Cases.md` |
+| Automated self-test, test mode (`?selftest`, Roadmap 1.12) | v87 | CL "Automated Self-Test"; `private docs/GymLog/GymLog Test Cases.md` |
 | Restore by paste (backup via Send file to phone) | v85 | CL "Restore by paste" |
 | Workout Focus Mode (Roadmap 1.3) | v83, v84, v86 | CL "Workout Focus Mode", "Focus Mode feedback", "Focus Mode note" |
 | Set Corrections: Back One Set, Reset This Exercise (1.11) | v81, v82 | CL "Set Corrections", "Set Corrections follow-up" |
@@ -36,7 +36,7 @@ no subscriptions.
 
 ## Live setup
 - Hosted on GitHub Pages: https://hoplifter.github.io/gym-app/
-- Repo: github.com/HopLifter/gym-app (local clone `C:\Projects\gym-app`).
+- Repo: github.com/HopLifter/gym-app (local clone `C:\Projects\GymLog\gym-app`; sessions start in `C:\Projects\GymLog`, see `docs/WORKFLOW.md` "Folders").
   It holds both GymLog and the Program Builder. Git history and the repo
   files are the source of truth; the folders in OneDrive `Snapshots\` are
   only a read-only archive. Read `docs/WORKFLOW.md` for the working rules.
@@ -49,9 +49,9 @@ no subscriptions.
   (the automated self-test, v87; fake data only);
   `tools/snapshot.ps1` (copies an approved build to OneDrive `Snapshots\`).
   Specs, mock-ups, `Program Import Format.md` and reference files live
-  outside the repo since 13 December 2026, in
-  `C:\Users\cjroy\OneDrive\Personal Projects\GymLog\docs\` ("OneDrive
-  docs/": `GymLog/`, `Program Builder/`, `reference/`).
+  outside the repo, in
+  `C:\Projects\GymLog\private\docs\` ("private
+  docs/": `GymLog/`, `Program Builder/`, `reference/`; in OneDrive until 19 December 2026).
 - No backend/server — all data lives in the browser's localStorage on the phone
 - Cache version: `gym-app-cache-v87` — **bump this every time `index.html`
   changes**, or the phone will keep serving the old cached copy. This is
@@ -485,7 +485,7 @@ The backlog now lives in `ROADMAP.md` (section 6, "Smaller ideas"), together
 with the features and epics, so there is one list. Add new ideas there.
 
 ## How to resume work
-1. Open Claude Code in `C:\Projects\gym-app` and say which project the
+1. Open Claude Code in `C:\Projects\GymLog` and say which project the
    session is for: GymLog, Program Builder, or planning.
 2. Claude reads `CLAUDE.md`, `docs/WORKFLOW.md` and this file (and
    `builder/PROJECT_SUMMARY.md` for builder work). Nothing needs uploading.
