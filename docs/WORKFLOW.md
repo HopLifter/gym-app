@@ -20,7 +20,7 @@ Rules for working on GymLog and the Program Builder. Claude Code follows these e
   - `reference/`: background material.
   - New specs, mock-ups (also a local copy of any mock-up published as an artifact) and other written documents for either project go here. Never add them to the repo.
 - Read `PROJECT_SUMMARY.md` (and `builder/PROJECT_SUMMARY.md` for builder work) before changing anything. They record design decisions (custom modals instead of `alert()`/`confirm()`, custom dd/mm/yyyy date fields, etc.) that new work must follow. Before changing a GymLog feature, also read its section(s) in `CHANGELOG.md` (the summary's feature index names them). Don't read the whole changelog.
-- Keep the two projects in sync. A change to the import format updates `private docs/Program Import Format.md` and the builder's AI prompt together. A roadmap change is made once, in `ROADMAP.md`.
+- Keep the two projects in sync. A change to the import format updates `private docs/Program Import Format.md` and the builder's Export for GymLog together. A roadmap change is made once, in `ROADMAP.md`.
 - The builder never reads or writes a `gymapp_` localStorage key; its keys start with `builder_`.
 
 ## Working on a change
