@@ -43,7 +43,7 @@ Phase 1 (core builder) and Phase 2 steps 1 to 4 are built, tested by the user an
 
 **Program results, Phase 4 (b2, 6 December 2026, built, not yet tested by the user).** GymLog results (plan at Start and actual) shown in the program grid. See "Program results (b2)" at the end of this file and `private docs/Program Builder/specs/Feature Spec 2.1 Program Builder Phase 4 Results.md`. Ships with GymLog v80.
 
-**Testing.** No automated tests. Open `builder/index.html` directly in a browser (or https://hoplifter.github.io/gym-app/builder/ once published). Earlier rounds were checked with throwaway scripts in the preview pane using a stand-in for localStorage (the pane blocks storage) plus screenshots.
+**Testing.** Automated self-test since 24 December 2026: `selftest.html` (see "Self-test" at the end of this file). By hand: open `builder/index.html` directly in a browser (or https://hoplifter.github.io/gym-app/builder/ once published). Earlier rounds were checked with throwaway scripts in the preview pane using a stand-in for localStorage (the pane blocks storage) plus screenshots.
 
 ## Hard rules
 - Never read or write a `gymapp_` localStorage key. Builder keys start with `builder_`.
@@ -81,7 +81,7 @@ Storage keys (current, see "Phase 2 step 1" at the end): `builder_programs_v1` (
 - `render()`: redraws the header and grid from `program`.
 
 ## Testing limits
-No automated tests; everything is checked by hand in a browser (open `index.html` directly).
+Until 24 December 2026 there were no automated tests; now see "Self-test" at the end of this file. How it looks is still checked by eye.
 
 ## Step 2 additions
 - Header: name, block, Weeks and Workouts/week steppers, buttons. Open file, Save file, Load Exercise List and Copy AI prompt are disabled placeholders until steps 7 and 8. New Program works (confirms if `dirty`).
@@ -179,7 +179,7 @@ Run by script in the preview pane (a throwaway test harness, not kept in the rep
 
 Left for a real browser with the user (the preview pane blocks storage, downloads and file pickers): 23 (table stays visible while scrolling), 39 (draft survives a reload), 40 and 41 (Save file / Open file), 45 (Open file warning), 46 (real backup loads only the Exercise List), 47 (no `gymapp_` keys created), and the end-to-end tests 51-54 with the AI and GymLog.
 
-Testing limit: there is no automated test suite in the repo; everything is checked by hand or by throwaway scripts.
+Testing limit (until the self-test of 24 December 2026): there is no automated test suite in the repo; everything is checked by hand or by throwaway scripts.
 
 ## Adjustable table height (user request during step 9)
 - The bar on the top edge of the bottom table (`makeDetailResizer`) resizes it: drag, arrow keys when focused, double-click to reset. Range 120px to 90% of the window; the default still fits the content up to 380px. The choice is saved under `builder_detail_height_v1` (a screen preference, not part of the program). Spec 5.5 and the storage key list were updated.
@@ -399,3 +399,16 @@ Spec `private docs/Program Builder/specs/Feature Spec 2.1 Program Builder Multi-
 - **Results:** the same tabs; `resultsDoneCount(res, prog)` ignores results of a workout or week that no longer exists.
 - **Copy AI prompt is removed** (user: no longer wanted). Export for GymLog does the job.
 - **Tested** in the built-in browser (scripts, real clicks, screenshots): six older program files and the user's full library backup give the same GymLog files in b3 and b4; an old library and an old backup (add and replace) with results; refused files; every phase action; the 52-week limit; notes and left-out set groups; a 16-week, five-phase program with 61 workouts, equal set by set to a separately made phone file and accepted by GymLog's import; results in a later phase, also after an earlier phase got longer. Not tested: results of a real logged workout, and Send to phone of a long program on the phone (the link is about 7,000 characters: Copy link, no QR code).
+
+## Self-test (24 December 2026, published 24 December 2026, snapshot `2026-12-24 v87 b5`)
+- **What:** `selftest.html` runs the real `index.html` in a frame, clicks through it and shows a green or red line per case: 92 lines in about 10 seconds. Cases, test data and coverage: `private docs/Program Builder/Program Builder Test Cases.md`. When to run it: `docs/WORKFLOW.md`, step 8.
+- **Files:** `selftest/harness.js` (test environment, clicking and typing, always-on checks), `selftest/data.js` (invented data), `selftest/cases.js` (the cases).
+- **Real data is safe:** the page adds one line to its own copy of `index.html`, which replaces the browser's storage with a stand-in in memory. Without the stand-in the builder does not start. `index.html` holds no test code and did not change for it.
+- **What the cases rely on:** button texts, `aria-label`s, a few class names, and global function names (`startUp`, `cleanLibraryEntry`, `idsAreUnique`, `cleanProfile`, `buildGymLogFile`, `parseProgramFile`, `packForLink`, `openFromLibrary`, `openPhase`). Renaming one means updating the self-test.
+- **Local only:** group RLB opens the user's real library from `/__builder-library.json` (`private/TestData/serve-test.ps1`). It is skipped on the live site.
+- **Result:** b4 90 / 91 (red: EDT-18, a real bug, fixed in b5). b5 92 / 92.
+
+## Small fixes (b5, 24 December 2026, published 24 December 2026, snapshot `2026-12-24 v87 b5`)
+- Templates are sorted by name (`byName`: capitals do not matter, Block 2 before Block 10) in the Library and in "New program for an athlete", which now starts on the first name instead of the newest template. Programs under an athlete stay newest first. Asked by the user.
+- Spaces around a week note were removed on screen but stayed in the saved data (and in the GymLog export after a reload) until the next change. The `blur` handler in `weekNoteRow` now saves again when it removed spaces. Found by the self-test (EDT-18).
+- Self-test: 92 / 92 passed (new: LIB-07).

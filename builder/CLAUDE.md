@@ -13,4 +13,5 @@ A separate desktop website for building training programs (Epic 2.1 of the GymLo
 - Escape all user text. Treat every opened file as untrusted.
 - Keep calculation functions (e.g. `generateWeeks`) separate from drawing code.
 - Match GymLog's dark look (tokens in spec section 8).
-- Testing: use real data. Never copy the GymLog backup file into this repo.
+- Testing: run the self-test (`selftest.html?auto`, see `docs/WORKFLOW.md` step 8) before every build report, and give every feature or fix its test cases. Keep test code out of `index.html`.
+- Also try new work with real data. Never copy the GymLog backup file into this repo.

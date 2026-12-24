@@ -16,6 +16,7 @@ Rules for working on GymLog and the Program Builder. Claude Code follows these e
   - `GymLog/specs/` and `GymLog/mockups/`: feature specs and mock-ups for the phone app.
   - `GymLog/GymLog Test Cases.md`: every automated self-test case (Roadmap 1.12), with steps and expected results.
   - `Program Builder/specs/` and `Program Builder/mockups/`: the same for the builder.
+  - `Program Builder/Program Builder Test Cases.md`: every case of the builder's self-test.
   - `Program Import Format.md`: the format shared by both.
   - `reference/`: background material.
   - New specs, mock-ups (also a local copy of any mock-up published as an artifact) and other written documents for either project go here. Never add them to the repo.
@@ -31,6 +32,7 @@ Rules for working on GymLog and the Program Builder. Claude Code follows these e
 5. Specs live in `private docs/GymLog/specs/` or `private docs/Program Builder/specs/`. Set a spec's status to "Implemented in vNN" when it ships.
 6. Test cases (GymLog, from 18 December 2026): every new spec or fix has a "Test cases" section that names the existing cases in `private docs/GymLog/GymLog Test Cases.md` it changes (by ID) and the new cases it needs (steps, expected results). The build updates that document and `selftest.html` together. A bug the user reports gets a case that would have caught it.
 7. Self-test (GymLog, from v87): before every build report, start the `gymlog-repo` server (`C:\Projects\GymLog\.claude\launch.json`, port 8126) and open `http://localhost:8126/selftest.html?auto` in the browser pane. Every line must be green (grey "skipped" is allowed only for REAL on a server without the baseline); fix and run again otherwise. Never hand over a build with a red line. The build report and the `CHANGELOG.md` "how tested" text give the total line (for example `Self-test: 52 / 52 passed`). When a build changes something where iPhone Safari may differ (layout, scrolling, focus mode), the build report also asks the user for a phone run: open `https://hoplifter.github.io/gym-app/selftest.html` in Safari (never inside the GymLog app), tap Run all, report the total line.
+8. Program Builder (from 24 December 2026): steps 6 and 7 apply to the builder too, with its own files. Test cases: `private docs/Program Builder/Program Builder Test Cases.md` and `builder/selftest/cases.js`, updated together. Self-test: `http://localhost:8126/builder/selftest.html?auto` on the same server (about 10 seconds), before every build report; the total line goes into the report and `builder/PROJECT_SUMMARY.md`. While working on a feature, `?only=PHA,SUP` runs only those groups. Never turn a red line green by changing the expected result, unless the spec changed the behaviour. A change to GymLog's import, backup or `ref` fields also runs the builder's self-test (group XGL uses both apps).
 
 ## Version bump (whenever GymLog's `index.html` changes)
 - Bump `CACHE_NAME` in `sw.js` (e.g. `gym-app-cache-v63` to `v64`).
@@ -41,6 +43,7 @@ Rules for working on GymLog and the Program Builder. Claude Code follows these e
 
 ## Builder revision (whenever anything in `builder/` changes)
 - Increase `BUILDER_VERSION` in `builder/index.html` by one (e.g. `b1` to `b2`). It shows at the bottom of the builder, so the user can see which build is open.
+- A change to only the self-test (`builder/selftest.html`, `builder/selftest/`) needs no increase.
 - One increase per build the user tests, not per edit. Note the new revision in `builder/PROJECT_SUMMARY.md` and in the commit message.
 
 ## Build snapshots in OneDrive (archive)
@@ -54,7 +57,7 @@ Every publish gets one snapshot in `C:\Users\cjroy\OneDrive\Personal Projects\Gy
 ## Publishing to GitHub
 Only publish when the user says they are happy and asks for it. A request to publish covers that one push only.
 
-1. Confirm the version bump was done (if `index.html` changed), that the self-test passed on the final code (GymLog), and that `CHANGELOG.md`, the summaries and `ROADMAP.md` are up to date, including the status line with the snapshot name from `tools\snapshot.ps1 -Preview`.
+1. Confirm the version bump was done (if `index.html` changed), that the self-test passed on the final code (GymLog's for `index.html`, the builder's for `builder/`), and that `CHANGELOG.md`, the summaries and `ROADMAP.md` are up to date, including the status line with the snapshot name from `tools\snapshot.ps1 -Preview`.
 2. `git pull`, then `git status` and `git diff --stat`. Show the user a short summary of what is changing.
 3. Run `tools\snapshot.ps1` (see above).
 4. Commit with a clear message that includes the new cache version when it changed.

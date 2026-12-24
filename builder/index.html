@@ -458,7 +458,7 @@
    Pure functions: no drawing code here, so they are easy to test and reuse.
    ========================================================================== */
 
-var BUILDER_VERSION = 'b4';                 // the builder's revision: +1 with every change to builder/ (shown at the bottom)
+var BUILDER_VERSION = 'b5';                 // the builder's revision: +1 with every change to builder/ (shown at the bottom)
 var DRAFT_KEY = 'builder_draft_v1';        // Phase 1 draft: read once to move it into the library, never written or deleted
 var PROGRAMS_KEY = 'builder_programs_v2';   // the library: array of { id, name, modified, program }
 var OLD_PROGRAMS_KEY = 'builder_programs_v1'; // the library before phases (b3 and older): read once to convert it, then left alone as a safety copy
@@ -3627,7 +3627,7 @@ function weekNoteRow(ex, k, w, g, columns) {
   box.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); box.blur(); } });
   // Only the grid is drawn again, a moment later: a click that closed the box must still arrive.
   box.addEventListener('blur', function () {
-    if (g.note !== null) g.note = g.note.trim();
+    if (g.note !== null && g.note !== g.note.trim()) { g.note = g.note.trim(); changedQuietly(); }   // saved without the spaces
     if (openNote === ex.id + ':' + k + ':' + w) openNote = null;   // an empty box goes away at the next drawing
     setTimeout(function () {
       if (libraryOpen || document.getElementById('modal-overlay')) return;
@@ -4886,7 +4886,7 @@ function renderAthleteRows(p, sel) {
 // The left side: the templates, then the athletes with their programs. Each section has one "New" button.
 function renderLibraryList(sel) {
   var list = el('div', { className: 'lib-list' });
-  var templates = library.filter(function (e) { return e.kind === 'template'; }).sort(byNewest);
+  var templates = library.filter(function (e) { return e.kind === 'template'; }).sort(byName);
   list.appendChild(el('div', { className: 'lib-sect' }, [
     el('span', { text: 'Templates' }),
     el('span', { className: 'count', text: String(templates.length) }),
@@ -5208,6 +5208,9 @@ function isLinkedProgram(entry) {
 
 function byNewest(a, b) { return a.modified < b.modified ? 1 : a.modified > b.modified ? -1 : 0; }
 
+// By name, the way a person sorts: capitals do not matter, and "Block 2" comes before "Block 10".
+function byName(a, b) { return a.name.localeCompare(b.name, 'en', { numeric: true, sensitivity: 'base' }) || byNewest(a, b); }
+
 var athleteOpenState = {};   // athlete id -> true (expanded) or false (collapsed); not saved
 
 // By default only the athlete whose program was edited last is expanded.
@@ -5241,7 +5244,7 @@ function generateProgram(tplEntry, profile, name, extras) {
 
 // `opts`: { template: library entry } (from a template row) or { profile } (from an athlete block), or both.
 function openGenerateDialog(opts) {
-  var templates = library.filter(function (e) { return e.kind === 'template'; }).sort(byNewest);
+  var templates = library.filter(function (e) { return e.kind === 'template'; }).sort(byName);
   if (templates.length === 0 || profiles.length === 0) {
     showMessage('New program for an athlete',
       templates.length === 0 && profiles.length === 0 ? 'You need a template and an athlete first.' :

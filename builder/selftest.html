@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Program Builder Self-Test</title>
+<!--
+  Program Builder self-test. Every test case, with steps and expected results:
+  private docs/Program Builder/Program Builder Test Cases.md. The case IDs
+  match that document; change both together.
+
+  It loads builder/index.html into a frame and works it the way a coach does.
+  The builder itself has no test code: selftest/harness.js gives the frame a
+  stand-in for the browser's storage that lives in memory only, so the real
+  programs and athletes are never read or changed. Only fake data is used.
+
+  selftest/harness.js  the test environment (storage, files, checks, runner)
+  selftest/data.js     the fake programs, athlete and GymLog backup
+  selftest/cases.js    the test cases
+  ?auto starts the run on its own. ?only=PHA,SUP runs those groups only.
+  window.selftestResult holds the result.
+-->
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 16px; background: #0B0D0C; color: #E8ECE9; font: 15px/1.4 system-ui, -apple-system, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #8A948E; font-size: 13px; margin-bottom: 12px; }
+  .wrap { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+  .panel { flex: 1 1 360px; min-width: 300px; max-width: 680px; }
+  .controls { display: flex; gap: 8px; margin-bottom: 12px; }
+  button { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 10px; border: 1px solid #2A302C; background: #161A18; color: #E8ECE9; cursor: pointer; }
+  button.primary { background: #3DDC84; border-color: #3DDC84; color: #0B0D0C; font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  .total { font-weight: 600; font-size: 16px; margin: 8px 0 12px; min-height: 22px; }
+  .total.pass { color: #3DDC84; } .total.fail { color: #FF6B6B; }
+  .group { margin: 14px 0 4px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #8A948E; }
+  .row { display: grid; grid-template-columns: 22px 64px 1fr; gap: 6px; padding: 4px 0; border-bottom: 1px solid #1C211E; font-size: 14px; }
+  .row .st { text-align: center; }
+  .row .id { color: #8A948E; font-variant-numeric: tabular-nums; }
+  .row.pass .st { color: #3DDC84; } .row.fail .st { color: #FF6B6B; } .row.skip .st, .row.skip .t { color: #6B746F; }
+  .row.run .st { color: #FFB347; }
+  .err { grid-column: 3; color: #FF9B9B; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .label { font-size: 12px; color: #8A948E; margin-bottom: 4px; }
+  /* The builder gets a real 1440 x 900 window; only the picture of it is made smaller. */
+  .frame-box { flex: 0 0 auto; position: sticky; top: 16px; }
+  .scaled { width: 720px; height: 450px; overflow: hidden; border: 1px solid #2A302C; border-radius: 12px; }
+  iframe { width: 1440px; height: 900px; border: 0; background: #000; display: block; transform: scale(.5); transform-origin: 0 0; }
+</style>
+</head>
+<body>
+<h1>Program Builder Self-Test</h1>
+<div class="sub">Fake data only, in memory. Your real programs and athletes are never read or changed. <span id="appVersion"></span></div>
+<div class="wrap">
+  <div class="panel">
+    <div class="controls">
+      <button class="primary" id="runAll">Run all</button>
+      <button id="copy" disabled>Copy results</button>
+    </div>
+    <div class="total" id="total"></div>
+    <div id="results"></div>
+  </div>
+  <div class="frame-box">
+    <div class="label">Builder in the test environment (1440 × 900, shown at half size)</div>
+    <div class="scaled"><iframe id="app" title="Program Builder in the test environment"></iframe></div>
+  </div>
+</div>
+<script src="selftest/harness.js"></script>
+<script src="selftest/data.js"></script>
+<script src="selftest/cases.js"></script>
+<script>selftest.start();</script>
+</body>
+</html>
