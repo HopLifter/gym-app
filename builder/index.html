@@ -157,18 +157,6 @@
     text-transform: uppercase; letter-spacing: 0.05em;
     border-bottom: 1px solid var(--line);
   }
-  /* Week heading: the title on the left, the flag at the right. */
-  .th-in { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
-  .flag-btn {
-    display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: 0;
-    background: none; border: none; border-radius: var(--r1);
-    color: var(--text-dim); font-weight: 400; letter-spacing: 0; text-transform: none;
-  }
-  .flag-btn:hover:not(:disabled) { background: none; color: var(--text); }
-  .flag-name { font-size: var(--f-xs); font-weight: 600; }
-  .flag-btn.flag-deload, .menu-item.flag-deload { color: var(--warn); }
-  .flag-btn.flag-test, .menu-item.flag-test { color: var(--info); }
-  .flag-btn.flag-comp, .menu-item.flag-comp { color: var(--accent); }
   /* A small menu that opens below a button or a text box. */
   .menu {
     position: fixed; z-index: 150; min-width: 130px; display: flex; flex-direction: column; padding: var(--s1);
@@ -299,9 +287,6 @@
   .wk td { padding: 2px var(--s2) 2px 0; vertical-align: middle; white-space: nowrap; }
   .wk .k, .wk .kg { color: var(--text-dim); }
   .wk .kg { text-align: right; }
-  .wk .flag-deload { color: var(--warn); }
-  .wk .flag-test { color: var(--info); }
-  .wk .flag-comp { color: var(--accent); }
   .wk .note-btn { font-size: var(--f-xs); }
   .detail textarea.week-note { display: block; min-height: 28px; height: 28px; padding: var(--s1) var(--s2); resize: none; overflow: hidden; }
   .wk tr.note-row td { white-space: normal; padding-bottom: var(--s2); }
@@ -356,9 +341,6 @@
   .kv { display: grid; grid-template-columns: 112px 1fr; gap: var(--s1) var(--s2); }
   .kv .k { color: var(--text-dim); font-size: var(--f-xs); padding-top: 2px; }
   .kv .warn { color: var(--warn); }
-  .kv .flag-deload { color: var(--warn); }
-  .kv .flag-test { color: var(--info); }
-  .kv .flag-comp { color: var(--accent); }
   .lib-det-in.wide { max-width: none; }   /* a template or a program uses the full panel width */
   .phase-title { display: flex; align-items: baseline; gap: var(--s3); margin-top: var(--s6); }
   .phase-title b { font-size: var(--f-lg); }
@@ -375,9 +357,6 @@
     overflow: hidden; text-overflow: ellipsis; font-weight: 600;
   }
   .wo-table .ld { margin-left: var(--s1); color: var(--text-dim); }   /* the load, on the line of sets × reps */
-  .wo-table .flag-deload { color: var(--warn); }
-  .wo-table .flag-test { color: var(--info); }
-  .wo-table .flag-comp { color: var(--accent); }
   /* The athlete profile in the details panel. */
   .lib-det .pr > label { width: 112px; }
   .lib-det .pr input[type="text"] { width: 300px; }
@@ -458,7 +437,7 @@
    Pure functions: no drawing code here, so they are easy to test and reuse.
    ========================================================================== */
 
-var BUILDER_VERSION = 'b6';                 // the builder's revision: +1 with every change to builder/ (shown at the bottom)
+var BUILDER_VERSION = 'b7';                 // the builder's revision: +1 with every change to builder/ (shown at the bottom)
 var DRAFT_KEY = 'builder_draft_v1';        // Phase 1 draft: read once to move it into the library, never written or deleted
 var PROGRAMS_KEY = 'builder_programs_v2';   // the library: array of { id, name, modified, program }
 var OLD_PROGRAMS_KEY = 'builder_programs_v1'; // the library before phases (b3 and older): read once to convert it, then left alone as a safety copy
@@ -556,14 +535,12 @@ function newWorkout() {
 }
 
 // A phase: some weeks in a row that share the same workouts (multi-phase spec 3.1). It has its own
-// weeks, workouts per week, week flags and workouts. In the code, a "week index" always counts from
+// weeks, workouts per week and workouts. In the code, a "week index" always counts from
 // the first week of its phase; phaseStart() gives the number to add for a program week.
 function newPhase(name, weekCount, count) {
   var workouts = [];
   for (var i = 0; i < count; i++) workouts.push(newWorkout());
-  var flags = [];
-  for (var w = 0; w < weekCount; w++) flags.push(null);
-  return { id: makeId('ph'), name: name, weeks: weekCount, workoutsPerWeek: count, weekFlags: flags, workouts: workouts };
+  return { id: makeId('ph'), name: name, weeks: weekCount, workoutsPerWeek: count, workouts: workouts };
 }
 
 // A new empty program with one phase. `options` (all optional): name, weeks, workoutsPerWeek. There is no "block"
@@ -625,10 +602,6 @@ function isValidSnapshot(u) {
         && isNum(l.value) && l.value >= 0 && l.value <= 2000 && typeof l.extra === 'boolean';
     }));
 }
-
-// Week flags (Phase 2 spec 2.6): a label for a whole week. Deload only labels the week for now.
-var WEEK_FLAGS = ['deload', 'test', 'comp'];
-var WEEK_FLAG_LABELS = { deload: 'Deload', test: 'Test', comp: 'Competition' };
 
 /* --------------------------------------------------------------------------
    Validation. Anything that comes from outside (localStorage now, opened
@@ -705,9 +678,6 @@ function isValidPhase(ph) {
     && isWholeBetween(ph.weeks, 1, MAX_WEEKS)
     && isWholeBetween(ph.workoutsPerWeek, 1, MAX_WORKOUTS)
     && Array.isArray(ph.workouts) && ph.workouts.length === ph.workoutsPerWeek
-    // One flag per week: null, "deload", "test" or "comp". (migrateOldPatterns adds it to older files.)
-    && Array.isArray(ph.weekFlags) && ph.weekFlags.length === ph.weeks
-    && ph.weekFlags.every(function (f) { return f === null || WEEK_FLAGS.indexOf(f) >= 0; })
     && ph.workouts.every(function (w) {
       return !!w && typeof w === 'object'
         && typeof w.id === 'string' && /^wk_\d+$/.test(w.id)
@@ -751,17 +721,19 @@ function migrateProgram(p) {
   if (!p || typeof p !== 'object') return;
   if (p.version === 1 && p.phases === undefined) {
     migrateOldPatterns(p);
-    p.phases = [{ id: 'ph_1', name: 'Phase 1', weeks: p.weeks, workoutsPerWeek: p.workoutsPerWeek, weekFlags: p.weekFlags, workouts: p.workouts }];
+    p.phases = [{ id: 'ph_1', name: 'Phase 1', weeks: p.weeks, workoutsPerWeek: p.workoutsPerWeek, workouts: p.workouts }];
     delete p.weeks;
     delete p.workoutsPerWeek;
     delete p.weekFlags;
     delete p.workouts;
     p.version = 2;
   }
-  // Fields of one week, added with the phases.
   if (!Array.isArray(p.phases)) return;
   p.phases.forEach(function (ph) {
     if (!ph || !Array.isArray(ph.workouts)) return;
+    // Up to b6 a week could have a label (deload, test, competition). A deload is now its own phase.
+    delete ph.weekFlags;
+    // Fields of one week, added with the phases.
     ph.workouts.forEach(function (w) {
       if (!w || !Array.isArray(w.exercises)) return;
       w.exercises.forEach(function (e) {
@@ -792,11 +764,6 @@ function migrateOldPatterns(p) {
   // Added in Phase 2 step 4: older files were not generated for an athlete.
   if (p.source === undefined) p.source = null;
   if (p.profileUsed === undefined) p.profileUsed = null;
-  // Week flags were added in Phase 2 step 2: an older file has none, which means no week is flagged.
-  if (!Array.isArray(p.weekFlags) && isWholeBetween(p.weeks, 1, MAX_WEEKS)) {
-    p.weekFlags = [];
-    for (var f = 0; f < p.weeks; f++) p.weekFlags.push(null);
-  }
   p.workouts.forEach(function (w) {
     if (!w || !Array.isArray(w.exercises)) return;
     w.exercises.forEach(function (e) {
@@ -1471,18 +1438,11 @@ function copyPhase(ph, name) {
   return copy;
 }
 
-// The week (0-based) that a next phase starts from: the last one without a flag, because a deload
-// or test week is not a normal level to go on from. When every week has a flag: the last week.
-function lastNormalWeek(ph) {
-  for (var w = ph.weeks - 1; w >= 0; w--) if (ph.weekFlags[w] === null) return w;
-  return ph.weeks - 1;
-}
-
-// A new phase with the exercises of `source` that are done in its last normal week. The values of
+// A new phase with the exercises of `source` that are done in its last week. The values of
 // that week become the first week of the new phase, and the progressions count on from there.
-// Notes of one week and week flags are not copied.
+// Notes of one week are not copied.
 function phaseAfter(source, name, weekCount, count) {
-  var from = lastNormalWeek(source);
+  var from = source.weeks - 1;
   var ph = newPhase(name, weekCount, count);
   source.workouts.slice(0, count).forEach(function (workout, wi) {
     var target = ph.workouts[wi];
@@ -1745,38 +1705,49 @@ function confirmDeletePhase() {
   });
 }
 
-// Add phase: the new phase comes at the end. It starts with the exercises of the last phase, as an
-// exact copy of a phase, or empty (multi-phase spec 4.4).
+// Add phase: the new phase comes at the end. It starts with the exercises of a phase
+// (at the values of its last week), as an exact copy of a phase, or empty (multi-phase spec 4.4).
 function openAddPhaseDialog() {
   var last = program.phases[program.phases.length - 1];
   var room = weeksLeft();
   var state = { weeks: Math.min(4, room), workouts: last.workoutsPerWeek, maxWeeks: room };
-  var start = phaseHasExercises(last) ? 'last' : 'empty';
+  var start = phaseHasExercises(last) ? 'after' : 'empty';
   var name = phaseNameField('Phase ' + (program.phases.length + 1));
   var fits = program.phases.map(function (ph, i) { return i; }).filter(function (i) { return program.phases[i].weeks <= room; });
   var source = selectBox(fits.map(function (i) { return [String(i), program.phases[i].name]; }), fits.length ? String(fits[fits.length - 1]) : '');
   source.setAttribute('aria-label', 'Phase to copy');
+  // The phase to continue from: the last one, or an earlier one (after a deload: the phase before it).
+  var filled = program.phases.map(function (ph, i) { return i; }).filter(function (i) { return phaseHasExercises(program.phases[i]); });
+  var from = selectBox(filled.map(function (i) { return [String(i), program.phases[i].name]; }), filled.length ? String(filled[filled.length - 1]) : '');
+  from.setAttribute('aria-label', 'Continue from');
   var sizeBox = el('div');
   var copyBox = el('div');
 
   function drawStart() {
     sizeBox.textContent = '';
     copyBox.textContent = '';
-    if (start !== 'copy') { sizeBox.appendChild(sizeSteppers(state)); return; }
+    if (start !== 'copy') sizeBox.appendChild(sizeSteppers(state));
+    if (start === 'after') {
+      var index = Number(from.value);
+      copyBox.appendChild(formRow('Continue from', from));
+      copyBox.appendChild(el('div', { className: 'sub', text: 'Starts at the values of Week ' + (phaseStart(program, index) + program.phases[index].weeks) + '.' }));
+    }
+    if (start !== 'copy') return;
     var ph = program.phases[Number(source.value)];
     sizeBox.appendChild(el('div', { className: 'sub', text: plural(ph.weeks, 'week') + ' · ' + plural(ph.workoutsPerWeek, 'workout') + ' per week' }));
     copyBox.appendChild(formRow('Phase to copy', source));
   }
   source.addEventListener('change', drawStart);
+  from.addEventListener('change', function () {
+    state.workouts = program.phases[Number(from.value)].workoutsPerWeek;
+    drawStart();
+  });
 
   function choice(value, label, desc) {
     return radioOption('phase-start', value, label, desc, value === start, function () { start = value; drawStart(); });
   }
   var choices = [];
-  if (phaseHasExercises(last)) {
-    choices.push(choice('last', 'The exercises of ' + last.name,
-      'Starts at the values of Week ' + (phaseStart(program, program.phases.length - 1) + lastNormalWeek(last) + 1) + '.'));
-  }
+  if (filled.length > 0) choices.push(choice('after', 'The exercises of a phase', 'Goes on from its last week.'));
   if (fits.length > 0) choices.push(choice('copy', 'An exact copy of a phase', 'All its weeks, workouts and exercises.'));
   choices.push(choice('empty', 'Empty workouts', ''));
 
@@ -1786,7 +1757,7 @@ function openAddPhaseDialog() {
     closeModal();
     program.phases.push(
       start === 'copy' ? copyPhase(program.phases[Number(source.value)], text)
-      : start === 'last' ? phaseAfter(last, text, state.weeks, state.workouts)
+      : start === 'after' ? phaseAfter(program.phases[Number(from.value)], text, state.weeks, state.workouts)
       : newPhase(text, state.weeks, state.workouts));
     recalcKg(program);
     touchCurrent();
@@ -1931,9 +1902,6 @@ function applyPhaseSize(newWeeks, newWorkouts, blank) {
     }
     phase.workoutsPerWeek = newWorkouts;
     phase.weeks = newWeeks;
-    // One flag per week: new weeks start unflagged, removed weeks take their flags with them.
-    while (phase.weekFlags.length < newWeeks) phase.weekFlags.push(null);
-    phase.weekFlags.length = newWeeks;
     phase.workouts.forEach(function (w) {
       w.exercises.forEach(function (ex) {
         if (newWeeks > oldWeeks) {
@@ -1983,7 +1951,6 @@ var ICONS = {
   'arrow-down': 'M8 3v10M4 9l4 4 4-4',
   left: 'M10 3L5 8l5 5',
   more: 'M3 8h.01M8 8h.01M13 8h.01',
-  flag: 'M4 14V2.5M4 3h8l-2 3 2 3H4',
   reset: 'M3.5 6.5h6a3 3 0 0 1 0 6H7M3.5 6.5l3-3M3.5 6.5l3 3'
 };
 
@@ -2632,7 +2599,6 @@ function buildGymLogFile(prog) {
 
 // Adds the GymLog workouts of one phase to `workouts`. `start` is the number of weeks before it.
 function addPhaseWorkouts(prog, ph, start, workouts) {
-  var flagText = { deload: 'Deload week', test: 'Test week', comp: 'Competition week' };
   for (var week = 0; week < ph.weeks; week++) {
     ph.workouts.forEach(function (workout, wi) {
       if (workout.exercises.length === 0 || workoutRemovedInWeek(workout, week)) return;
@@ -2652,8 +2618,7 @@ function addPhaseWorkouts(prog, ph, start, workouts) {
         else slot.members.forEach(function (m) { addGroup(m.ex, m.k); });
       });
       if (exercises.length === 0) return;
-      var flag = ph.weekFlags[week];
-      var description = [workout.description.trim(), flag ? flagText[flag] : ''].filter(Boolean).join(' · ');
+      var description = workout.description.trim();
       var out = { label: prog.name + ' - Wk' + (start + week + 1) + ' D' + (wi + 1) };
       if (description !== '') out.description = description;
       if (prog.resultsId) out.ref = { program: prog.resultsId, week: week + 1, workout: workout.id };
@@ -3823,10 +3788,7 @@ function renderWeekTable(workout, ex, k) {
   head.push(el('th'), el('th'));   // "+ Note" and the reset arrow
   var body = el('tbody');
   ex.weeks.forEach(function (entry, w) {
-    var flag = phase.weekFlags[w];
-    var label = el('td', { className: 'k' }, [el('span', {
-      className: flag ? 'flag-' + flag : null, text: String(weekNo(w)), title: flag ? WEEK_FLAG_LABELS[flag] + ' week' : null
-    })]);
+    var label = el('td', { className: 'k', text: String(weekNo(w)) });
     var row = el('tr', null, [label]);
     var grp = entry.groups[k];
     if (w > 0 && (!entry.included || !groupOn(entry, k))) {
@@ -4043,32 +4005,6 @@ function workoutSlots(workout) {
     }
   });
   return slots;
-}
-
-// The flag control at the right of a week heading: a grey flag icon. Clicking it opens a small menu
-// (None, Deload, Test, Competition). A flagged week shows its flag name and icon in the flag's colour.
-function weekFlagButton(week) {
-  var current = phase.weekFlags[week];
-  var label = current ? WEEK_FLAG_LABELS[current] : 'None';
-  // A flagged week shows just its name (in the flag's colour); the grey flag icon is only for unflagged weeks.
-  var children = [current
-    ? el('span', { className: 'flag-name', text: label })
-    : icon('flag')];
-  var btn = el('button', {
-    className: 'flag-btn' + (current ? ' flag-' + current : ''),
-    title: 'Flag this week (now: ' + label + ')', 'aria-label': 'Flag for Week ' + weekNo(week) + ': ' + label,
-    'aria-haspopup': 'menu'
-  }, children);
-  btn.addEventListener('click', function () {
-    var items = [[null, 'None']].concat(WEEK_FLAGS.map(function (f) { return [f, WEEK_FLAG_LABELS[f]]; }));
-    openMenu(btn, items.map(function (item) {
-      return {
-        text: item[1], cls: item[0] ? 'flag-' + item[0] : '', on: item[0] === current,
-        onClick: function () { phase.weekFlags[week] = item[0]; changed(); }
-      };
-    }));
-  });
-  return btn;
 }
 
 /* ---- Menus: a small list of actions that opens below a button ---- */
@@ -4290,9 +4226,7 @@ function renderGrid() {
 
   var headRow = el('tr');
   for (var w = 0; w < phase.weeks; w++) {
-    headRow.appendChild(el('th', null, [
-      el('div', { className: 'th-in' }, [el('span', { text: 'Week ' + weekNo(w) }), weekFlagButton(w)])
-    ]));
+    headRow.appendChild(el('th', { text: 'Week ' + weekNo(w) }));
   }
 
   var body = el('tbody');
@@ -4518,13 +4452,8 @@ function addedExercises(workout, week) {
 
 function renderResultsGrid(grid) {
   var headRow = el('tr');
-  var flagText = { deload: 'Deload', test: 'Test', comp: 'Competition' };
   for (var w = 0; w < phase.weeks; w++) {
-    var f = phase.weekFlags[w];
-    headRow.appendChild(el('th', null, [el('div', { className: 'th-in' }, [
-      el('span', { text: 'Week ' + weekNo(w) }),
-      f ? el('span', { className: 'flag-name flag-' + f, text: flagText[f] }) : el('span')
-    ])]));
+    headRow.appendChild(el('th', { text: 'Week ' + weekNo(w) }));
   }
   var body = el('tbody');
   phase.workouts.forEach(function (workout, wi) {
@@ -4935,11 +4864,7 @@ function workoutRows(workout, weekCount) {
 // `start` is the number of program weeks before the phase `ph`.
 function workoutTable(ph, start, workout) {
   var head = [el('th', { text: 'Exercise' })];
-  ph.weekFlags.forEach(function (flag, w) {
-    var th = el('th', null, [el('span', { text: 'Week ' + (start + w + 1) })]);
-    if (flag) th.appendChild(el('span', { className: 'flag-' + flag, text: ' ' + (flag === 'comp' ? 'Comp' : WEEK_FLAG_LABELS[flag]) }));
-    head.push(th);
-  });
+  for (var w = 0; w < ph.weeks; w++) head.push(el('th', { text: 'Week ' + (start + w + 1) }));
   var body = el('tbody');
   workoutRows(workout, ph.weeks).forEach(function (row) {
     var tr = el('tr', { className: row.name ? 'first' : null }, [el('td', { text: row.name, title: row.name || null })]);
@@ -4993,14 +4918,6 @@ function renderEntryPanel(entry) {
 
   var count = allWorkouts(p).reduce(function (n, w) { return n + w.exercises.length; }, 0);
   var facts = [['Size', [el('span', { text: programSize(p, true) + ' · ' + plural(count, 'exercise') })]]];
-  var flags = [];
-  p.phases.reduce(function (list, ph) { return list.concat(ph.weekFlags); }, []).forEach(function (f, w) {
-    if (!f) return;
-    if (flags.length > 0) flags.push(el('span', { className: 'dim', text: ' · ' }));
-    flags.push(el('span', { className: 'flag-' + f, text: WEEK_FLAG_LABELS[f] }));
-    flags.push(el('span', { text: ' Week ' + (w + 1) }));
-  });
-  if (flags.length > 0) facts.push(['Week flags', flags]);
   facts.push(['Last change', [el('span', { text: formatDate(entry.modified) })]]);
   if (isTemplate) {
     var users = templateUsers(entry);

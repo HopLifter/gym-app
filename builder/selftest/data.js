@@ -16,7 +16,7 @@ const testData = (() => {
     };
   }
   const WK = (n, exercises, description = "") => ({ id: `wk_${n}`, description, exercises });
-  const PH = (n, name, weeks, workouts, flags) => ({ id: `ph_${n}`, name, weeks, workoutsPerWeek: workouts.length, weekFlags: flags || Array(weeks).fill(null), workouts });
+  const PH = (n, name, weeks, workouts) => ({ id: `ph_${n}`, name, weeks, workoutsPerWeek: workouts.length, workouts });
   const PROG = (name, phases, o = {}) => ({ format: "gym-program-builder", version: 2, name, source: null, profileUsed: null, phases, ...o });
   const ENTRY = (id, kind, program, o = {}) => ({ id: `lib_${id}`, name: program.name, kind, note: "", modified: MODIFIED, program, ...o });
   const weeksOf = (n, groups) => Array.from({ length: n }, () => copy(groups));
@@ -38,13 +38,13 @@ const testData = (() => {
       E(5, "Test Curl", weeksOf(3, [G({ sets: 6, reps: 12, load: 15, rest: 45 })]))
     ])])]);
   }
-  // "Phase Test": 3 weeks, + 5 kg per week, the last week a deload edited by hand.
+  // "Phase Test": 3 weeks, + 5 kg per week, the last week made lighter by hand.
   function phaseTest() {
     const squat = (load, note = null) => [G({ reps: 5, load, note })];
     return PROG("Phase Test", [PH(1, "Base", 3, [
-      WK(2, [E(3, "Test Squat", [squat(100), squat(105, "Belt on"), squat(60)], { patterns: [{ kind: "add", type: "kg", amount: 5 }], edited: [2] })], "Squat day"),
+      WK(2, [E(3, "Test Squat", [squat(100), squat(105, "Belt on"), squat(60, "Easy")], { patterns: [{ kind: "add", type: "kg", amount: 5 }], edited: [2] })], "Squat day"),
       WK(4, [E(5, "Test Row", weeksOf(3, [G({ load: 50 })]))])
-    ], [null, null, "deload"])]);
+    ])]);
   }
 
   const lift = (name, oneRm, trainingMax = null, base = "1rm") => ({ name, oneRm, trainingMax, base, updated: MODIFIED });
@@ -84,7 +84,7 @@ const testData = (() => {
         ], "Heavy"),
         WK(8, [E(9, "Test Curl", weeksOf(2, [G({ reps: 12, loadType: "rpe", load: 8, rest: 60 })]), { out: [1] })])
       ]),
-      PH(10, "Taper", 1, [WK(11, [E(12, "Test Squat", [[G({ sets: 2, reps: 3, loadType: "rir", load: 4, rest: 180 })]])], "Easy")], ["deload"])
+      PH(10, "Taper", 1, [WK(11, [E(12, "Test Squat", [[G({ sets: 2, reps: 3, loadType: "rir", load: 4, rest: 180 })]])], "Easy")])
     ], {
       resultsId: "bp_selftest01",
       source: { templateId: null, templateName: "Self-Test Template", profileId: "pf_testathlete", profileName: "Test Athlete", generatedOn: MODIFIED },
@@ -111,7 +111,7 @@ const testData = (() => {
           { name: "Test Squat", sets: 4, reps: 5, weight: 145, rest: 240, notes: "Top set · Belt on · Brace hard", ref: ex("ex_3") },
           bench(82.5), row, dip
         ] },
-        { label: "Self-Test Block - Wk3 D1", description: "Easy · Deload week", ref: ref(1, "wk_11"), exercises: [{ name: "Test Squat", sets: 2, reps: 3, rest: 180, notes: "RIR 4", ref: ex("ex_12") }] }
+        { label: "Self-Test Block - Wk3 D1", description: "Easy", ref: ref(1, "wk_11"), exercises: [{ name: "Test Squat", sets: 2, reps: 3, rest: 180, notes: "RIR 4", ref: ex("ex_12") }] }
       ]
     };
   }
@@ -157,6 +157,14 @@ const testData = (() => {
       ], "Old day")]
     };
   }
+  // A program as Builder b6 saved it, with labels on three of its weeks.
+  function b6Program() {
+    const p = copy(phaseTest());
+    p.name = "Labelled Block";
+    p.phases[0].weekFlags = [null, "test", "deload"];
+    p.phases.push({ ...PH(6, "Meet", 1, [WK(7, [E(8, "Test Squat", [[G({ sets: 1, reps: 1, load: 110 })]])])]), weekFlags: ["comp"] });
+    return p;
+  }
   function b3ForGymLog() {
     const ex = (exercise) => ({ exercise, group: 0 });
     const day = (week, weight, description) => ({
@@ -166,7 +174,7 @@ const testData = (() => {
         { name: "Test Row", sets: 3, reps: 10, weight: 50, rest: 90, superset: "A", ref: ex("ex_4") }
       ]
     });
-    return { program: { name: "Old Block" }, workouts: [day(1, 160, "Old day"), day(2, 120, "Old day · Deload week")] };
+    return { program: { name: "Old Block" }, workouts: [day(1, 160, "Old day"), day(2, 120, "Old day")] };
   }
   // The oldest program files: a block number, one pattern, rest and superset per exercise, no coaching fields.
   function firstProgram() {
@@ -178,5 +186,5 @@ const testData = (() => {
     };
   }
 
-  return { copy, MODIFIED, G, E, WK, PH, PROG, ENTRY, LIST, editTest, pairTest, phaseTest, athlete, percentTest, block, blockForGymLog, gymlogBackup, b3Program, b3ForGymLog, firstProgram };
+  return { copy, MODIFIED, G, E, WK, PH, PROG, ENTRY, LIST, editTest, pairTest, phaseTest, athlete, percentTest, block, blockForGymLog, gymlogBackup, b3Program, b3ForGymLog, b6Program, firstProgram };
 })();

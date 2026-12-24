@@ -27,7 +27,7 @@
     const label = $(".ex-label", l);
     return (label ? textOf(label) + " " : "") + textOf($(".ex-scheme", l)) + " | " + textOf($(".ex-load", l));
   }).join(" / ") + ($(".ex-edited", b) ? " (edited)" : ""));
-  const weekHeads = () => $$("#grid thead th").map(th => textOf($(".th-in span", th)));
+  const weekHeads = () => $$("#grid thead th").map(textOf);
   const tabs = () => $$("#phases .phase-tab").map(t => textOf($("b", t)) + ": " + textOf($("span", t)));
 
   // ---------- Finding the way around ----------
@@ -374,19 +374,16 @@
     expect(a.id !== b.id, "The copy has its own id");
     eq({ ...b, id: "" }, { ...a, id: "" }, "The copy's settings");
   });
-  tc("EDT-14", "Texts and week flags are kept", async () => {
+  tc("EDT-14", "Texts are kept", async () => {
     await type($("#name-input"), "New name", "the program name");
     await type("Description for Workout 2", "Back day");
     await panel("Test Row");
     await type("Notes for Test Row", "Slow down");
-    await menu("Flag for Week 4: None", "Deload");
-    await menu("Flag for Week 3: None", "Competition");
     const before = copy(open());
-    eq([before.name, before.phases[0].workouts[1].description, ex("Test Row").notes, before.phases[0].weekFlags], ["New name", "Back day", "Slow down", [null, null, "comp", "deload"]], "Saved");
+    eq([before.name, before.phases[0].workouts[1].description, ex("Test Row").notes], ["New name", "Back day", "Slow down"], "Saved");
     await reload();
     await edit("New name");
     eq(open(), before, "The program after a reload");
-    expect(byLabel("Flag for Week 4: Deload"), "The flag shows");
   });
   tc("EDT-15", "Text that looks like HTML is shown as text", async () => {
     const evil = '<img src=x onerror="window.hacked=1"><b>x</b>';
@@ -569,13 +566,13 @@
   }
   const allIds = () => open().phases.flatMap(p => [p.id, ...p.workouts.flatMap(w => [w.id, ...w.exercises.map(e => e.id)])]);
   const uniqueIds = () => eq(new Set(allIds()).size, allIds().length, "Every id is used once");
-  tc("PHA-01", "A new phase goes on from the last normal week", async () => {
-    await addPhase("Build", "The exercises of Base");
+  tc("PHA-01", "A new phase goes on from the last week of the last phase", async () => {
+    await addPhase("Build", "The exercises of a phase");
     eq(tabs(), ["Base: Weeks 1–3 · 2 workouts per week", "Build: Weeks 4–7 · 2 workouts per week"], "Phase tabs");
     eq(weekHeads(), ["Week 4", "Week 5", "Week 6", "Week 7"], "Week headings run on");
-    eq([values("Test Squat", "load"), edited("Test Squat")], [[105, 110, 115, 120], Array(4).fill(false)], "From Week 2 (105 kg), not from the deload");
-    eq([phase().weekFlags, phase().workouts[0].description], [[null, null, null, null], "Squat day"], "No flags; the description comes along");
-    eq(values("Test Squat", "note"), Array(4).fill(null), "The note of Week 2 belongs to that week only");
+    eq([values("Test Squat", "load"), edited("Test Squat")], [[60, 65, 70, 75], Array(4).fill(false)], "From Week 3 (60 kg)");
+    eq(phase().workouts[0].description, "Squat day", "The description comes along");
+    eq(values("Test Squat", "note"), Array(4).fill(null), "The note of Week 3 belongs to that week only");
     uniqueIds();
     eq(open().phases[0], T.phaseTest().phases[0], "The first phase is not changed");
   });
@@ -623,7 +620,7 @@
     await stepper("Weeks", 1);
     await radio("Extend existing");
     await click("Save");
-    eq([values("Test Squat", "load"), phase().weekFlags], [[100, 105, 60, 115], [null, null, "deload", null]], "Week 4 follows the progression, not the deload");
+    eq(values("Test Squat", "load"), [100, 105, 60, 115], "Week 4 follows the progression, not the edited Week 3");
     await phaseMenu("Edit phase…");
     await stepper("Weeks", 1);
     await radio("Leave the new weeks blank");
@@ -645,7 +642,7 @@
     await stepper("Workouts / week", -1);
     await click("Save");
     await click("Remove");
-    eq([phase().weeks, phase().weekFlags, phase().workouts.length, values("Test Squat", "load")], [2, [null, null], 1, [100, 105]], "After Remove");
+    eq([phase().weeks, phase().workouts.length, values("Test Squat", "load")], [2, 1, [100, 105]], "After Remove");
   });
   tc("PHA-08", "At most 52 weeks", async () => {
     await addPhase("Long", "Empty workouts", async () => {
@@ -662,12 +659,41 @@
     await click($("#phases .icon-btn"));
     expect($$("#menu .menu-item").find(b => textOf(b) === "Delete…").disabled, "The only phase can not be deleted");
     W().closeMenu();
-    await addPhase("Second", "The exercises of Base");
+    await addPhase("Second", "The exercises of a phase");
     await tab("Base");
     await phaseMenu("Delete…");
     dialog('Delete the phase "Base"?');
     await click("Delete");
     eq(tabs(), ["Second: Weeks 1–4 · 2 workouts per week"], "The other phase now starts at Week 1");
+  });
+  tc("PHA-10", "Continue from an earlier phase, after a deload", async () => {
+    await addPhase("Volume", "The exercises of a phase");
+    await addPhase("Deload", "The exercises of a phase", async () => { await stepper("Weeks", -3); await stepper("Workouts / week", -1); });
+    await panel("Test Squat");
+    await load(8, "40");
+    const earlier = copy(open().phases);
+    await addPhase("Strength", "The exercises of a phase", async () => {
+      const list = byLabel("Continue from", modal());
+      eq([Array.from(list.options).map(textOf), textOf(list.selectedOptions[0])], [["Base", "Volume", "Deload"], "Deload"], "Every phase, the last one chosen");
+      expect(textOf(modal()).includes("Starts at the values of Week 8."), "The week of the deload");
+      await choose(list, "1");
+      expect(textOf(modal()).includes("Starts at the values of Week 7."), "The last week of Volume");
+      await radio("Empty workouts");
+      expect(!byLabel("Continue from", modal()), "No list for empty workouts");
+      await radio("The exercises of a phase");
+      expect(textOf(modal()).includes("Starts at the values of Week 7."), "The choice is kept");
+    });
+    eq(tabs().slice(2), ["Deload: Week 8 · 1 workout", "Strength: Weeks 9–12 · 2 workouts per week"], "Workouts per week come from Volume, not from the deload");
+    eq(values("Test Squat", "load"), [75, 80, 85, 90], "From the 75 kg of Volume, not the 40 kg of the deload");
+    eq(open().phases.slice(0, 3), earlier, "The earlier phases are not changed");
+    uniqueIds();
+  });
+  tc("PHA-11", "Continue from an earlier phase when the last one is empty", async () => {
+    await addPhase("Blank", "Empty workouts");
+    await addPhase("Next", "The exercises of a phase", () => {
+      eq(Array.from(byLabel("Continue from", modal()).options).map(textOf), ["Base"], "Only phases with exercises");
+    });
+    eq(values("Test Squat", "load"), [60, 65, 70, 75], "From Base");
   });
 
   // =====================================================================
@@ -931,7 +957,7 @@
   const oldLibrary = () => [T.ENTRY("old1", "program", T.b3Program())];
   function checkOldBlock(p) {
     eq([p.version, p.weeks, p.workouts, p.phases.length], [2, undefined, undefined, 1], "Version 2, one phase");
-    eq([p.phases[0].name, p.phases[0].weeks, p.phases[0].workoutsPerWeek, p.phases[0].weekFlags], ["Phase 1", 2, 1, [null, "deload"]], "The phase");
+    eq([p.phases[0].name, p.phases[0].weeks, p.phases[0].workoutsPerWeek, "weekFlags" in p.phases[0]], ["Phase 1", 2, 1, false], "The phase, without week labels");
     eq(JSON.parse(JSON.stringify(W().buildGymLogFile(p))), T.b3ForGymLog(), "The file for GymLog");
   }
   tc("MIG-01", "A library saved by b3", async () => {
@@ -975,6 +1001,23 @@
     await openBuilder({ [PROGRAMS]: "{broken", [PROFILES]: "nonsense", [RESULTS]: "[", builder_open_v1: "?" });
     expect(screenText().includes("No templates yet"), "Unreadable storage: the builder still starts");
     await openBuilder();   // the checks after the case can not read broken storage
+  });
+  tc("MIG-06", "Week labels of b6 are dropped, everything else stays", async () => {
+    const old = T.b6Program();
+    const now = T.b6Program();
+    now.phases.forEach(p => { delete p.weekFlags; });
+    await openBuilder(seed([template(old)]));
+    await edit("Labelled Block");
+    eq(copy(W().program), now, "Opened from the library");
+    await type($("#name-input"), "Labelled Block 2", "the program name");
+    eq(open(), { ...now, name: "Labelled Block 2" }, "Saved with the next change");
+    await toLibrary();
+    await restore({ format: "gym-builder-library", version: 2, exportedOn: T.MODIFIED, programs: [template(old)], templates: [], profiles: [], versions: [], exerciseList: [] }, "Replace everything");
+    await click("Replace");
+    eq(prog("Labelled Block"), now, "From a backup");
+    await importMenu("Import program file", old);
+    await waitFor(() => library().length === 2, "the imported program");
+    eq(library().map(e => e.program.phases), [now.phases, now.phases], "From a program file");
   });
 
   // =====================================================================
@@ -1269,7 +1312,9 @@
   tc("RNP-01", "Import the program, use it for an athlete, export it", async () => {
     await importMenu("Import program file", realProgram);
     await waitFor(() => library().length === 1, "the imported program");
-    eq(library()[0].program, JSON.parse(realProgram), "The program in the library");
+    const file = JSON.parse(realProgram);
+    file.phases.forEach(ph => { delete ph.weekFlags; });   // files made up to b6 can have week labels
+    eq(library()[0].program, file, "The program in the library");
     await select(realName);
     await click(button("Use for athlete"), "Use for athlete");
     for (const box of $$("input", modal()).filter(b => /^Max in kg for /.test(b.getAttribute("aria-label")))) await type(box, "200", "a max");

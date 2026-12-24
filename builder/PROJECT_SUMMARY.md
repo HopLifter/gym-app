@@ -14,6 +14,8 @@ Spec: `private docs/Program Builder/specs/Feature Spec 2.1 Program Builder Phase
 **Send to phone (18 November 2026):** a QR code carries the GymLog import file to the phone inside a link to `phone.html`. See "Send to phone" at the end of this file.
 
 ## Current status (15 November 2026): read this first
+**Week labels are gone (b7, 25 December 2026).** No `weekFlags`, no flag button. See "Week labels removed (b7)" at the end of this file: it wins over anything below about week flags, `lastNormalWeek` or deload scaling.
+
 **Multi-phase programs (b4, published 23 December 2026, awaiting the user's test).** A program is now a list of phases, and Copy AI prompt is gone. See "Multi-phase programs (b4)" at the end of this file: it wins over anything below about `program.weeks`, `program.workouts`, the 12-week limit, the storage key, `Weeks and workouts…` and the AI prompt.
 
 Phase 1 (core builder) and Phase 2 steps 1 to 4 are built, tested by the user and committed. A UI/UX overhaul followed on 15 November 2026 (stops 1 to 5 and a new Library; see "UI overhaul" at the end of this file). Stop 6 of the overhaul (code cleanup) is built and published (commit 896ff83). Spec for Phase 2: `private docs/Program Builder/specs/Feature Spec 2.1 Program Builder Phase 2.md`. The sections further down are a dated log; the LATEST section on a topic wins, and the code wins over both.
@@ -22,14 +24,14 @@ Phase 1 (core builder) and Phase 2 steps 1 to 4 are built, tested by the user an
 |---|---|
 | 1 Library, Export/Import everything | Done |
 | UI cleanup (flat grid, workout bands, aligned weeks, settings panel) | Done |
-| 2 Coaching fields, RIR load type, week flags | Done |
+| 2 Coaching fields, RIR load type (week flags: built, removed in b7) | Done |
 | 3 Athlete profiles (3.1 reference lift was built and dropped by the user) | Done |
 | 4 Templates, Generate for an athlete, Export for GymLog | Done |
-| 5 Progression tools (ramp, per-week table, deload scaling, back-offs, wave, rep range) | Not built |
+| 5 Progression tools (ramp, per-week table, back-offs, wave, rep range; deload scaling dropped in b7) | Not built |
 | 6 Duplication and versions | Not built |
 | 7 Metrics charts | Not built |
 
-**Screens.** Library (opens first): a list on the left (Templates, then Athletes with the programs made for them) and a details panel on the right for the selected item. One click selects, a double click on a template or program opens the editor. The panel of a template or program shows facts, the Week 1 workouts and the actions; the panel of an athlete is the profile, edited in place (there is no separate athlete page). Top bar: `Import` (menu: Import program file, Import exercise list, Restore backup), `Send file to phone` and `Back up everything`; Last backup and the storage meter are pinned at the bottom. Editor: header (`‹ Library`, name, one line of facts, an amber "Last backup" reminder when the backup is old, one primary button (`Export for GymLog`, or `Use for athlete` on a template), and a `⋯` menu: Export program file, Save as template, Back up everything), the program grid (a band per workout, week columns 200 to 260 px, a flag per week, an `Add exercise…` search box at the foot of each workout), and the exercise settings panel on the right. The panel is the only place to change an exercise. The only dialogs left for an exercise are the superset picker and confirmations.
+**Screens.** Library (opens first): a list on the left (Templates, then Athletes with the programs made for them) and a details panel on the right for the selected item. One click selects, a double click on a template or program opens the editor. The panel of a template or program shows facts, the Week 1 workouts and the actions; the panel of an athlete is the profile, edited in place (there is no separate athlete page). Top bar: `Import` (menu: Import program file, Import exercise list, Restore backup), `Send file to phone` and `Back up everything`; Last backup and the storage meter are pinned at the bottom. Editor: header (`‹ Library`, name, one line of facts, an amber "Last backup" reminder when the backup is old, one primary button (`Export for GymLog`, or `Use for athlete` on a template), and a `⋯` menu: Export program file, Save as template, Back up everything), the program grid (a band per workout, week columns 200 to 260 px, an `Add exercise…` search box at the foot of each workout), and the exercise settings panel on the right. The panel is the only place to change an exercise. The only dialogs left for an exercise are the superset picker and confirmations.
 
 **Storage (browser localStorage, keys start with `builder_`).** `builder_programs_v2` (since b4; `builder_programs_v1` is only read once to convert it, then left alone as a safety copy) (library entries `{ id, name, kind: program|template, note, modified, program }`), `builder_profiles_v1` (athlete profiles), `builder_open_v1`, `builder_exercise_list_v1`, `builder_lastexport_v1`. `builder_draft_v1` is only read once (old single draft). `builder_detail_height_v1` is obsolete. The backup is `Back up everything` (one JSON file with programs, templates, athletes and the Exercise List; `Restore backup` reads it).
 
@@ -406,7 +408,7 @@ Spec `private docs/Program Builder/specs/Feature Spec 2.1 Program Builder Multi-
 - **Real data is safe:** the page adds one line to its own copy of `index.html`, which replaces the browser's storage with a stand-in in memory. Without the stand-in the builder does not start. `index.html` holds no test code and did not change for it.
 - **What the cases rely on:** button texts, `aria-label`s, a few class names, and global function names (`startUp`, `cleanLibraryEntry`, `idsAreUnique`, `cleanProfile`, `buildGymLogFile`, `parseProgramFile`, `packForLink`, `openFromLibrary`, `openPhase`). Renaming one means updating the self-test.
 - **Local only:** group RLB opens the user's real library from `/__builder-library.json` (`private/TestData/serve-test.ps1`). It is skipped on the live site. So is group RNP, which takes the newest real program (`private/docs/Programs`) and the newest phone backup through both apps.
-- **Result:** b4 90 / 91 (red: EDT-18, a real bug, fixed in b5). b5 92 / 92; 97 / 97 with RES-06 and RNP (24 December 2026). b6 98 / 98.
+- **Result:** b4 90 / 91 (red: EDT-18, a real bug, fixed in b5). b5 92 / 92; 97 / 97 with RES-06 and RNP (24 December 2026). b6 98 / 98. b7 101 / 101.
 
 ## Small fixes (b5, 24 December 2026, published 24 December 2026, snapshot `2026-12-24 v87 b5`)
 - Templates are sorted by name (`byName`: capitals do not matter, Block 2 before Block 10) in the Library and in "New program for an athlete", which now starts on the first name instead of the newest template. Programs under an athlete stay newest first. Asked by the user.
@@ -416,3 +418,11 @@ Spec `private docs/Program Builder/specs/Feature Spec 2.1 Program Builder Multi-
 ## 0 kg in the results (b6, published 24 December 2026, snapshot `2026-12-24 v87 b6`)
 - Show results compared a planned weight of 0 kg with an empty weight, so such an exercise got a Start row as if the weight was changed. `rxValues` now treats 0 as no weight (`resKg`), as the rest of the results code does. Rx shows a dash. Only the display changed, not the data or the export. Found by running the real Block 3 through both apps.
 - Self-test: 98 / 98 passed (new: RES-06, RES-07, RNP-01 to RNP-04).
+
+## Week labels removed (b7, published 25 December 2026, snapshot `2026-12-25 v87 b7`)
+- **Why.** The user found Deload, Test and Competition too much: the phase name already says it. A deload is now its own phase.
+- **Data:** a phase has no `weekFlags` any more. `migrateProgram` deletes the field from every program that is opened (library, backup, program file); the program file stays version 2. The saved library loses the field with the next change that is saved. Builder b6 and older refuse a file without `weekFlags`.
+- **Removed:** the flag button and its menu, the label in the week headings (editor, results, Library tables), the "Week flags" line in the Library panel, and ` · Deload week` (and the others) in the exported workout description.
+- **Add phase:** the first choice is "The exercises of a phase" with a list `Continue from` (only phases with exercises; the last one is chosen). `phaseAfter` takes the values of the last week of that phase, and the dialog names the week. Another choice in the list also sets the workouts per week to those of that phase. When the last phase is empty, the dialog still starts on "Empty workouts".
+- **Dropped with it:** the planned deload scaling (Phase 2 spec 5.3). Idea for later: a start choice "As a deload of [phase]" in Add phase.
+- Self-test: 101 / 101 passed (new: PHA-10, PHA-11, MIG-06; changed: EDT-14, PHA-01, PHA-06, PHA-07, EXP-01, MIG-01, MIG-02, RNP-01). The dialog and the grid were checked by screenshot with the real Block 3.
