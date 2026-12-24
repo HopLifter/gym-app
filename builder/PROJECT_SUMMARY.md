@@ -405,10 +405,14 @@ Spec `private docs/Program Builder/specs/Feature Spec 2.1 Program Builder Multi-
 - **Files:** `selftest/harness.js` (test environment, clicking and typing, always-on checks), `selftest/data.js` (invented data), `selftest/cases.js` (the cases).
 - **Real data is safe:** the page adds one line to its own copy of `index.html`, which replaces the browser's storage with a stand-in in memory. Without the stand-in the builder does not start. `index.html` holds no test code and did not change for it.
 - **What the cases rely on:** button texts, `aria-label`s, a few class names, and global function names (`startUp`, `cleanLibraryEntry`, `idsAreUnique`, `cleanProfile`, `buildGymLogFile`, `parseProgramFile`, `packForLink`, `openFromLibrary`, `openPhase`). Renaming one means updating the self-test.
-- **Local only:** group RLB opens the user's real library from `/__builder-library.json` (`private/TestData/serve-test.ps1`). It is skipped on the live site.
-- **Result:** b4 90 / 91 (red: EDT-18, a real bug, fixed in b5). b5 92 / 92.
+- **Local only:** group RLB opens the user's real library from `/__builder-library.json` (`private/TestData/serve-test.ps1`). It is skipped on the live site. So is group RNP, which takes the newest real program (`private/docs/Programs`) and the newest phone backup through both apps.
+- **Result:** b4 90 / 91 (red: EDT-18, a real bug, fixed in b5). b5 92 / 92; 97 / 97 with RES-06 and RNP (24 December 2026). b6 98 / 98.
 
 ## Small fixes (b5, 24 December 2026, published 24 December 2026, snapshot `2026-12-24 v87 b5`)
 - Templates are sorted by name (`byName`: capitals do not matter, Block 2 before Block 10) in the Library and in "New program for an athlete", which now starts on the first name instead of the newest template. Programs under an athlete stay newest first. Asked by the user.
 - Spaces around a week note were removed on screen but stayed in the saved data (and in the GymLog export after a reload) until the next change. The `blur` handler in `weekNoteRow` now saves again when it removed spaces. Found by the self-test (EDT-18).
 - Self-test: 92 / 92 passed (new: LIB-07).
+
+## 0 kg in the results (b6, published 24 December 2026, snapshot `2026-12-24 v87 b6`)
+- Show results compared a planned weight of 0 kg with an empty weight, so such an exercise got a Start row as if the weight was changed. `rxValues` now treats 0 as no weight (`resKg`), as the rest of the results code does. Rx shows a dash. Only the display changed, not the data or the export. Found by running the real Block 3 through both apps.
+- Self-test: 98 / 98 passed (new: RES-06, RES-07, RNP-01 to RNP-04).

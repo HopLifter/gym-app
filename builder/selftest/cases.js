@@ -1040,6 +1040,27 @@
     eq(weekHeads(), ["Week 4"], "The taper is now Week 4");
     eq(rowsOf(resultRows("Test Squat", 1)), ["Rx|2 × 3|–||", "Done|2 × 3|130||"], "Its result is still there");
   });
+  tc("RES-06", "The program is edited after its export", async () => {
+    await importResults();
+    await edit("Self-Test Block");
+    await panel("Test Squat");
+    await load(1, "75", "%");
+    await panel("Test Dip");
+    await click(button("Delete exercise", $("#detail")), "Delete exercise");
+    await click("Delete");
+    await click($("#header .switch-btn"), "Show results");
+    eq(rowsOf(resultRows("Test Squat", 1)).slice(0, 3), ["Rx|4 × 5|150||75%", "Start|4 × 5|142.5||", "Done|4 × 5|142.5||"], "Rx shows the program as it is now; Start and Done stay");
+    const added = $$("#grid .ex").filter(b => /Added on the day/.test(textOf(b))).map(textOf).join(" ");
+    expect(added.includes("Test Dip") && added.includes("Test Plank"), "The deleted exercise shows as added on the day");
+  });
+  tc("RES-07", "A planned weight of 0 kg is the same as no weight", async () => {
+    await importResults();
+    await edit("Self-Test Block");
+    await panel("Test Dip");
+    await load(1, "0");
+    await click($("#header .switch-btn"), "Show results");
+    eq(rowsOf(resultRows("Test Dip", 1)), ["Rx|2 × 12|–||", "Done|2 × 12|–||"], "Test Dip: no Start row");
+  });
   tc("RES-05", "Clear results", async () => {
     await importResults();
     await showResults();
@@ -1116,6 +1137,28 @@
   // =====================================================================
   let exported = null, gymlogFile = null, builderStore = null;
   const gym = (name) => JSON.parse(localStorage.getItem(`gymtest_${name}`) || "null");
+  // Does the workout on GymLog's Today screen, every set as planned, and finishes it.
+  async function doTodaysWorkout() {
+    const before = gym("history_v1").length;
+    await click($("#bottomNavToday"), "Today");
+    await click($("#setDoneBtn"), "Start Workout");
+    await waitFor(() => visible($("#focusScreen")), "focus mode");
+    for (let i = 0; i < 200 && textOf($("#focusBtn")) !== "Finish Workout"; i++) { await click($("#focusBtn"), "the set button"); await sleep(10); }
+    await click($("#focusBtn"), "Finish Workout");
+    await waitFor(() => visible($("#confirmDangerBtn")), "the Finish Workout dialog");
+    await click($("#confirmDangerBtn"), "Finish Workout");
+    await waitFor(() => gym("history_v1").length === before + 1, "the workout in GymLog's History");
+  }
+  // Settings > Back Up All Data; returns the text of the file.
+  async function gymBackup() {
+    const w = W();
+    let text = null;
+    w.URL.createObjectURL = (blob) => { blob.text().then(t => { text = t; }); return "about:blank#selftest"; };
+    w.HTMLAnchorElement.prototype.click = function () {};
+    await click($("#bottomNavSettings"), "Settings");
+    await click(await waitFor(() => $("#settingsExportAllDataBtn"), "Back Up All Data"), "Back Up All Data");
+    return waitFor(() => text, "GymLog's backup file");
+  }
   group("XGL", "Together with GymLog", async () => {
     await openBuilder(blockSeed());
     await edit("Self-Test Block");
@@ -1147,20 +1190,9 @@
     expect(bench.supersetId === rowEx.supersetId, "Test Bench and Test Row are one superset in GymLog");
   });
   tc("XGL-02", "A workout done in GymLog comes back as a result", async () => {
-    await click($("#bottomNavToday"), "Today");
-    await click($("#setDoneBtn"), "Start Workout");
-    await waitFor(() => visible($("#focusScreen")), "focus mode");
-    for (let i = 0; i < 60 && textOf($("#focusBtn")) !== "Finish Workout"; i++) { await click($("#focusBtn"), "the set button"); await sleep(30); }
-    await click($("#focusBtn"), "Finish Workout");
-    await waitFor(() => visible($("#confirmDangerBtn")), "the Finish Workout dialog");
-    await click($("#confirmDangerBtn"), "Finish Workout");
-    await waitFor(() => (gym("history_v1") || []).length === 1, "the workout in GymLog's History");
-    const w = W();
-    w.URL.createObjectURL = (blob) => { blob.text().then(t => { gymlogFile = t; }); return "about:blank#selftest"; };
-    w.HTMLAnchorElement.prototype.click = function () {};
-    await click($("#bottomNavSettings"), "Settings");
-    await click(await waitFor(() => $("#settingsExportAllDataBtn"), "Back Up All Data"), "Back Up All Data");
-    await waitFor(() => gymlogFile, "GymLog's backup file");
+    await doTodaysWorkout();
+    eq(gym("history_v1").length, 1, "Workouts in GymLog's History");
+    gymlogFile = await gymBackup();
 
     await openBuilder(Object.fromEntries(builderStore));
     expect((await importResults(gymlogFile)).includes('Results added: 1 workout for "Self-Test Block".'), "The builder finds the workout");
@@ -1209,5 +1241,116 @@
         Object.values(by).forEach(ks => expect(ks.length === 2 && ks[1] === ks[0] + 1, `${where}, ${wo.label}: a superset is two exercises next to each other`));
       });
     });
+  });
+
+  // =====================================================================
+  // RNP: the newest real program, through both apps (local only, cases run in order)
+  // =====================================================================
+  let realProgram = null, phoneBackup = null, realFile = null, realStore = null, realName = "";
+  async function localFile(name) {
+    let res = null;
+    try { res = await fetch(`/${name}?run=${Date.now()}`, { cache: "no-store" }); } catch (e) { /* not here */ }
+    if (!res || !res.ok) throw new Skip(`No /${name} here (only the local test server has it)`);
+    return res.text();
+  }
+  async function openGymLog() {
+    await openPage(`../index.html?selftest&run=${Date.now()}`, 402);
+    if (!$("#bottomNav")) throw new Skip("GymLog (../index.html) is not here");
+    expect(W().GYMLOG_TEST_MODE === true, "GymLog runs in its test mode");
+    await sleep(150);
+  }
+  const gymQueue = () => gym("queue_v1").sort((a, b) => a.order - b.order);
+  group("RNP", "The newest real program, through both apps (local only)", async () => {
+    realProgram = await localFile("__new-program.json");
+    phoneBackup = await localFile("__phone-backup.json");
+    realName = JSON.parse(realProgram).name;
+    await openBuilder(seed([], { [PROFILES]: [T.athlete()] }));
+  });
+  tc("RNP-01", "Import the program, use it for an athlete, export it", async () => {
+    await importMenu("Import program file", realProgram);
+    await waitFor(() => library().length === 1, "the imported program");
+    eq(library()[0].program, JSON.parse(realProgram), "The program in the library");
+    await select(realName);
+    await click(button("Use for athlete"), "Use for athlete");
+    for (const box of $$("input", modal()).filter(b => /^Max in kg for /.test(b.getAttribute("aria-label")))) await type(box, "200", "a max");
+    await click("Create program");
+    realName = `${realName} - Test Athlete`;
+    const p = prog(realName);
+    p.phases.forEach((ph, i) => { W().openPhase(i); checkScreen(`RNP-01 phase ${i + 1}`); });
+    await startExport();
+    expect(textOf($("h2", modal())) !== "Can't export yet", "Every percentage load has a kg value");
+    await click(button("Download file", modal()) ? "Download file" : "Export anyway");
+    realFile = (await download()).text;
+    const weeks = new Set(JSON.parse(realFile).workouts.map(w => w.label.match(/ - Wk(\d+) D\d+$/)[1]));
+    eq(weeks.size, p.phases.reduce((n, ph) => n + ph.weeks, 0), "Weeks with a workout in the file");
+    realStore = new Map(store);
+  });
+  tc("RNP-02", "It arrives on the phone page", async () => {
+    const code = await W().packForLink(JSON.parse(realFile));
+    await openPage(`phone.html?run=${Date.now()}#1.${code}`, 402);
+    stubClipboard(W());
+    await waitFor(() => visible($("#ready")), "the phone page");
+    await click($("#copyBtn"), "Copy Program");
+    eq(JSON.parse(io.copied), JSON.parse(realFile), "The copied text");
+  });
+  tc("RNP-03", "GymLog adds it after the program that runs on the phone", async () => {
+    clearGymLogTestKeys();
+    for (const [k, v] of Object.entries(JSON.parse(phoneBackup))) if (k.startsWith("gymapp_") && typeof v === "string") localStorage.setItem(k.replace("gymapp_", "gymtest_"), v);
+    await openGymLog();
+    const before = gymQueue(), past = gym("history_v1"), running = gym("programs_v1").find(p => p.status === "current");
+    await click($("#bottomNavSettings"), "Settings");
+    await click(await waitFor(() => $("#settingsStartProgramBtn"), "Add Next Program"), "Add Next Program");
+    await type($("#importTextarea"), realFile, "the paste box");
+    await click($("#importConfirmBtn"), "Check File");
+    await waitFor(() => visible($("#importCheckScreen")), "Check Import");
+    expect(!textOf($("#importCheckScreen")).includes("Values to Check"), "GymLog finds no value to check");
+    eq(textOf($("#importCheckConfirmBtn")), running ? "Add Next Program" : "Start New Program", "Button");
+    await click($("#importCheckConfirmBtn"), "the import button");
+    const want = JSON.parse(realFile).workouts;
+    await waitFor(() => gymQueue().length === before.length + want.length, "the workouts in the queue");
+    const queue = gymQueue(), num = (v) => v === "" || v === undefined || v === null ? null : Number(v);
+    eq(queue.slice(0, before.length), before, "The workouts that were waiting stay first, unchanged");
+    eq(queue.slice(before.length).map(w => [w.label, w.ref, w.exercises.map(e => [e.sets, e.reps, num(e.weight) || 0, num(e.rpe), e.rest, e.notes || "", !!e.supersetId, e.ref])]),
+      // A superset has one rest in GymLog, taken from its first exercise (Program Import Format).
+      want.map(w => [w.label, w.ref, w.exercises.map((e, i) => [e.sets, e.reps, e.weight || 0, num(e.rpe), e.superset && i > 0 && w.exercises[i - 1].superset === e.superset ? w.exercises[i - 1].rest : e.rest, e.notes || "", !!e.superset, e.ref])]), "Every new workout");
+    if (!running) return;
+    await click($("#bottomNavSettings"), "Settings");
+    await click(await waitFor(() => $("#settingsEndProgramBtn"), "End Current Program"), "End Current Program");
+    await waitFor(() => visible($("#confirmDangerBtn")), "the End Program dialog");
+    await click($("#confirmDangerBtn"), "End Program");
+    await waitFor(() => gymQueue().length === want.length, "only the new workouts in the queue");
+    eq(gym("programs_v1").filter(p => p.status === "current").map(p => p.name), [JSON.parse(realFile).program.name], "The current program");
+    const logged = (list) => list.map(w => [w.id, w.date, w.exercises]);
+    eq(logged(gym("history_v1")), logged(past), "The finished workouts stay in History");
+  });
+  tc("RNP-04", "The first workout of every phase comes back as results", async () => {
+    const phases = JSON.parse(realStore.get(PROGRAMS)).find(e => e.name === realName).program.phases;
+    const already = gym("history_v1").length, files = [];
+    for (let i = 0; i < phases.length; i++) {
+      // Brings the first workout of this phase to the front, straight in the test storage.
+      const ids = phases[i].workouts.map(w => w.id), queue = gymQueue();
+      queue.find(w => ids.includes(w.ref.workout)).order = queue[0].order - 1;
+      localStorage.setItem("gymtest_queue_v1", JSON.stringify(queue));
+      await openGymLog();
+      await doTodaysWorkout();
+      eq(gym("history_v1").length, already + i + 1, "Workouts in History");
+      if (i === 0 || i === phases.length - 1) files.push(await gymBackup());
+    }
+    await openBuilder(Object.fromEntries(realStore));
+    expect((await importResults(files[0])).includes("Results added: 1 workout for"), "The first backup brings 1 workout");
+    await importResults(files[files.length - 1]);
+    eq(Object.keys(saved(RESULTS)[prog(realName).resultsId].workouts).length, phases.length, "The later backup adds the others, nothing twice");
+    await edit(realName);
+    await click($("#header .switch-btn"), "Show results");
+    for (let i = 0; i < phases.length; i++) {
+      await click($$("#phases .phase-tab")[i], `phase ${i + 1}`);
+      checkScreen(`RNP-04 results of phase ${i + 1}`);
+      const first = phases[i].workouts.find(w => w.exercises.some(e => e.weeks[0].included));
+      first.exercises.filter(e => e.weeks[0].included).forEach((e, k) => {
+        const rows = rowsOf(resultRows(e.name, 1));
+        expect(rows.some(r => r.startsWith("Done|")) && !rows.some(r => /^Start|not yet|Skipped|⇄/.test(r)), `Phase ${i + 1}, exercise ${k + 1} shows as done (${rows.join(" / ")})`);
+      });
+      eq($$("#grid .chg").length, 0, `Phase ${i + 1}: values that differ from the plan`);
+    }
   });
 })();

@@ -458,7 +458,7 @@
    Pure functions: no drawing code here, so they are easy to test and reuse.
    ========================================================================== */
 
-var BUILDER_VERSION = 'b5';                 // the builder's revision: +1 with every change to builder/ (shown at the bottom)
+var BUILDER_VERSION = 'b6';                 // the builder's revision: +1 with every change to builder/ (shown at the bottom)
 var DRAFT_KEY = 'builder_draft_v1';        // Phase 1 draft: read once to move it into the library, never written or deleted
 var PROGRAMS_KEY = 'builder_programs_v2';   // the library: array of { id, name, modified, program }
 var OLD_PROGRAMS_KEY = 'builder_programs_v1'; // the library before phases (b3 and older): read once to convert it, then left alone as a safety copy
@@ -4394,7 +4394,7 @@ function resultAttempts(week, workoutId) {
 // The prescription of a set group in the numbers GymLog gets (see gymlogExerciseEntry).
 function rxValues(g) {
   return {
-    sets: g.sets, reps: g.reps, repsTxt: repsText(g), kg: gymlogWeight(g),
+    sets: g.sets, reps: g.reps, repsTxt: repsText(g), kg: resKg(gymlogWeight(g)),
     rpe: g.loadType === 'rpe' ? g.load : g.rpe, pct: g.loadType === 'pct' ? g.load : null, rest: g.rest
   };
 }
