@@ -728,6 +728,20 @@
     eq(saved(PROFILES), before, "After a reload");
     expect(textOf(row("Sam Sample")).includes("Test Deadlift 222.5 · 1 kg steps"), "The list shows the max");
   });
+  tc("ATH-08", "Body weight of an athlete", async () => {
+    await select("Test Athlete");
+    const weight = () => saved(PROFILES)[0].bodyweight;
+    eq([weight(), byLabel("Body weight").value], [undefined, ""], "An athlete of an older builder has none");
+    await type("Body weight", "83,5");
+    eq(weight(), 83.5, "Saved");
+    await type("Body weight", "500");
+    eq([notice(), weight()], ["Body weight must be a number from 20 to 300 kg, or left blank.", 83.5], "A wrong value is refused");
+    await reload();
+    await select("Test Athlete");
+    eq(byLabel("Body weight").value, "83.5", "After a reload");
+    await type("Body weight", "");
+    eq(weight(), null, "Left blank");
+  });
   tc("ATH-02", "Use a template for an athlete", async () => {
     const tpl = copy(entry("Percent Test"));
     await select("Percent Test");
@@ -1247,6 +1261,538 @@
   });
 
   // =====================================================================
+  // MET: volume and intensity of the main lifts (calculations)
+  // =====================================================================
+  const G = T.G, weeksOf = (n, groups) => Array.from({ length: n }, () => copy(groups));
+  // One phase with one workout. `exercises`: [name, list of weeks (each a list of set groups), options].
+  const liftProgram = (name, weeks, exercises, o) => T.PROG(name, [T.PH(1, "Phase 1", weeks, [T.WK(2, exercises.map(([n, w, more], i) => T.E(3 + i, n, w, more)))])], o);
+  const metrics = (p, lift, o = {}) => W().liftMetrics(p, lift, { phase: null, snap: null, ...o });
+  const near = (actual, expected, what) => expect(actual !== null && Math.abs(actual - expected) < 0.005, `${what}: expected ${expected}, found ${actual}`);
+  group("MET", "Volume and intensity of the main lifts", () => openBuilder());
+  tc("MET-01", "Sets, reps, kg and % of a week", async () => {
+    const m = metrics(liftProgram("A", 1, [["Squats", [[G({ reps: 5, loadType: "pct", load: 50, kg: 100 })]]]]), "Squat");
+    eq([m.volume, m.sets, m.reps, m.pct, m.kgSets, m.pctSets, m.days, m.weekCount], [1500, 3, 15, 50, 3, 3, 1, 1], "3 × 5 × 100 kg at 50%");
+  });
+  tc("MET-02", "A rep range counts with its lower number", async () => {
+    eq(metrics(liftProgram("A", 1, [["Bench", [[G({ reps: 8, repsMax: 12, load: 50 })]]]]), "Bench").reps, 24, "3 × 8–12");
+  });
+  tc("MET-03", "Warm-ups, left-out set groups and weeks without the exercise do not count", async () => {
+    const work = G({ reps: 5, load: 100 }), p = liftProgram("A", 2, [["Squats", [[G({ load: 60, setType: "warmup" }), work], [work, G({ load: 90, off: true })]]], ["Front Squats", weeksOf(2, [G({ load: 80 })]), { out: [0, 1] }]]);
+    const m = metrics(p, "Squat");
+    eq([m.sets, m.volume, m.names], [6, 3000, [{ name: "Squats", sets: 6 }]], "Sets, kg and exercises");
+  });
+  tc("MET-04", "RPE loads give no % and no kg", async () => {
+    const m = metrics(liftProgram("A", 1, [["Squats", [[G({ loadType: "rpe", load: 8 })]]]]), "Squat");
+    eq([m.pct, m.pctSets, m.kgSets, m.sets, m.rpe], [null, 0, 0, 3, 8], "%, sets with a %, sets with kg, sets, RPE");
+  });
+  tc("MET-05", "The average % is weighted by reps", async () => {
+    const pct = (sets, reps, load) => G({ sets, reps, loadType: "pct", load });
+    near(metrics(liftProgram("A", 1, [["Squats", [[pct(5, 5, 80), pct(5, 10, 60)]]]]), "Squat").pct, 66.667, "5 × 5 at 80% and 5 × 10 at 60%");
+  });
+  tc("MET-06", "RIR 2 counts as RPE 8, and heavy sets start at 85%", async () => {
+    const m = metrics(liftProgram("A", 1, [["Squats", [[G({ loadType: "rir", load: 2 }), G({ sets: 1, load: 100, rpe: 9 }), G({ sets: 2, loadType: "pct", load: 85 }), G({ sets: 4, loadType: "pct", load: 84.5 })]]]]), "Squat");
+    eq([m.rpe, m.heavySets], [8.25, 2], "Average RPE (3 sets at 8, 1 set at 9) and sets at 85% or more");
+  });
+  tc("MET-07", "Per week: 4 and 8 equal weeks give the same numbers", async () => {
+    const of = (n) => { const m = metrics(liftProgram("A", n, [["Bench", weeksOf(n, [G({ load: 60 })])]]), "Bench"); return [m.volume / m.weekCount, m.sets / m.weekCount, m.days / m.weekCount]; };
+    eq(of(8), of(4), "kg, sets and days per week");
+  });
+  tc("MET-08", "kg and % from the maxes of the athlete", async () => {
+    const snap = (value) => ({ rounding: 2.5, lifts: [{ name: " squats", value, extra: false }] });
+    const kg = [["Squats", [[G({ load: 100 })]]]], pct = [["Squats", [[G({ reps: 5, loadType: "pct", load: 71 })]]]];
+    eq(metrics(liftProgram("A", 1, kg, { profileUsed: snap(200) }), "Squat").pct, 50, "100 kg with a max of 200 kg");
+    eq(metrics(liftProgram("A", 1, kg), "Squat").pct, null, "100 kg without a max");
+    eq(metrics(liftProgram("A", 1, pct), "Squat", { snap: snap(200) }).volume, 15 * 142.5, "71% of 200 kg in steps of 2.5 kg, for a template");
+    eq(metrics(liftProgram("A", 1, kg, { profileUsed: snap(200) }), "Squat", { snap: snap(400) }).pct, 50, "A program made for an athlete keeps its own maxes");
+  });
+  tc("MET-09", "Variations are in their lift, other exercises are not", async () => {
+    eq(["Squats", " high-bar squats ", "Front Squats", "Bench", "Close-Grip Bench", "Incline Bench", "Conv. Deadlift", "Sumo Deadlift", "Romanian Deadlifts"].map(n => W().liftOf(n)),
+      ["Squat", "Squat", "Squat", "Bench", "Bench", "Bench", "Deadlift", "Deadlift", "Deadlift"], "Lift of each exercise");
+    eq(["DB Bench", "Hack Squat", "Leg Press", "constructor"].map(n => W().liftOf(n)), [null, null, null, null], "Accessories");
+  });
+  tc("MET-10", "One phase counts only its own weeks", async () => {
+    const day = (n, load) => [T.WK(n, [T.E(n + 1, "Squats", weeksOf(2, [G({ load })]))])];
+    const p = T.PROG("A", [T.PH(1, "One", 2, day(2, 100)), T.PH(10, "Two", 2, day(11, 50))]);
+    eq(metrics(p, "Squat", { phase: 1 }).weeks.map(w => [w.week, w.volume]), [[3, 1500], [4, 1500]], "Program weeks of the second phase");
+    eq(metrics(p, "Squat").volume, 9000, "The whole program");
+  });
+
+  // =====================================================================
+  // MUS: the volume of each muscle
+  // =====================================================================
+  const muscles = (p, o = {}) => W().muscleVolume(p, { phase: null, snap: null, bodyweight: null, ...o });
+  const kgOf = (v, ...keys) => keys.map(k => Math.round(v.muscles[k].kg.all * 100) / 100);
+  const setsOf = (v, ...keys) => keys.map(k => Math.round(v.muscles[k].sets.all * 100) / 100);
+  const total = (v, unit) => Object.values(v.muscles).reduce((n, m) => n + m[unit].all, 0);
+  group("MUS", "The volume of each muscle", () => openBuilder());
+  tc("MUS-01", "Preacher Curls: 95% biceps, 5% forearms", async () => {
+    const v = muscles(liftProgram("A", 1, [["Preacher Curls", [[G({ load: 20 })]]]]));
+    eq([kgOf(v, "biceps", "forearms"), setsOf(v, "biceps", "forearms"), total(v, "kg")], [[570, 30], [2.85, 0.15], 600], "3 × 10 × 20 kg");
+  });
+  tc("MUS-02", "Low-bar, high-bar and front squats differ", async () => {
+    const of = (name) => kgOf(muscles(liftProgram("A", 1, [[name, [[G({ sets: 1, load: 100 })]]]])), "quads", "glutes", "adductors", "lowerback", "upperback");
+    eq([of("Squats"), of("High-bar Squats"), of("Front Squats")], [[250, 300, 200, 150, 0], [400, 250, 150, 100, 0], [500, 200, 100, 50, 100]], "Quads, glutes, adductors, lower back, upper back");
+    eq(of("low-bar squat"), of("Squats"), "Another name for the low-bar squat");
+  });
+  tc("MUS-03", "The parts of a support bar add up to the muscle", async () => {
+    const s = muscles(liftProgram("A", 1, [["Squats", [[G({ load: 100 })]]], ["Conv. Deadlift", [[G({ load: 100 })]]], ["Back Extension", [[G({ load: 10 })]]]])).muscles.lowerback.kg;
+    eq(s.byLift, { Squat: 450, Deadlift: 750, other: 150 }, "Lower back by lift");
+    eq([s.all, { ...s.by }], [1350, { "Squats": 450, "Conv. Deadlift": 750, "Back Extension": 150 }], "Total, and by exercise");
+  });
+  tc("MUS-04", "An exercise without muscles is named and does not count", async () => {
+    const v = muscles(liftProgram("A", 1, [["Test Sled", [[G({ load: 50 })]]], ["Bench", [[G({ load: 50 })]]]]));
+    eq([v.missing, v.sets, total(v, "kg")], [["Test Sled"], 3, 1500], "Missing, sets, kg");
+  });
+  tc("MUS-07", "Every exercise of the table adds up to 100%", async () => {
+    const known = W().MUSCLES.map(m => m[0]), table = Object.values(W().EXERCISE_TABLE);
+    eq(table.length, W().BUILT_IN_EXERCISES.length, "No exercise is in the table twice");
+    for (const x of table) {
+      eq(Object.values(x.m).reduce((a, b) => a + b, 0), 100, x.name);
+      expect(Object.keys(x.m).every(k => known.includes(k)) && [null, "Squat", "Bench", "Deadlift"].includes(x.lift) && ["", "x2", "bw", "bw65"].includes(x.load), `${x.name} has known muscles, lift and load`);
+    }
+    expect(Object.values(W().EXERCISE_ALIASES).every(n => W().EXERCISE_TABLE[n]), "Every other name points to an exercise of the table");
+    for (const view of ["front", "back"]) expect(W().ANATOMY[view].parts.every(p => p[0] === "" || known.includes(p[0])), `The ${view} picture has known muscles`);
+    const drawn = new Set([...W().ANATOMY.front.parts, ...W().ANATOMY.back.parts].map(p => p[0]));
+    eq(known.filter(k => !drawn.has(k)), [], "Muscles without a place in the picture");
+  });
+  tc("MUS-08", "All muscles together equal all exercises", async () => {
+    const v = muscles(liftProgram("A", 2, [["Squats", weeksOf(2, [G({ reps: 5, load: 100 })])], ["Bench", weeksOf(2, [G({ load: 60 }), G({ load: 40, setType: "warmup" })])], ["Seated Rows", weeksOf(2, [G({ load: 50 })]), { out: [1] }]]));
+    near(total(v, "kg"), 3000 + 3600 + 1500, "kg");
+    near(total(v, "sets"), 15, "Sets");
+    eq([v.sets, v.weekCount], [15, 2], "Counted sets and weeks");
+  });
+  tc("MUS-09", "Dumbbells count two times, pull-ups with the body weight", async () => {
+    const one = (name, g, bodyweight = null) => total(muscles(liftProgram("A", 1, [[name, [[G({ sets: 1, ...g })]]]]), { bodyweight }), "kg");
+    near(one("DB Bench", { load: 30 }), 600, "DB Bench 1 × 10 × 30 kg");
+    near(one("Pullups", { load: 10 }, 80), 900, "Pullups + 10 kg with a body weight of 80 kg");
+    near(one("Pullups", { load: 0 }, 80), 800, "Pullups without added kg");
+    near(one("Pushups", { load: 0 }, 80), 520, "Pushups: 65% of the body weight");
+    near(one("Pullups", { load: 10 }), 100, "Pullups without a known body weight");
+    expect(muscles(liftProgram("A", 1, [["Dips", [[G({ load: 10 })]]]])).needsBodyweight, "A missing body weight is reported");
+  });
+  tc("MUS-10", "A set without kg counts in sets only", async () => {
+    const v = muscles(liftProgram("A", 1, [["Bench", [[G({ load: 100, sets: 1 }), G({ loadType: "rpe", load: 8 })]]]]));
+    eq([v.sets, v.kgSets, kgOf(v, "chest"), setsOf(v, "chest")], [4, 1, [500], [2]], "Sets, sets with kg, kg and sets of the chest");
+  });
+
+  // =====================================================================
+  // CMP: the Compare page
+  // =====================================================================
+  const heavy = () => T.PROG("Heavy Plan", [
+    T.PH(1, "Build", 2, [T.WK(2, [T.E(3, "Squats", weeksOf(2, [G({ reps: 5, load: 100 })])), T.E(4, "Hack Squat", weeksOf(2, [G({ load: 80 })]))])]),
+    T.PH(10, "Peak", 1, [T.WK(11, [T.E(12, "Squats", [[G({ sets: 2, reps: 5, load: 160 })]])])])
+  ]);
+  const light = () => liftProgram("Light Plan", 2, [["Squats", weeksOf(2, [G({ sets: 4, reps: 5, load: 80 })])]]);
+  const rpePlan = () => liftProgram("RPE Plan", 1, [["Squats", [[G({ loadType: "rpe", load: 8 })]]]]);
+  const pctPlan = () => liftProgram("Percent Plan", 1, [["Test Squat", [[G()]]], ["Squats", [[G({ reps: 5, loadType: "pct", load: 70 })]]]]);
+  const five = () => [heavy(), light(), rpePlan(), pctPlan(), { ...light(), name: "Fifth Plan" }].map((p, i) => T.ENTRY(`c${i}`, "template", p));
+  const pickRow = (name) => $$(".cmp-pick", modal()).find(r => textOf($(".t", r)) === name) || expect(false, `"${name}" is in the list`);
+  async function pick(...list) { for (const n of list) await click($("input", pickRow(n)), n); }
+  async function compareThem(...list) { await click(button("Compare…", $("#library")), "Compare…"); await pick(...list); await click("Compare"); }
+  const heads = () => $$("#compare .cmp-head b").map(textOf);
+  const main = (lift) => { const all = $$("#compare .cmp-cell"), n = heads().length, i = ["Squat", "Bench", "Deadlift"].indexOf(lift); return all.slice(i * n, i * n + n).map(c => $(".cmp-main", c) ? $$(".cmp-main span", c).map(textOf).join(" ") : textOf(c)); };
+  const cellOf = (i) => $$("#compare .cmp-cell")[i];
+  group("CMP", "Compare programs", async () => {
+    const who = { ...T.athlete(), lifts: [{ ...T.athlete().lifts[0], name: "Squats", oneRm: 200 }] };
+    await openBuilder(seed(five(), { [PROFILES]: [who] }));
+  }, { fresh: true });
+  tc("CMP-01", "Two programs: the numbers match a calculation by hand", async () => {
+    await compareThem("Heavy Plan", "Light Plan");
+    eq(heads(), ["Heavy Plan", "Light Plan"], "Columns");
+    // Heavy: (1,500 + 1,500 + 1,600) ÷ 3 weeks. Light: 1,600 a week.
+    eq(main("Squat"), ["1,533 kg –", "1,600 kg +4% –"], "Squat");
+    eq(main("Bench"), ["Not in this program", "Not in this program"], "Bench");
+    expect(cellOf(0).textContent.includes("2.7 sets: Squats 2.7") && cellOf(0).textContent.includes("% from 0 of 8 sets"), "Sets, exercises and the sets without a %");
+    expect($("#compare-body").textContent.includes("Counted as accessories, not in a main lift: Hack Squat."), "Hack Squat is named as not counted");
+    await click(button("Sets", $("#compare")), "Sets");
+    eq(main("Squat"), ["2.7 sets –", "4 sets +1.3 –"], "Squat in sets");
+  });
+  tc("CMP-02", "2 to 4 programs, in the order of the ticks", async () => {
+    await click(button("Compare…", $("#library")), "Compare…");
+    const go = () => button("Compare", modal());
+    await pick("RPE Plan");
+    expect(go().disabled, "One program is not enough");
+    await pick("Light Plan", "Heavy Plan", "Percent Plan");
+    expect($("input", pickRow("Fifth Plan")).disabled, "A fifth program can not be ticked");
+    await pick("Light Plan");
+    expect(!$("input", pickRow("Fifth Plan")).disabled, "After one is taken away there is room again");
+    await click("Compare");
+    eq(heads(), ["RPE Plan", "Heavy Plan", "Percent Plan"], "Columns");
+    await click(button("Library", $("#compare")), "Library");
+    expect(!$("#library").hidden && $("#compare").hidden, "Back in the Library");
+    await select("Light Plan");
+    await menu("More actions for Light Plan", "Compare with…");
+    expect($("input", pickRow("Light Plan")).checked, "The program is ticked already");
+    await key(D(), "Escape");
+  });
+  tc("CMP-03", "One phase changes only its own column", async () => {
+    await compareThem("Light Plan", "Heavy Plan");
+    const before = main("Squat")[0];
+    await choose("Phase of Heavy Plan", "1");
+    eq(main("Squat"), [before, "1,600 kg same –"], "Squat with only the Peak phase");
+    eq($$(".wk-no", cellOf(1)).map(textOf), ["3"], "Week number in the chart");
+  });
+  tc("CMP-04", "More measures", async () => {
+    await compareThem("Heavy Plan", "RPE Plan");
+    eq($$("#compare .cmp-more").length, 0, "Extra rows at the start");
+    await click(button("More measures", $("#compare")), "More measures");
+    const cells = $$("#compare .cmp-more").slice(0, 12).map(c => textOf(c));
+    eq(cells, ["Reps per week", "13.3", "30+16.7", "Sets at 85% or more per week", "–", "–", "Average RPE", "–", "8", "Days per week", "1", "1same"], "The rows of the squat");
+    await click(button("More measures", $("#compare")), "More measures");
+    eq($$("#compare .cmp-more").length, 0, "Extra rows after the second click");
+  });
+  tc("CMP-05", "The page changes no saved data", async () => {
+    const before = JSON.stringify([...store]);
+    await compareThem("Heavy Plan", "Percent Plan");
+    await choose("Show templates for athlete", "pf_testathlete");
+    await choose("Phase of Heavy Plan", "0");
+    await click(button("Library", $("#compare")), "Library");
+    eq(JSON.stringify([...store]), before, "Everything that is saved");
+  });
+  tc("CMP-06", "The program names stay at the top", async () => {
+    await compareThem("Heavy Plan", "Light Plan");
+    await click(button("More measures", $("#compare")), "More measures");
+    const body = $("#compare-body");
+    body.style.flex = "0 0 300px";   // a low window
+    body.scrollTop = 9999;
+    await tick();
+    expect(body.scrollTop > 100, "The page scrolls");
+    near($("#compare .cmp-head").getBoundingClientRect().top, body.getBoundingClientRect().top, "Top of the names");
+  });
+  tc("CMP-07", "Sets when most sets have no kg; an athlete gives a template kg", async () => {
+    await compareThem("Percent Plan", "Light Plan");
+    expect($(".cmp-note") && textOf($(".cmp-note")).includes("Percent Plan"), "The page says why it shows sets");
+    eq(main("Squat"), ["3 sets 70%", "4 sets +1 –"], "In sets");
+    await choose("Show templates for athlete", "pf_testathlete");
+    expect(!$(".cmp-note"), "No message any more");
+    eq(main("Squat"), ["2,100 kg 70%", "1,600 kg −24% 40% −30"], "In kg, with a max of 200 kg");
+    await click(button("Library", $("#compare")), "Library");
+    await compareThem("Heavy Plan", "RPE Plan");
+    await click(button("kg", $("#compare")), "kg");
+    eq(main("Squat"), ["1,533 kg –", "no kg –"], "A program without kg shows no kg and no difference");
+  });
+  tc("CMP-08", "The chart shows the % of each week", async () => {
+    await compareThem("Percent Plan", "Light Plan");
+    eq($$(".pc", cellOf(0)).map(textOf), ["70%"], "% at the points of the first program");
+    eq($$(".pc", cellOf(1)).map(textOf), [], "No % without a max");
+    await choose("Show templates for athlete", "pf_testathlete");
+    eq($$(".pc", cellOf(1)).map(textOf), ["40%", "40%"], "% of both weeks");
+    eq(textOf($("title", cellOf(1))), "Week 1: 4 sets · 1,600 kg · 40%", "Words of the first bar");
+    await click(button("Library", $("#compare")), "Library");
+    // A long block next to three others still shows every week.
+    W().library.push(T.ENTRY("long", "template", liftProgram("Long Plan", 16, [["Squats", weeksOf(16, [G({ loadType: "pct", load: 75 })])]])));
+    W().saveLibrary();
+    await compareThem("Heavy Plan", "Light Plan", "RPE Plan", "Long Plan");
+    eq($$(".pc", cellOf(3)).map(textOf), Array(16).fill("75"), "% of all 16 weeks with four programs");
+  });
+
+  const musclePlans = () => [
+    liftProgram("Curl Plan", 1, [["Preacher Curls", [[G({ load: 20 })]]], ["Squats", [[G({ load: 100 })]]], ["Back Extension", [[G({ load: 10 })]]], ["Test Sled", [[G({ load: 50 })]]]]),
+    liftProgram("Pull Plan", 1, [["Conv. Deadlift", [[G({ load: 100 })]]], ["Pullups", [[G({ load: 10 })]]]])
+  ].map((p, i) => T.ENTRY(`m${i}`, "template", p));
+  async function openMuscles(who = {}) {
+    await openBuilder(seed(musclePlans(), { [PROFILES]: [{ ...T.athlete(), ...who }] }));
+    await compareThem("Curl Plan", "Pull Plan");
+  }
+  // The row of a muscle in the list "All muscles" (the last one with that name): the numbers of the programs.
+  const muscleRow = (name) => { const b = $$("#compare .mus-btn").filter(x => textOf(x) === name).pop(); const out = []; for (let c = b.parentNode.nextElementSibling; c && $(".v", c); c = c.nextElementSibling) out.push(textOf($(".v", c))); return out; };
+  const muscleDetail = () => $$("#compare .cmp-mus-det").map(c => [...c.children].map(textOf).join(" | "));
+  tc("CMP-09", "The body picture and the list show the volume of each muscle", async () => {
+    await openMuscles();
+    eq($$("#compare .cmp-body svg").length, 4, "A front and a back for each program");
+    eq([muscleRow("Biceps"), muscleRow("Lower back"), muscleRow("Calves")], [["570", "60"], ["600", "750"], ["0", "0"]], "kg per week in the list");
+    const part = $('#compare .cmp-body [data-muscle="biceps"]');
+    eq(textOf($("title", part)), "Biceps: 570 kg", "Words on the picture");
+    expect(part.classList.contains("m1"), "570 kg has the second colour");
+    await click(button("Sets", $("#compare")), "Sets");
+    eq(muscleRow("Biceps"), ["2.9", "0.6"], "Sets per week in the list");
+  });
+  tc("CMP-10", "A click on a muscle shows where the volume comes from", async () => {
+    await openMuscles();
+    eq(muscleDetail().slice(1), ["600kg | Squats 450 | Back Extension 150", "750kg | Conv. Deadlift 750"], "Lower back, at the start");
+    const list = $$("#compare .mus-ex > div").map(textOf);
+    eq(list[0], "Back Extension50%50 kg", "The first exercise for the lower back");
+    $('#compare .cmp-body [data-muscle="biceps"]').dispatchEvent(new (W().MouseEvent)("click", { bubbles: true }));
+    await tick();
+    eq(muscleDetail().map(t => t.split(" | ")[0]), ["Biceps", "570kg", "60kg"], "After a click on the picture");
+    expect(textOf($$("#compare .mus-ex > div")[0]).startsWith("Preacher Curls95%"), "Preacher Curls is first for the biceps");
+    const quads = $$("#compare .mus-btn").find(b => textOf(b) === "Quads");
+    quads.focus();
+    await click(quads, "Quads");
+    eq([textOf($("#compare .cmp-mus-det b")), textOf(D().activeElement)], ["Quads", "Quads"], "After a click in the list; the cursor stays there");
+  });
+  tc("CMP-11", "Support for a main lift", async () => {
+    await openMuscles();
+    const lift = () => $$("#compare .lift-btn").find(b => textOf(b) === "Squat");
+    await click(lift(), "Squat");
+    expect($("#compare").textContent.includes("Support for the squat"), "The part opens");
+    eq($$("#compare .mus-btn").slice(0, 4).map(textOf), ["Quads", "Glutes", "Adductors", "Lower back"], "Its muscles");
+    const bars = $$("#compare .cmp-mus").filter(c => $(".mus-bar", c)).slice(6, 8).map(c => $$(".mus-bar i", c).map(i => i.className));
+    eq(bars, [["own", "acc"], ["other"]], "Lower back: squat and accessory; only another main lift");
+    await click(lift(), "Squat");
+    expect(!$("#compare").textContent.includes("Support for the squat"), "A second click closes it");
+  });
+  tc("CMP-12", "What is missing is named, and the picture has its credit", async () => {
+    await openMuscles({ bodyweight: 80 });
+    const text = () => $("#compare-body").textContent;
+    expect(text().includes("1 exercise has no muscles yet and does not count here: Test Sled."), "The exercise without muscles");
+    expect(text().includes("Pull-ups, dips and push-ups count only the added kg"), "The missing body weight");
+    expect(text().includes("Muscle map: Humanome (humanome.co), from Z-Anatomy and BodyParts3D, CC BY-SA 4.0"), "The credit line");
+    await choose("Show templates for athlete", "pf_testathlete");
+    expect(!text().includes("count only the added kg"), "No message with a body weight");
+    eq(muscleRow("Lats"), ["0", "1,635"], "Lats: 5% of 3,000 kg deadlift and 55% of 3 × 10 × 90 kg");
+  });
+
+  // =====================================================================
+  // MTE: the muscle table that the user can change
+  // =====================================================================
+  const MUSCLE_KEY = "builder_muscles_v1";
+  const tablePlans = () => [liftProgram("Table Plan", 1, [["Preacher Curls", [[G({ load: 20 })]]], ["Test Sled", [[G({ load: 50 })]]]]), liftProgram("Other Plan", 1, [["Bench", [[G({ load: 50 })]]]])].map((p, i) => T.ENTRY(`t${i}`, "template", p));
+  group("MTE", "Change the muscle table", () => openBuilder(seed(tablePlans())), { fresh: true });
+  const mtRow = (name) => $$(".mt-row", modal()).find(r => textOf($("b", r)) === name) || expect(false, `"${name}" is in the muscle table`);
+  const mtTotal = () => textOf($(".mt-acts > b", modal()));
+  async function openTable(name) { await click(button("Muscle table…", $("#compare")), "Muscle table…"); dialog("Muscle table"); if (name) await click(mtRow(name), name); }
+  tc("MTE-01", "Change an exercise, and go back to the built-in numbers", async () => {
+    await compareThem("Table Plan", "Other Plan");
+    await click(button("kg", $("#compare")), "kg");
+    eq(muscleRow("Forearms"), ["30", "0"], "Before");
+    await openTable("Preacher Curls");
+    eq([byLabel("Biceps %").value, byLabel("Forearms %").value, mtTotal(), button("Save", modal()).disabled], ["95", "5", "Total 100%", true], "The built-in numbers");
+    const editor = $(".mt-edit", modal());
+    expect(byLabel("Biceps %").offsetWidth < 80 && editor.scrollWidth <= editor.clientWidth, "The number boxes are small and fit in the dialog");
+    expect(button("Save", modal()).getBoundingClientRect().bottom <= editor.getBoundingClientRect().bottom + 1, "Save is in view without scrolling");
+    await type("Biceps %", "80");
+    eq([mtTotal(), button("Save", modal()).disabled], ["Total 85% · 15% to go", true], "Save waits for 100%");
+    await type("Forearms %", "2.5");
+    eq([mtTotal(), button("Save", modal()).disabled], ["Use whole numbers from 0 to 100", true], "Only whole numbers");
+    await type("Forearms %", "20");
+    await click("Save");
+    eq(saved(MUSCLE_KEY), { "preacher curls": { name: "Preacher Curls", lift: null, load: "", m: { biceps: 80, forearms: 20 } } }, "Only the changed exercise is saved");
+    await click("Close");
+    eq(muscleRow("Forearms"), ["120", "0"], "The page uses the new numbers");
+    await reload();
+    await compareThem("Table Plan", "Other Plan");
+    await click(button("kg", $("#compare")), "kg");
+    eq(muscleRow("Forearms"), ["120", "0"], "After a reload");
+    await openTable("Preacher Curls");
+    await click("Back to the built-in numbers");
+    eq([saved(MUSCLE_KEY), byLabel("Biceps %").value], [{}, "95"], "Back to the built-in numbers");
+    await click("Close");
+    eq(muscleRow("Forearms"), ["30", "0"], "The page too");
+  });
+  tc("MTE-02", "Give muscles to an exercise that has none", async () => {
+    await compareThem("Table Plan", "Other Plan");
+    await click(button("Add the muscles", $("#compare")), "Add the muscles");
+    eq(textOf($(".mt-edit .cmp-title", modal())), "Test Sled", "The exercise without muscles opens");
+    await choose("Copy from", "Squats");
+    eq([byLabel("Lift group").value, byLabel("Glutes %").value, mtTotal()], ["Squat", "30", "Total 100%"], "Copied from Squats");
+    await choose("Lift group", "");
+    await choose("How the kg counts", "x2");
+    await click("Save");
+    eq(saved(MUSCLE_KEY)["test sled"].load, "x2", "Saved");
+    await click("Close");
+    expect(!$("#compare-body").textContent.includes("no muscles yet"), "Nothing is missing any more");
+    await click(button("kg", $("#compare")), "kg");
+    eq(muscleRow("Glutes")[0], "900", "30% of 3 × 10 × 2 × 50 kg");
+  });
+  tc("MTE-03", "Search, another name, and a change that is not saved", async () => {
+    await compareThem("Table Plan", "Other Plan");
+    await openTable();
+    await type("Search exercise", "paused bench");
+    expect(textOf(mtRow("paused bench")).includes("Counts as Bench now"), "Another name says what it counts as");
+    await type("Search exercise", "curl");
+    expect($$(".mt-row b", modal()).map(textOf).includes("Hammer Curls") && !$$(".mt-row b", modal()).map(textOf).includes("Bench"), "The search makes the list shorter");
+    await click(mtRow("Hammer Curls"), "Hammer Curls");
+    await type("Biceps %", "60");
+    await click(mtRow("Preacher Curls"), "Preacher Curls");
+    eq(textOf($(".mt-edit .cmp-title", modal())), "Hammer Curls", "The exercise with the change stays open");
+    await click("Close");
+    expect(textOf(modal()).includes("Save or discard the changes to Hammer Curls first."), "The reason is on the screen");
+    await click("Discard");
+    eq(byLabel("Biceps %").value, "65", "Discard");
+    await click("Close");
+    expect(!modal() && !saved(MUSCLE_KEY), "Closed, nothing saved");
+  });
+  tc("MTE-04", "Backup and restore; wrong numbers in a file are left out", async () => {
+    const good = { name: "Preacher Curls", lift: null, load: "", m: { biceps: 80, forearms: 20 } };
+    await openBuilder(seed(tablePlans(), { [MUSCLE_KEY]: { "preacher curls": good } }));
+    const file = await backup();
+    const data = JSON.parse(file.text);
+    eq(data.muscles, { "preacher curls": good }, "In the backup file");
+    Object.assign(data.muscles, {
+      "a": { lift: null, load: "", m: { tail: 100 } }, "b": { lift: null, load: "", m: { chest: 90 } }, "c": { lift: "Row", load: "", m: { chest: 100 } },
+      "d": { lift: null, load: "x3", m: { chest: 100 } }, "e": 5, "Good One": { lift: "Bench", load: "x2", m: { chest: 100 } }
+    });
+    await openBuilder();
+    await restore(JSON.stringify(data), "Replace everything");
+    await click("Replace");
+    eq([library().length, Object.keys(saved(MUSCLE_KEY))], [2, ["preacher curls", "good one"]], "Only the right ones");
+    const mine = { "preacher curls": { ...good, m: { biceps: 100 } } };
+    await openBuilder(seed([], { [MUSCLE_KEY]: mine }));
+    await restore(JSON.stringify(data), "Add as copies");
+    eq([saved(MUSCLE_KEY)["preacher curls"].m, Object.keys(saved(MUSCLE_KEY)).length], [{ biceps: 100 }, 2], "Add keeps your own numbers and brings the others");
+    delete data.muscles;
+    await restore(JSON.stringify(data), "Replace everything");
+    await click("Replace");
+    eq(Object.keys(saved(MUSCLE_KEY)).length, 2, "A backup without a muscle table changes nothing in it");
+  });
+
+  // =====================================================================
+  // ANA: the Analysis page
+  // =====================================================================
+  const twoDays = () => T.PROG("Two Days", [
+    T.PH(1, "Build", 2, [
+      T.WK(2, [T.E(3, "Squats", weeksOf(2, [G({ reps: 5, load: 100 })])), T.E(4, "Test Sled", weeksOf(2, [G({ load: 50 })]))], "Leg day"),
+      T.WK(5, [T.E(6, "Bench", weeksOf(2, [G({ load: 60 })])), T.E(7, "Preacher Curls", weeksOf(2, [G({ load: 20 })]))], "Press day"),
+      T.WK(8, [T.E(9, "Conv. Deadlift", weeksOf(2, [G({ reps: 5, loadType: "rpe", load: 8 })]))], "Pull day")
+    ]),
+    T.PH(10, "Peak", 1, [T.WK(11, [T.E(12, "Squats", [[G({ sets: 1, reps: 1, load: 180 })]])])])
+  ]);
+  group("ANA", "Analysis page", () => openBuilder(seed([template(twoDays()), T.ENTRY("m1", "template", musclePlans()[0].program)])), { fresh: true });
+  const analyse = async (name) => { await select(name); await menu(`More actions for ${name}`, "Analysis"); await click(button("kg", $("#compare")), "kg"); };
+  const anaRows = () => $("#compare .ana-top .ana-table") ? $$("tbody tr", $("#compare .ana-top .ana-table")).map(tr => $$("td", tr).slice(0, 4).map(textOf).join("|")) : [];
+  const dayRow = (name) => $$("#compare .ana-days tbody tr").find(tr => textOf(tr.children[0]) === name);
+  const lifts = () => $$("#compare .ana-lifts > div").map(c => $(".cmp-main", c) ? textOf($(".cmp-main .big, .cmp-main .dim", c)) : textOf(c.lastElementChild));
+  tc("ANA-01", "All workouts together equal the whole week", async () => {
+    await analyse("Two Days");
+    await choose("Phase", "0");
+    eq(anaRows(), ["Squats|3|5|1,500", "Bench|3|10|1,800", "Conv. Deadlift|3|5|no kg", "Test Sled|3|10|1,500", "Preacher Curls|3|10|600"], "Exercises, the main lifts first");
+    for (const o of [{ phase: 0 }, { phase: null }]) {
+      const all = muscles(twoDays(), o), days = [0, 1, 2].map(workout => muscles(twoDays(), { ...o, workout }));
+      for (const unit of ["kg", "sets"]) near(days.reduce((n, d) => n + total(d, unit), 0), total(all, unit), `${unit}, phase ${o.phase}`);
+    }
+    eq([...dayRow("Glutes").children].map(textOf), ["Glutes", "450", "–", "no kg", "450", "2"], "Glutes by workout");
+  });
+  tc("ANA-02", "One workout, and one phase", async () => {
+    await analyse("Two Days");
+    eq(button("Workout 3", $("#compare")) !== null && $("#compare .ana-top").textContent.includes("average of 3 weeks"), true, "All phases: three workouts, three weeks");
+    await choose("Phase", "0");
+    await click(button("Workout 2", $("#compare")), "Workout 2");
+    eq(anaRows(), ["Bench|3|10|1,800", "Preacher Curls|3|10|600"], "Only the exercises of workout 2");
+    expect($("#compare .ana-top").textContent.includes("Workout 2: Press day · average of 2 weeks"), "Its description and weeks");
+    eq(lifts(), ["Not in this workout", "1,800", "Not in this workout"], "Main lifts");
+  });
+  tc("ANA-03", "A lift without kg", async () => {
+    await analyse("Two Days");
+    await choose("Phase", "0");
+    await click(button("Workout 3", $("#compare")), "Workout 3");
+    eq([anaRows(), lifts()[2]], [["Conv. Deadlift|3|5|no kg"], "no kg"], "no kg, never 0");
+    eq($$("#compare .cmp-body svg").length, 2, "The body is drawn");
+  });
+  tc("ANA-04", "One phase: no list of phases", async () => {
+    await analyse("Curl Plan");
+    eq([byLabel("Phase"), button("Workout 2", $("#compare"))], [null, null], "No phase list and no second workout");
+    await choose("Program", "lib_tpl1");
+    expect(byLabel("Phase"), "Another program from the list has its phases");
+  });
+  tc("ANA-05", "A phase with fewer workouts goes back to the whole week", async () => {
+    await analyse("Two Days");
+    await click(button("Workout 3", $("#compare")), "Workout 3");
+    await choose("Phase", "1");
+    eq([byLabel("Workout").querySelector(".on").textContent, anaRows()], ["Whole week", ["Squats|1|1|180"]], "Peak has one workout");
+  });
+  tc("ANA-06", "A click on a muscle marks its exercises", async () => {
+    await analyse("Two Days");
+    const marked = () => $$("#compare .ana-table tr.on").map(tr => textOf(tr.children[0]));
+    eq(marked(), ["Squats", "Conv. Deadlift"], "Lower back, at the start");
+    await click(button("Biceps 95%", $("#compare")), "Biceps 95%");
+    eq(marked(), ["Preacher Curls"], "Biceps");
+    expect($("#compare").textContent.includes("Exercises for this muscle: biceps"), "The list for the muscle");
+    await click(button("Add the muscles", $("#compare .ana-top")), "Add the muscles");
+    eq(textOf($(".mt-edit .cmp-title", modal())), "Test Sled", "An exercise without muscles opens the muscle table");
+    await click("Close");
+  });
+  tc("ANA-07", "From the editor and back; Compare with; nothing is saved", async () => {
+    const before = JSON.stringify([...store]);
+    await edit("Two Days");
+    const opened = JSON.stringify([...store]);
+    await click(button("Analysis", $("#header")), "Analysis");
+    expect(visible($("#compare")) && !visible($("#header")), "The page opens");
+    await click(button("More measures", $("#compare")), "More measures");
+    await click(button("Editor", $("#compare")), "Editor");
+    eq([visible($("#name-input")), $("#name-input").value], [true, "Two Days"], "Back in the editor");
+    await click(button("Analysis", $("#header")), "Analysis");
+    await click(button("Compare with…", $("#compare")), "Compare with…");
+    await pick("Curl Plan");
+    await click("Compare");
+    eq(heads(), ["Two Days", "Curl Plan"], "This program is the first");
+    await click(button("Library", $("#compare")), "Library");
+    expect(visible($("#library")), "Back in the Library");
+    eq(JSON.stringify([...store]), opened, "Saved data");
+    expect(before.length > 0, "There was data");
+  });
+
+  tc("ANA-08", "The order: main lifts, muscles by workout, body and exercises", async () => {
+    await analyse("Two Days");
+    eq($$("#compare .ana-title").map(textOf), ["Main lifts", "Muscles by workout", "Body and exercises"], "Titles");
+    const tops = [".ana-lifts", ".ana-days", ".ana-top"].map(s => $("#compare " + s).getBoundingClientRect().top);
+    expect(tops[0] < tops[1] && tops[1] < tops[2], `Their place on the page (${tops.map(Math.round).join(", ")})`);
+  });
+  // =====================================================================
+  // REV: review what was done
+  // =====================================================================
+  // Two weeks with two workouts. Done: week 1 completely, the first workout of week 2.
+  const reviewPlan = () => T.PROG("Review Plan", [T.PH(1, "Phase 1", 2, [
+    T.WK(2, [T.E(3, "Squats", weeksOf(2, [G({ sets: 1, reps: 5, load: 60, setType: "warmup" }), G({ reps: 5, load: 100 })]))]),
+    T.WK(5, [T.E(6, "Bench", weeksOf(2, [G({ reps: 5, load: 80 })])), T.E(7, "Pullups", weeksOf(2, [G({ load: 10 })]))])
+  ])], { resultsId: "bp_review001", source: { templateId: null, templateName: "", profileId: "pf_testathlete", profileName: "Test Athlete", generatedOn: T.MODIFIED }, profileUsed: { rounding: 2.5, lifts: [{ name: "Squats", value: 200, extra: false }] } });
+  const did = (exercise, group, name, sets, reps, weight, rpe, more = {}) => ({ name, sets, reps, weight, rpe, rest: 90, notes: "", ref: { exercise, group }, ...more });
+  const session = (week, workout, date, actual) => ({ ref: { week, workout }, date, seq: 0, durationSec: 3600, comment: "", plan: null, actual });
+  const reviewResults = () => ({ bp_review001: { importedAt: T.MODIFIED, workouts: {
+    "r-1": session(1, "wk_2", "2026-12-07", [did("ex_3", 0, "Squats", 1, 5, 60, null), did("ex_3", 1, "Squats", 3, 5, 140, 8, { extraGroups: [{ sets: 1, reps: 5, weight: 100 }] })]),
+    "r-2": session(1, "wk_5", "2026-12-09", [did("ex_6", 0, "Close-Grip Bench", 3, 8, 60, 9), did("ex_7", 0, "Pullups", 2, 10, 0, null)]),
+    "r-3": session(2, "wk_2", "2026-12-14", [did("ex_3", 1, "Squats", 2, 5, 150, 8)])
+  } } });
+  const reviewSeed = () => ({ ...seed([T.ENTRY("rev", "program", reviewPlan()), T.ENTRY("m1", "template", musclePlans()[0].program)], { [PROFILES]: [{ ...T.athlete(), bodyweight: 80 }] }), [RESULTS]: reviewResults() });
+  group("REV", "Review what was done", () => openBuilder(reviewSeed()), { fresh: true });
+  const planOf = () => W().findEntry("lib_rev").program;
+  tc("REV-01", "The done sets count, not the plan", async () => {
+    const m = metrics(planOf(), "Squat", { done: true });
+    eq([m.sets, m.volume, m.weekCount, m.weeks.map(w => w.volume), m.names], [6, 2100 + 500 + 1500, 2, [2600, 1500], [{ name: "Squats", sets: 6 }]], "Squat: extra sets count, the warm-up does not");
+    near(m.pct, (15 * 70 + 5 * 50 + 10 * 75) / 30, "%1RM from the maxes of the program");
+    eq(metrics(planOf(), "Bench", { done: true }).names, [{ name: "Close-Grip Bench", sets: 3 }], "A swapped exercise counts with its own name");
+    near(muscles(planOf(), { done: true, bodyweight: 80 }).muscles.lats.kg.all, 2 * 10 * 80 * 0.55, "Pullups without weight count with the body weight");
+    eq(metrics(planOf(), "Squat").volume, 3000, "The plan did not change");
+  });
+  tc("REV-02", "Weeks that are still to come do not make the average lower", async () => {
+    const r = reviewResults();
+    delete r.bp_review001.workouts["r-3"];
+    await openBuilder({ ...reviewSeed(), [RESULTS]: r });
+    const m = metrics(planOf(), "Squat", { done: true });
+    eq([m.weekCount, m.weeks.length, m.volume / m.weekCount], [1, 2, 2600], "One finished week of two");
+    await openBuilder({ ...reviewSeed(), [RESULTS]: {} });
+    eq(metrics(planOf(), "Squat", { done: true }).weekCount, 1, "Without results nothing is divided by 0");
+  });
+  tc("REV-03", "The estimated 1RM", async () => {
+    const e = (kg, reps, rpe) => W().estimatedMax(kg, reps, rpe);
+    near(e(140, 5, 8), 168, "140 kg × 5 at RPE 8");
+    near(e(200, 1, 10), 200, "A single at RPE 10 is the 1RM");
+    eq([e(100, 9, 8), e(100, 5, null), e(null, 5, 8)], [null, null, null], "11 reps in total, no RPE, no kg");
+    eq(W().liftProgress(planOf(), "Squat"), { name: "Squats", first: 168, last: 180, weeks: 2 }, "Squat: week 1 and week 2");
+    eq(W().liftProgress(planOf(), "Deadlift"), null, "A lift that was not done");
+  });
+  tc("REV-04", "Planned or Done on the Compare page", async () => {
+    await compareThem("Review Plan", "Curl Plan");
+    await click(button("kg", $("#compare")), "kg");
+    eq($$("#compare .cmp-head").map(c => !!button("Done", c)), [false, true, false], "Only a program with results has the switch");
+    expect(main("Squat")[0].startsWith("1,500 kg"), "Planned");
+    await click(button("Done", $("#compare")), "Done");
+    expect(main("Squat")[0].startsWith("2,050 kg"), `Done (${main("Squat")[0]})`);
+    expect(textOf($$("#compare .cmp-head")[1]).includes("3 of 4 workouts done"), "How much of it is done");
+    eq(main("Deadlift")[0], "Not done", "A lift that was not done");
+  });
+  tc("REV-05", "Program history of an athlete", async () => {
+    await select("Test Athlete");
+    const cells = $$("#library .hist tbody tr").map(tr => [...tr.children].map(textOf));
+    eq(cells, [["Review Plan", "07/12/2026 – 14/12/2026", "3 of 4", "168 → 180 kgSquats · +12 kg", "77 kgClose-Grip Bench", "–"]], "The history");
+    await click(button("Review Plan", $("#library .hist")), "Review Plan");
+    eq([textOf($("#compare .title")), byLabel("Planned or done").querySelector(".on").textContent], ["Analysis", "Done"], "A click opens the Analysis page with what was done");
+    await openBuilder({ ...reviewSeed(), [RESULTS]: {} });
+    await select("Test Athlete");
+    expect(!$("#library .hist"), "No history without results");
+  });
+
+  // =====================================================================
   // RLB: the real library (local only)
   // =====================================================================
   let realText = null;
@@ -1270,6 +1816,17 @@
     const before = JSON.stringify(library());
     await reload();
     eq(JSON.stringify(library()), before, "The library after a reload");
+  });
+  tc("RLB-03", "Compare them: every exercise has muscles, nothing is lost", async () => {
+    for (const e of library()) {
+      const v = W().muscleVolume(e.program, { phase: null, snap: null, bodyweight: 80 });
+      eq(v.missing, [], `Exercises without muscles in program ${library().indexOf(e) + 1}`);
+      near(Object.values(v.muscles).reduce((n, m) => n + m.sets.all, 0), v.sets, "Sets of all muscles");
+    }
+    W().openCompare(library().slice(0, 4).map(e => e.id));
+    await click(button("kg", $("#compare")), "kg");
+    checkScreen("RLB-03 in kg");
+    await click(button("Library", $("#compare")), "Library");
   });
   tc("RLB-02", "Every program survives a file, and gives GymLog a correct file", async () => {
     library().forEach((e, i) => {

@@ -20,7 +20,7 @@ them to the new folder names.
 app as a powerlifter would use it, with the real Block 3. Spec `private
 docs/GymLog/specs/Feature Spec 2.4 Today Screen, Rest and RPE.md`; mock-up
 `Today Screen Redesign - Options.html`, Option A.
-**Built and tested in the browser (self-test 60 / 60 passed); published 25 December 2026, snapshot `2026-12-25 v88 b8`; phone run open.**
+**Built and tested in the browser (self-test 60 / 60 passed); published 25 December 2026, snapshot `2026-12-25 v88 b8`; iPhone self-test passed 25 December 2026 (58 / 60, 2 skipped as expected); feature closed, one real workout is in ROADMAP "Open user tests".**
 
 - **Today's Workout** (`renderTodayExercises`, `todayUnitHTML`,
   `todayCardHTML`, `targetHTML`): the active exercise is large at the top
@@ -62,7 +62,7 @@ docs/GymLog/specs/Feature Spec 2.4 Today Screen, Rest and RPE.md`; mock-up
   exact match. FOC-04 and FOC-06 now allow less than 1 px (`ringStays`); a
   planted 1 px jump still turns FOC-04 red. Only `selftest.html` changed, so
   the version stays v88. Published 25 December 2026, without a new snapshot (the
-  app is the same as in `2026-12-25 v88 b8`). New phone run open.
+  app is the same as in `2026-12-25 v88 b8`). Second iPhone run passed: 58 / 60, 2 skipped.
 
 ## Automated Self-Test (Roadmap 1.12, v87, 19 December 2026)
 `CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v87`. Why: each build was

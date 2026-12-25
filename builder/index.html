@@ -25,6 +25,7 @@
     --warn-tint: #1D1810;
     --warn-line: #5A4720;
     --info: #8FC7FF;
+    --m0: #343A35; --m1: #4B5B33; --m2: #6C8A2F; --m3: #97BE35; --m4: #C6FF3D;   /* volume per muscle, low to high */
     /* type: 5 sizes, weights 400 and 600 */
     --f-xs: 12px; --f-sm: 13px; --f-md: 14px; --f-lg: 16px; --f-xl: 20px;
     /* space */
@@ -371,6 +372,131 @@
   .pf-check input { accent-color: var(--danger); }
   .pf-check.no { color: var(--danger); }
 
+  /* ---- Compare page: one column per program. The program names stay at the top. ---- */
+  #compare { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  #compare-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 var(--s5) var(--s5); }
+  #compare-body:focus { outline: none; }
+  #compare .title { white-space: nowrap; }
+  .cmp-for { display: flex; align-items: center; gap: var(--s2); white-space: nowrap; }
+  .cmp-for select { max-width: 180px; }
+  #compare .seg { display: flex; }
+  #compare .seg button { border-radius: 0; margin-left: -1px; }
+  #compare .seg button:first-child { margin-left: 0; border-radius: var(--r2) 0 0 var(--r2); }
+  #compare .seg button:last-child { border-radius: 0 var(--r2) var(--r2) 0; }
+  #compare .seg button.on, #compare .cmp-on { background: var(--accent-tint); border-color: var(--accent); position: relative; }
+  .cmp-grid { display: grid; grid-template-columns: 152px repeat(var(--n), minmax(0, 1fr)); column-gap: var(--s5); }
+  .cmp-grid > div { min-width: 0; border-bottom: 1px solid var(--hair); padding: var(--s3) 0; }
+  .cmp-grid > .cmp-head { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom-color: var(--line); }
+  .cmp-head b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cmp-head select { display: block; max-width: 100%; margin-top: var(--s2); }
+  .cmp-info { display: block; color: var(--text-dim); font-size: var(--f-xs); }
+  .cmp-grid > .cmp-note { grid-column: 1 / -1; color: var(--warn); font-size: var(--f-sm); }
+  .cmp-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s1); }
+  .cmp-main .big { font-size: var(--f-xl); font-weight: 600; }
+  .cmp-main .acc { color: var(--accent); margin-left: var(--s3); }
+  .cmp-grid .diff { color: var(--text-dim); font-size: var(--f-sm); margin-left: var(--s1); }
+  .cmp-grid > .cmp-more { padding: var(--s1) 0; }
+  .cmp-chart { display: block; margin-top: var(--s2); }
+  .cmp-chart text { font-size: 11px; text-anchor: middle; fill: var(--text-dim); }
+  .cmp-chart .pc { fill: var(--text); }
+  .cmp-chart .bar { fill: var(--control); }
+  .cmp-chart .hit { fill: transparent; }
+  .cmp-chart .wk-col:hover .bar { fill: var(--text-dim); }
+  .cmp-chart polyline { fill: none; stroke: var(--accent); stroke-width: 1.5; pointer-events: none; }
+  .cmp-chart circle { fill: var(--accent); pointer-events: none; }
+  .cmp-chart .pc { pointer-events: none; }
+  /* Muscles on the Compare page. m0 to m4: the colours of the volume scale. */
+  .cmp-grid > .cmp-wide { grid-column: 1 / -1; padding: var(--s5) 0 var(--s2); }
+  .cmp-title { font-size: var(--f-xl); }
+  .cmp-wide > .cmp-info { max-width: 860px; }
+  .lift-btn { display: inline-flex; align-items: center; gap: var(--s1); min-height: 24px; padding: 0; border: none; border-radius: var(--r1); font-size: var(--f-lg); font-weight: 600; }
+  .lift-btn:hover:not(:disabled) { background: none; text-decoration: underline; }
+  .mus-key { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); margin-top: var(--s1); color: var(--text-dim); font-size: var(--f-xs); }
+  .mus-key > span { display: inline-flex; align-items: center; gap: var(--s1); }
+  .mus-key i { width: 12px; height: 12px; border-radius: 2px; }
+  .cmp-legend .mus-key { flex-direction: column; }
+  .mus-key i.own, .mus-bar i.own { background: var(--accent); }
+  .mus-key i.other, .mus-bar i.other { background: var(--info); }
+  .mus-key i.acc, .mus-bar i.acc { background: var(--text-dim); }
+  .mus-key .m0 { background: var(--m0); } .mus-key .m1 { background: var(--m1); } .mus-key .m2 { background: var(--m2); }
+  .mus-key .m3 { background: var(--m3); } .mus-key .m4 { background: var(--m4); }
+  .cmp-body .figs { display: flex; justify-content: center; gap: var(--s2); }
+  .cmp-body svg { width: 48%; max-width: 176px; height: auto; }
+  .cmp-body path { stroke: var(--bg); stroke-width: 1.6; }
+  .cmp-body .body { fill: var(--surface); stroke: none; }
+  .cmp-body .rest { fill: var(--raised); }
+  .cmp-body .m { cursor: pointer; }
+  .cmp-body .m:hover { stroke: var(--text); }
+  .cmp-body .m0 { fill: var(--m0); } .cmp-body .m1 { fill: var(--m1); } .cmp-body .m2 { fill: var(--m2); }
+  .cmp-body .m3 { fill: var(--m3); } .cmp-body .m4 { fill: var(--m4); }
+  .cmp-body .sel { stroke: var(--info); stroke-width: 5; paint-order: stroke; }
+  .cmp-mus-det > b { color: var(--info); font-size: var(--f-lg); }
+  .cmp-grid > .cmp-mus { display: flex; align-items: center; gap: var(--s2); min-height: 32px; padding: var(--s1) 0; }
+  .mus-btn { color: var(--text); }
+  .mus-btn.sel { color: var(--info); font-weight: 600; }
+  .mus-bar { flex: 1; min-width: 0; display: flex; gap: 1px; height: 10px; }
+  .mus-bar i { height: 100%; border-radius: 2px; }
+  .cmp-mus .v { width: 52px; text-align: right; }
+  .mus-ex { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 var(--s5); margin-top: var(--s2); }
+  .mus-ex > div { display: flex; gap: var(--s2); padding: var(--s1) 0; border-bottom: 1px solid var(--hair); }
+  .mus-ex .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mus-ex b + span { width: 60px; text-align: right; }
+
+  .cmp-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s2); }
+  .cmp-head .cmp-tools select { margin-top: 0; }
+  /* Analysis page (inside #compare, with the parts of the Compare page) */
+  .ana-pick { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s3) 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .ana-pick select { max-width: 320px; }
+  .ana-note { margin: var(--s3) 0 0; color: var(--warn); font-size: var(--f-sm); }
+  .ana-top { display: grid; grid-template-columns: minmax(260px, 380px) minmax(0, 1fr); gap: var(--s5); padding-top: var(--s2); }
+  .ana-legend { margin-top: var(--s2); text-align: center; }
+  .ana-legend .mus-key { justify-content: center; }
+  .ana-top .diff { color: var(--text-dim); font-size: var(--f-sm); margin-left: var(--s2); }
+  .ana-title { display: block; margin-top: var(--s5); }
+  .ana-lifts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s5); margin-top: var(--s2); }
+  .ana-more { display: flex; justify-content: space-between; gap: var(--s2); padding: var(--s1) 0; border-top: 1px solid var(--hair); }
+  .ana-wrap { overflow-x: auto; margin-top: var(--s2); }
+  .ana-table { width: 100%; border-collapse: collapse; }
+  .ana-table th { padding: var(--s1) var(--s2); color: var(--text-dim); font-size: var(--f-xs); font-weight: 600; text-align: left; white-space: nowrap; }
+  .ana-table td { padding: var(--s1) var(--s2); border-top: 1px solid var(--hair); }
+  .ana-table .n { text-align: right; white-space: nowrap; }
+  .ana-table .lift, .ana-table .all { font-weight: 600; }
+  .ana-table .cur { color: var(--accent); }
+  .ana-table tr.on td { background: var(--accent-tint); }
+  .ana-table .mus .link-btn { white-space: nowrap; }
+  .ana-table .mus .link-btn { margin-right: var(--s3); font-size: var(--f-xs); }
+  .ana-table .mus .sel { color: var(--info); font-weight: 600; }
+  .ana-days td:first-child { width: 120px; }
+  .heat { position: relative; display: block; min-width: 72px; padding: 0 var(--s1); }
+  .heat i { position: absolute; right: 0; top: 0; bottom: 0; background: var(--control); border-radius: 2px; }
+  .heat em { position: relative; font-style: normal; }
+  #compare-body > .mus-for { margin-top: var(--s5); }
+  .hist td { white-space: nowrap; }
+  .hist td:nth-child(-n+2), .hist .cmp-info { white-space: normal; }
+  /* Muscle table dialog */
+  .mt { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: var(--s5); }
+  .mt-left input { width: 100%; }
+  .mt-list { height: 52vh; overflow: auto; margin-top: var(--s2); }
+  .mt-list .pv-title { display: block; margin: var(--s3) 0 var(--s1); }
+  .mt-row { display: block; width: 100%; padding: var(--s1) var(--s2); background: none; border: none; border-bottom: 1px solid var(--hair); border-radius: 0; text-align: left; }
+  .mt-row .t { display: flex; align-items: baseline; gap: var(--s2); }
+  .mt-row > .hint { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mt-row.sel { background: var(--accent-tint); }
+  .mt-edit { max-height: 60vh; overflow: auto; }
+  .mt-edit .cmp-title { display: block; margin-bottom: var(--s3); word-break: break-word; }
+  .mt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s1) var(--s5); margin: var(--s3) 0; }
+  .mt-grid label { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+  .mt-grid span { white-space: nowrap; }
+  .modal .mt-grid input[type="text"].num-input { flex: none; width: 64px; text-align: right; }
+  .mt-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--s5); }
+  .mt-acts { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: flex-end; gap: var(--s2); padding: var(--s2) 0; background: var(--surface); }
+  .mt-acts > b { margin-right: auto; }
+
+  .cmp-picks { max-height: 50vh; overflow: auto; }
+  .cmp-picks .pv-title { margin: var(--s3) 0 var(--s1); }
+  .cmp-pick { display: flex; align-items: center; gap: var(--s2); min-height: 32px; cursor: pointer; }
+  .cmp-pick .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
   /* ---- Dialogs and the notice ---- */
   .overlay {
     position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6);
@@ -423,12 +549,14 @@
   <div id="profile-changed" hidden></div>
   <div id="phases" role="tablist" aria-label="Phases" hidden></div>
   <div id="library" hidden></div>
+  <div id="compare" hidden></div>
   <div id="workspace">
     <div class="main" id="main"><div id="grid"></div></div>
     <div class="detail" id="detail" hidden></div>
   </div>
   <div class="ver-foot" id="ver-foot" hidden></div>
 
+<script src="anatomy.js"></script>
 <script>
 'use strict';
 
@@ -437,7 +565,7 @@
    Pure functions: no drawing code here, so they are easy to test and reuse.
    ========================================================================== */
 
-var BUILDER_VERSION = 'b8';                 // the builder's revision: +1 with every change to builder/ (shown at the bottom)
+var BUILDER_VERSION = 'b12';                // the builder's revision: +1 with every change to builder/ (shown at the bottom)
 var DRAFT_KEY = 'builder_draft_v1';        // Phase 1 draft: read once to move it into the library, never written or deleted
 var PROGRAMS_KEY = 'builder_programs_v2';   // the library: array of { id, name, modified, program }
 var OLD_PROGRAMS_KEY = 'builder_programs_v1'; // the library before phases (b3 and older): read once to convert it, then left alone as a safety copy
@@ -450,6 +578,7 @@ var MAX_LIBRARY_FILE_BYTES = 20 * 1024 * 1024;
 var EXPORT_REMINDER_DAYS = 14;              // "Last exported" turns amber after this many days
 var STORAGE_LIMIT_CHARS = 5 * 1024 * 1024;  // browsers allow about 5 MB of text per site
 var EXERCISE_LIST_KEY = 'builder_exercise_list_v1';
+var MUSCLES_KEY = 'builder_muscles_v1';     // the exercises of the muscle table that the user changed or added
 var RESULTS_KEY = 'builder_results_v1';     // GymLog results per program resultsId (Phase 4): { [resultsId]: { importedAt, workouts } }
 var FORMAT_NAME = 'gym-program-builder';
 var FORMAT_VERSION = 2;                     // 2: a program is a list of phases (version 1 files are converted when they are opened)
@@ -885,7 +1014,7 @@ function newLift(name) {
 function newProfile(name) {
   return {
     format: PROFILE_FORMAT, version: PROFILE_VERSION, id: newProfileId(), name: name,
-    modified: todayIso(), rounding: 2.5, notes: '', unavailable: [],
+    modified: todayIso(), rounding: 2.5, bodyweight: null, notes: '', unavailable: [],
     lifts: []   // the coach adds each lift with its own name (Add lift)
   };
 }
@@ -906,6 +1035,7 @@ function cleanProfile(p) {
   if (typeof p.name !== 'string' || p.name.length > 200) return null;
   if (typeof p.modified !== 'string' || isNaN(new Date(p.modified).getTime())) return null;
   if (!isNum(p.rounding) || p.rounding < 0.5 || p.rounding > 10) return null;
+  if (p.bodyweight !== undefined && !(p.bodyweight === null || (isNum(p.bodyweight) && p.bodyweight >= 20 && p.bodyweight <= 300))) return null;   // not in files up to b9
   if (typeof p.notes !== 'string' || p.notes.length > 2000) return null;
   if (!Array.isArray(p.unavailable) || p.unavailable.length > MAX_EXERCISE_NAMES) return null;
   if (!p.unavailable.every(function (n) { return typeof n === 'string' && n.length >= 1 && n.length <= 200; })) return null;
@@ -972,6 +1102,441 @@ function recalcKg(prog) {
   });
 }
 
+/* --------------------------------------------------------------------------
+   Volume and intensity of the main lifts, for the Compare page (Feature Spec 2.1 Review and Compare).
+   These functions only calculate. Nothing here is saved, and nothing changes the program.
+   -------------------------------------------------------------------------- */
+
+var MAIN_LIFTS = ['Squat', 'Bench', 'Deadlift'];
+
+// The muscles, in the order of the list on the page: [key, name].
+var MUSCLES = [
+  ['chest', 'Chest'],
+  ['frontdelts', 'Front delts'],
+  ['sidedelts', 'Side delts'],
+  ['reardelts', 'Rear delts'],
+  ['rotatorcuff', 'Rotator cuff'],
+  ['triceps', 'Triceps'],
+  ['biceps', 'Biceps'],
+  ['forearms', 'Forearms'],
+  ['lats', 'Lats'],
+  ['upperback', 'Upper back'],
+  ['lowerback', 'Lower back'],
+  ['abs', 'Abs'],
+  ['serratus', 'Serratus'],
+  ['glutes', 'Glutes'],
+  ['abductors', 'Abductors'],
+  ['adductors', 'Adductors'],
+  ['quads', 'Quads'],
+  ['hamstrings', 'Hamstrings'],
+  ['calves', 'Calves']
+];
+
+// The muscle table: 'name|main lift (empty: accessory)|load|muscle %, …'. The volume of an exercise
+// is split between its muscles, 100% in total. The numbers are estimates (private docs, Muscle Table).
+// load: x2 = two dumbbells, or one arm or leg at a time (kg × 2); bw = body weight + kg;
+// bw65 = 65% of the body weight + kg. "Squats" is the low-bar squat.
+var BUILT_IN_EXERCISES = [
+  'Squats|Squat||glutes 30, quads 25, adductors 20, lowerback 15, hamstrings 5, abs 5',
+  'High-bar Squats|Squat||quads 40, glutes 25, adductors 15, lowerback 10, hamstrings 5, abs 5',
+  'Front Squats|Squat||quads 50, glutes 20, adductors 10, upperback 10, lowerback 5, abs 5',
+  'Bench|Bench||chest 50, triceps 25, frontdelts 25',
+  'Close-Grip Bench|Bench||triceps 45, chest 30, frontdelts 25',
+  'Incline Bench|Bench||chest 45, frontdelts 35, triceps 20',
+  'Conv. Deadlift|Deadlift||glutes 25, lowerback 25, hamstrings 20, quads 10, adductors 5, upperback 5, lats 5, forearms 5',
+  'Sumo Deadlift|Deadlift||glutes 30, quads 20, adductors 15, lowerback 15, hamstrings 10, upperback 5, forearms 5',
+  'Romanian Deadlifts|Deadlift||hamstrings 40, glutes 30, lowerback 20, upperback 5, forearms 5',
+  'DB Bench||x2|chest 55, frontdelts 25, triceps 20',
+  'Incline DB Bench||x2|chest 50, frontdelts 35, triceps 15',
+  'Dips||bw|triceps 45, chest 35, frontdelts 20',
+  'Pushups||bw65|chest 50, triceps 25, frontdelts 20, abs 5',
+  'OHP|||frontdelts 50, triceps 25, sidedelts 15, upperback 5, abs 5',
+  'Physio Suggested OHP|||frontdelts 50, triceps 25, sidedelts 20, upperback 5',
+  'DB OHP||x2|frontdelts 50, triceps 25, sidedelts 20, upperback 5',
+  'DB Shoulder Press||x2|frontdelts 50, triceps 25, sidedelts 20, upperback 5',
+  'DB Shoulder Raises||x2|sidedelts 85, upperback 15',
+  'Pullups||bw|lats 55, biceps 20, upperback 15, reardelts 5, forearms 5',
+  'Lat Pulldowns|||lats 55, biceps 20, upperback 15, reardelts 5, forearms 5',
+  'Cable Pullover|||lats 85, triceps 10, chest 5',
+  'Seated Rows|||upperback 40, lats 35, biceps 15, reardelts 10',
+  'Pendlay Rows|||upperback 35, lats 35, biceps 10, reardelts 10, lowerback 10',
+  'Single Arm DB Row||x2|lats 40, upperback 30, biceps 15, reardelts 10, forearms 5',
+  'Face Pulls|||reardelts 45, upperback 35, rotatorcuff 20',
+  'Bent Over Reverse DB Flye||x2|reardelts 65, upperback 35',
+  'Band Pull Apart|||reardelts 50, upperback 50',
+  'T3 Raise||x2|upperback 80, reardelts 20',
+  'Trap Raises|||upperback 100',
+  'Tricep Pulldowns|||triceps 100',
+  'Overhead DB Extension|||triceps 100',
+  'Skull Crushers|||triceps 100',
+  'Tricep Kickbacks||x2|triceps 90, reardelts 10',
+  'Concentration Curls||x2|biceps 90, forearms 10',
+  'Preacher Curls|||biceps 95, forearms 5',
+  'Cable Bicep Curls|||biceps 90, forearms 10',
+  'Rope Bicep Curls|||biceps 70, forearms 30',
+  'Seated DB Curls||x2|biceps 90, forearms 10',
+  'Standing Barbell Curls|||biceps 90, forearms 10',
+  'Alternating DB Curls||x2|biceps 90, forearms 10',
+  'Hammer Curls||x2|biceps 65, forearms 35',
+  'Leg Press|||quads 60, glutes 25, adductors 15',
+  'Leg Extensions|||quads 100',
+  'Barbell Lunges|||quads 45, glutes 30, adductors 15, hamstrings 5, abductors 5',
+  'DB Bulgarian Split Squats||x2|quads 45, glutes 35, adductors 10, hamstrings 5, abductors 5',
+  'Hamstring Curl Machine|||hamstrings 90, calves 10',
+  'Back Extension|||lowerback 50, glutes 25, hamstrings 25',
+  'Hip Adduction|||adductors 100',
+  'Hip Abduction|||abductors 90, glutes 10',
+  'Calf Machine|||calves 100',
+  'Single Leg Calf Raise||x2|calves 100',
+  'Hanging Leg Raise|||abs 90, forearms 10',
+  'Ab Roller|||abs 80, lats 10, serratus 10',
+  'Dragon Flags|||abs 90, lats 10',
+  'Cable Crunch|||abs 100',
+  'Planks|||abs 100',
+  'Cable External Rotation|||rotatorcuff 100',
+  'DB External Rotation||x2|rotatorcuff 100',
+  'Shoulder Ext. Rotation|||rotatorcuff 100',
+  'Serratus Anterior Raise|||serratus 80, frontdelts 20'
+];
+
+// Other names for an exercise of the table.
+var EXERCISE_ALIASES = {
+  'squat': 'squats', 'back squat': 'squats', 'back squats': 'squats', 'low-bar squat': 'squats', 'low-bar squats': 'squats',
+  'paused squat': 'squats', 'paused squats': 'squats', 'high-bar squat': 'high-bar squats', 'front squat': 'front squats',
+  'bench press': 'bench', 'paused bench': 'bench', 'paused bench press': 'bench',
+  'close-grip bench press': 'close-grip bench', 'incline bench press': 'incline bench',
+  'deadlift': 'conv. deadlift', 'deadlifts': 'conv. deadlift', 'conventional deadlift': 'conv. deadlift',
+  'paused deadlift': 'conv. deadlift', 'deficit deadlift': 'conv. deadlift', 'romanian deadlift': 'romanian deadlifts',
+  'pull-ups': 'pullups', 'push-ups': 'pushups'
+};
+
+// The table by name in small letters: { name, lift (or null), load, m: { muscle: % } }.
+var EXERCISE_TABLE = (function () {
+  var table = Object.create(null);
+  BUILT_IN_EXERCISES.forEach(function (line) {
+    var part = line.split('|');
+    var m = {};
+    part[3].split(', ').forEach(function (x) { var at = x.lastIndexOf(' '); m[x.slice(0, at)] = Number(x.slice(at + 1)); });
+    table[part[0].toLowerCase()] = { name: part[0], lift: part[1] || null, load: part[2], m: m };
+  });
+  return table;
+})();
+
+/* The exercises the user changed or added (spec 5.6): { [name in small letters]: { name, lift, load, m } }.
+   They go before the built-in table. Stored under builder_muscles_v1, and part of the backup file. */
+var muscleEdits = Object.create(null);
+
+// Reads the edits from storage or a backup. An item with an unknown muscle, lift or load, or a total
+// that is not 100, is left out; the others stay.
+function cleanMuscleEdits(raw) {
+  var out = Object.create(null);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  Object.keys(raw).slice(0, MAX_EXERCISE_NAMES).forEach(function (k) {
+    var x = raw[k];
+    if (!x || typeof x !== 'object' || !x.m || typeof x.m !== 'object' || Array.isArray(x.m)) return;
+    var name = (typeof x.name === 'string' ? x.name : k).trim();
+    if (name === '' || name.length > 200) return;
+    if (x.lift !== null && MAIN_LIFTS.indexOf(x.lift) < 0) return;
+    if (['', 'x2', 'bw', 'bw65'].indexOf(x.load) < 0) return;
+    var m = {}, total = 0;
+    var ok = Object.keys(x.m).every(function (key) {
+      if (!MUSCLES.some(function (y) { return y[0] === key; }) || !isWholeBetween(x.m[key], 1, 100)) return false;
+      m[key] = x.m[key];
+      total += x.m[key];
+      return true;
+    });
+    if (ok && total === 100) out[name.toLowerCase()] = { name: name, lift: x.lift, load: x.load, m: m };
+  });
+  return out;
+}
+
+function musclesLoad() {
+  try { return cleanMuscleEdits(JSON.parse(localStorage.getItem(MUSCLES_KEY))); } catch (err) { return Object.create(null); }
+}
+function musclesSave() { return saveJson(MUSCLES_KEY, muscleEdits); }
+
+// The built-in numbers of an exercise (also by another name for it), or null.
+function builtInEntry(name) {
+  var key = name.trim().toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(EXERCISE_ALIASES, key)) key = EXERCISE_ALIASES[key];
+  return EXERCISE_TABLE[key] || null;
+}
+
+// The numbers that count: the user's own for this name, then the user's or the built-in ones of the
+// exercise that this name stands for.
+function tableEntry(name) {
+  var own = muscleEdits[name.trim().toLowerCase()];
+  if (own) return own;
+  var item = builtInEntry(name);
+  return item ? muscleEdits[item.name.toLowerCase()] || item : null;
+}
+
+// Every exercise of the table, with the user's numbers, by name.
+function allTableEntries() {
+  var keys = Object.keys(EXERCISE_TABLE).concat(Object.keys(muscleEdits).filter(function (k) { return !EXERCISE_TABLE[k]; }));
+  return keys.map(function (k) { return muscleEdits[k] || EXERCISE_TABLE[k]; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }); });
+}
+
+// The main lift an exercise belongs to, or null for an accessory.
+function liftOf(name) {
+  var item = tableEntry(name);
+  return item ? item.lift : null;
+}
+
+// Exercises that look like a main lift by their name but are in no lift group: the page names them,
+// so that nobody thinks they are counted.
+function uncountedLifts(prog, phaseNo) {
+  var out = [];
+  prog.phases.forEach(function (ph, i) {
+    if (phaseNo !== null && i !== phaseNo) return;
+    ph.workouts.forEach(function (w) {
+      w.exercises.forEach(function (ex) {
+        var name = ex.name.trim();
+        if (/squat|bench|deadlift/i.test(name) && liftOf(name) === null && !out.some(function (n) { return sameName(n, name); })) out.push(name);
+      });
+    });
+  });
+  return out;
+}
+
+// The max of an exercise in a snapshot (`profileUsed`), or null.
+function maxFromSnapshot(name, snap) {
+  if (!snap) return null;
+  var found = snap.lifts.filter(function (l) { return sameName(l.name, name); })[0];
+  return found && found.value > 0 ? found.value : null;
+}
+
+// Adds up a list of { workout, name, sets, reps, kg, pct, rpe }. Averages count only the sets that
+// have the value; with none of them the result is null, never 0.
+function sumSets(rows) {
+  var t = { sets: 0, reps: 0, volume: 0, kgSets: 0, pctSets: 0, heavySets: 0, pct: null, rpe: null };
+  var pctReps = 0, pctSum = 0, rpeSets = 0, rpeSum = 0;
+  rows.forEach(function (r) {
+    var reps = r.sets * r.reps;
+    t.sets += r.sets;
+    t.reps += reps;
+    if (r.kg !== null) { t.kgSets += r.sets; t.volume += reps * r.kg; }
+    if (r.pct !== null) {
+      t.pctSets += r.sets;
+      pctReps += reps;
+      pctSum += reps * r.pct;
+      if (r.pct >= 85) t.heavySets += r.sets;
+    }
+    if (r.rpe !== null) { rpeSets += r.sets; rpeSum += r.sets * r.rpe; }
+  });
+  if (pctReps > 0) t.pct = pctSum / pctReps;
+  if (rpeSets > 0) t.rpe = rpeSum / rpeSets;
+  return t;
+}
+
+// The finished workouts of one week (0-based, in its phase) of one workout, the latest first.
+function resultsOfWorkout(prog, week, workoutId) {
+  var res = programResults(prog);
+  if (!res) return [];
+  return Object.keys(res.workouts).map(function (id) { return res.workouts[id]; }).filter(function (w) {
+    return w.ref.week === week + 1 && w.ref.workout === workoutId;
+  }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.seq - a.seq; });
+}
+
+// The sets of a finished workout in the same form as countedGroup. Sets that the program calls a
+// warm-up do not count. GymLog saves a blank weight as 0, so no weight can mean "body weight only".
+function doneRowsOf(attempt, workout, week, snap) {
+  var rows = [];
+  attempt.actual.forEach(function (e) {
+    var ex = e.ref ? workout.exercises.filter(function (x) { return x.id === e.ref.exercise; })[0] : null;
+    var planned = ex && ex.weeks[week] ? ex.weeks[week].groups[e.ref.group] : null;
+    if (planned && planned.setType === 'warmup') return;
+    var max = maxFromSnapshot(e.name, snap);
+    [{ sets: e.sets, reps: e.reps, weight: e.weight, rpe: e.rpe }].concat(e.extraGroups || []).forEach(function (g) {
+      if (!(g.sets > 0) || !(g.reps > 0)) return;
+      var kg = g.weight > 0 ? g.weight : null;
+      rows.push({ name: e.name, sets: g.sets, reps: g.reps, kg: kg, zero: kg === null, pct: kg !== null && max !== null ? kg / max * 100 : null, rpe: g.rpe > 0 ? g.rpe : null });
+    });
+  });
+  return rows;
+}
+
+// The sets that count, for each week and workout. `options`: phase (index, or null for the whole
+// program), workout (index, or null or left out for all), snap (the maxes of an athlete, for a
+// program that has none of its own) and done (true: what was done in GymLog instead of the plan).
+// Returns { weekCount, weeks: [{ week (program week number), workouts: [rows] }] }. For done sets
+// weekCount is the number of weeks with a finished workout, so an average is not made too low by
+// weeks that are still to come. It is never 0.
+function countedWeeks(prog, options) {
+  var snap = prog.profileUsed || options.snap || null;
+  var only = isNum(options.workout) ? options.workout : null;
+  var weeks = [], finished = 0;
+  prog.phases.forEach(function (ph, i) {
+    if (options.phase !== null && i !== options.phase) return;
+    for (var w = 0; w < ph.weeks; w++) {
+      var item = { week: phaseStart(prog, i) + w + 1, workouts: [] };
+      var any = false;
+      ph.workouts.forEach(function (workout, wi) {
+        var rows = [];
+        if (options.done) {
+          var last = resultsOfWorkout(prog, w, workout.id)[0];
+          if (last) { any = true; rows = doneRowsOf(last, workout, w, snap); }
+        } else {
+          workout.exercises.forEach(function (ex) { rows = rows.concat(countedRows(ex, ex.weeks[w], snap)); });
+        }
+        if (only === null || wi === only) item.workouts.push(rows);
+      });
+      if (any) finished++;
+      weeks.push(item);
+    }
+  });
+  return { weekCount: options.done ? Math.max(1, finished) : weeks.length, weeks: weeks };
+}
+
+// The numbers of one main lift in a program. `options` as in countedWeeks. Returns the totals of
+// sumSets, and: weekCount, days (workouts with this lift), names [{ name, sets }] (most sets first)
+// and weeks [{ week (program week number), ...sumSets }].
+function liftMetrics(prog, lift, options) {
+  var counted = countedWeeks(prog, options);
+  var all = [], names = [], days = 0;
+  var weeks = counted.weeks.map(function (item) {
+    var rows = [];
+    item.workouts.forEach(function (list) {
+      var mine = list.filter(function (r) { return liftOf(r.name) === lift; });
+      if (mine.length > 0) days++;
+      rows = rows.concat(mine);
+    });
+    all = all.concat(rows);
+    return Object.assign({ week: item.week }, sumSets(rows));
+  });
+  all.forEach(function (r) {
+    var item = names.filter(function (n) { return sameName(n.name, r.name); })[0];
+    if (!item) { item = { name: r.name.trim(), sets: 0 }; names.push(item); }
+    item.sets += r.sets;
+  });
+  names.sort(function (a, b) { return b.sets - a.sets; });
+  return Object.assign(sumSets(all), { weekCount: counted.weekCount, days: days, names: names, weeks: weeks });
+}
+
+// The exercises of a program with their totals: [{ name, item (of the muscle table, or null), lo, hi
+// (reps), ...sumSets }], the main lifts first. `options` as in muscleVolume. The volume counts
+// dumbbells and body weight as the muscles do, so all exercises together equal all muscles.
+function exerciseTotals(prog, options) {
+  var list = [];
+  countedWeeks(prog, options).weeks.forEach(function (week) {
+    week.workouts.forEach(function (rows) {
+      rows.forEach(function (r) {
+        var x = list.filter(function (y) { return sameName(y.name, r.name); })[0];
+        if (!x) { x = { name: r.name.trim(), item: tableEntry(r.name), rows: [] }; list.push(x); }
+        x.rows.push(Object.assign({}, r, { kg: x.item ? muscleKg(r, x.item.load, options.bodyweight) : r.kg }));
+      });
+    });
+  });
+  function rank(x) { return x.item && x.item.lift ? 0 : 1; }
+  return list.map(function (x, i) {
+    var reps = x.rows.map(function (r) { return r.reps; });
+    return Object.assign({ name: x.name, item: x.item, lo: Math.min.apply(null, reps), hi: Math.max.apply(null, reps), at: i }, sumSets(x.rows));
+  }).sort(function (a, b) { return rank(a) - rank(b) || a.at - b.at; });
+}
+
+// The estimated 1RM of a set, or null. Only for sets with 10 or fewer reps + reps in reserve:
+// with more the estimate is too rough. 140 kg × 5 at RPE 8 gives 168 kg.
+function estimatedMax(kg, reps, rpe) {
+  if (kg === null || rpe === null) return null;
+  var most = reps + 10 - rpe;
+  return most > 10 || most < 1 ? null : kg * 36 / (37 - most);
+}
+
+// How the estimated 1RM of a main lift changed in the finished workouts: the best set of the first
+// and of the last week with an estimate, of the one exercise with an estimate in the most weeks
+// (two exercises can not be compared). { name, first, last, weeks }, or null.
+function liftProgress(prog, lift) {
+  var list = [];
+  countedWeeks(prog, { phase: null, done: true }).weeks.forEach(function (week) {
+    week.workouts.forEach(function (rows) {
+      rows.forEach(function (r) {
+        if (liftOf(r.name) !== lift) return;
+        var e = estimatedMax(r.kg, r.reps, r.rpe);
+        if (e === null) return;
+        var x = list.filter(function (y) { return sameName(y.name, r.name); })[0];
+        if (!x) { x = { name: r.name.trim(), best: [] }; list.push(x); }
+        var last = x.best[x.best.length - 1];
+        if (last && last.week === week.week) last.kg = Math.max(last.kg, e);
+        else x.best.push({ week: week.week, kg: e });
+      });
+    });
+  });
+  if (list.length === 0) return null;
+  var pick = list.reduce(function (a, b) { return b.best.length > a.best.length ? b : a; });
+  return { name: pick.name, first: pick.best[0].kg, last: pick.best[pick.best.length - 1].kg, weeks: pick.best.length };
+}
+
+// The set groups of one week of an exercise that count: no warm-ups, nothing that is left out.
+function countedRows(ex, week, snap) {
+  if (!week.included) return [];
+  return week.groups.filter(function (g) { return !g.off && g.setType !== 'warmup'; })
+    .map(function (g) { return countedGroup(g, ex.name, snap); });
+}
+
+// One set group as the calculation needs it. A rep range counts with its lower number. RIR 2 is RPE 8.
+function countedGroup(g, name, snap) {
+  var kg = gymlogWeight(g);
+  if (kg === null && g.loadType === 'pct') kg = kgFromSnapshot(g.load, name, snap);
+  var zero = kg === 0;
+  if (zero) kg = null;   // 0 kg means "no weight", as in the results
+  var pct = null;
+  if (g.loadType === 'pct') pct = g.load;
+  else if (kg !== null) {
+    var max = maxFromSnapshot(name, snap);
+    if (max !== null) pct = kg / max * 100;
+  }
+  var rpe = g.loadType === 'rpe' ? g.load : g.rpe;
+  var rir = g.loadType === 'rir' ? g.load : g.rir;
+  if (rpe === null && rir !== null) rpe = 10 - rir;
+  return { name: name, sets: g.sets, reps: g.reps, kg: kg, zero: zero, pct: pct, rpe: rpe };
+}
+
+// The kg that one rep of an exercise counts for the muscles, or null when it is not known.
+// Two dumbbells (or one arm or leg at a time) count two times. Pull-ups, dips and push-ups add
+// (a part of) the body weight; without a body weight only the added kg counts.
+function muscleKg(row, load, bodyweight) {
+  if (load === 'x2') return row.kg === null ? null : row.kg * 2;
+  if ((load === 'bw' || load === 'bw65') && bodyweight !== null) {
+    if (row.kg === null && !row.zero) return null;
+    return bodyweight * (load === 'bw' ? 1 : 0.65) + (row.kg || 0);
+  }
+  return row.kg;
+}
+
+// The volume of a program for each muscle, split with the table. `options` as in countedWeeks, and
+// bodyweight (kg or null). Returns { weekCount, sets, kgSets, missing [names without muscles],
+// needsBodyweight, muscles: { [key]: { kg, sets } } }, where kg and sets are both
+// { all, byLift: { [lift or 'other']: n }, by: { [exercise]: n } }. Totals, not per week.
+function muscleVolume(prog, options) {
+  var counted = countedWeeks(prog, options);
+  var out = { weekCount: counted.weekCount, sets: 0, kgSets: 0, missing: [], needsBodyweight: false, muscles: {} };
+  function empty() { return { all: 0, byLift: {}, by: Object.create(null) }; }
+  MUSCLES.forEach(function (m) { out.muscles[m[0]] = { kg: empty(), sets: empty() }; });
+  function add(sum, lift, name, v) {
+    sum.all += v;
+    sum.byLift[lift] = (sum.byLift[lift] || 0) + v;
+    sum.by[name] = (sum.by[name] || 0) + v;
+  }
+  function addRow(row) {
+    var item = tableEntry(row.name);
+    if (!item) {
+      if (!out.missing.some(function (n) { return sameName(n, row.name); })) out.missing.push(row.name.trim());
+      return;
+    }
+    var kg = muscleKg(row, item.load, options.bodyweight);
+    if (item.load.slice(0, 2) === 'bw' && options.bodyweight === null) out.needsBodyweight = true;
+    out.sets += row.sets;
+    if (kg !== null) out.kgSets += row.sets;
+    Object.keys(item.m).forEach(function (key) {
+      var share = item.m[key] / 100;
+      add(out.muscles[key].sets, item.lift || 'other', item.name, row.sets * share);
+      if (kg !== null) add(out.muscles[key].kg, item.lift || 'other', item.name, row.sets * row.reps * kg * share);
+    });
+  }
+  counted.weeks.forEach(function (week) { week.workouts.forEach(function (rows) { rows.forEach(addRow); }); });
+  return out;
+}
+
 // What generating `template` for `profile` would do, for the dialog:
 // { total, resolved, unmatched: [exercise names with no lift of that name], noValue: [lifts with no max],
 //   unavailable: [exercises the athlete cannot do] }. `extras` is { exerciseName: kg }.
@@ -1032,6 +1597,7 @@ function buildLibraryFile(exportedOn) {
     profiles: deepCopy(profiles),
     versions: [],
     exerciseList: loadExerciseList(),
+    muscles: deepCopy(muscleEdits),   // the user's changes to the muscle table; files up to b10 have none
     results: deepCopy(results)   // GymLog results per program (Phase 4); older files have none
   };
 }
@@ -1079,7 +1645,7 @@ function parseLibraryFile(text) {
     });
   }
   if (data.results !== undefined && (!data.results || typeof data.results !== 'object' || Array.isArray(data.results))) return null;
-  return { entries: entries, profiles: profs, exerciseList: names, results: cleanResultsMap(data.results) };
+  return { entries: entries, profiles: profs, exerciseList: names, results: cleanResultsMap(data.results), muscles: data.muscles === undefined ? null : cleanMuscleEdits(data.muscles) };
 }
 
 function librarySavePrograms(list) { return saveJson(PROGRAMS_KEY, list); }
@@ -1565,6 +2131,7 @@ function startUp() {
   library = libraryLoadPrograms();
   profiles = profilesLoad();
   results = resultsLoad();
+  muscleEdits = musclesLoad();
   // The very first visit (no library saved yet): move the Phase 1 draft in, if there is one (the
   // draft key itself is left alone). A library that the user emptied stays empty.
   // A library saved before the phases was converted by libraryLoadPrograms: save it under the new key.
@@ -2244,12 +2811,18 @@ function applyImport(data, mode) {
   if (data.exerciseList.length && (mode === 'replace' || loadExerciseList().length === 0)) {
     try { localStorage.setItem(EXERCISE_LIST_KEY, JSON.stringify(data.exerciseList)); } catch (err) { /* reported below if the library fails too */ }
   }
+  // The muscle table: Replace uses the file's changes (if it has them); Add only brings exercises that were not changed here.
+  if (data.muscles) {
+    if (mode === 'replace') muscleEdits = data.muscles;
+    else Object.keys(data.muscles).forEach(function (k) { if (!muscleEdits[k]) muscleEdits[k] = data.muscles[k]; });
+  }
   adoptProgramsWithoutAthlete();   // a program in the file without an athlete becomes a template
   if (!findEntry(currentId)) setCurrent(mostRecentEntry());
   libSel = null;
   var savedPrograms = saveLibrary();
   var savedProfiles = saveProfiles();
   if (!resultsSave()) savedPrograms = false;
+  if (data.muscles && !musclesSave()) savedPrograms = false;
   if (!savedPrograms || !savedProfiles) showMessage('Restore backup', 'The imported items could not be saved in this browser. They are in memory only until the page closes.');
   render();
   showNotice('Imported ' + plural(data.entries.length, 'program') + (data.profiles.length ? ' and ' + plural(data.profiles.length, 'athlete') : '') + '.');
@@ -2891,6 +3464,7 @@ function renderHeader() {
       onclick: exportEverything
     }));
   }
+  right.push(el('button', { text: 'Analysis', title: 'What this program trains: volume, intensity and muscles', onclick: function () { openAnalysis(currentId, { fromEditor: true }); } }));
   // A template has no athlete, so there is nothing to send to GymLog: its main action is to use it.
   right.push(isTemplate
     ? el('button', { className: 'primary', text: 'Use for athlete', onclick: function () { openGenerateDialog({ template: openEntry }); } })
@@ -4317,13 +4891,7 @@ function resultsDoneCount(res, prog) {
   return Object.keys(seen).length;
 }
 // Every result of one week (0-based) of one workout, the latest first.
-function resultAttempts(week, workoutId) {
-  var res = programResults(program);
-  if (!res) return [];
-  return Object.keys(res.workouts).map(function (id) { return res.workouts[id]; }).filter(function (w) {
-    return w.ref.week === week + 1 && w.ref.workout === workoutId;
-  }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.seq - a.seq; });
-}
+function resultAttempts(week, workoutId) { return resultsOfWorkout(program, week, workoutId); }
 
 // The prescription of a set group in the numbers GymLog gets (see gymlogExerciseEntry).
 function rxValues(g) {
@@ -4600,11 +5168,16 @@ function render() {
     document.getElementById('phases').hidden = true;
     workspace.hidden = true;
     document.getElementById('ver-foot').hidden = true;   // the library footer shows the version
-    lib.hidden = false;
-    renderLibrary();
+    // The Compare page takes the place of the Library. It closes when fewer than two of its programs are left.
+    if (compare && comparePrograms().length < 2) compare = null;
+    if (analysis && !findEntry(analysis.id)) analysis = null;
+    lib.hidden = !!measurePage();
+    document.getElementById('compare').hidden = !measurePage();
+    if (measurePage()) renderMeasurePage(); else renderLibrary();
     return;
   }
   lib.hidden = true;
+  document.getElementById('compare').hidden = true;
   header.hidden = false;
   workspace.hidden = false;
   var verFoot = document.getElementById('ver-foot');
@@ -4902,7 +5475,9 @@ function renderEntryPanel(entry) {
   var menu = menuButton('More actions for ' + (entry.name || 'this item'), function () {
     var items = [
       { text: 'Rename', onClick: function () { renameProgram(entry); } },
-      { text: 'Duplicate', onClick: function () { duplicateProgram(entry); } }
+      { text: 'Duplicate', onClick: function () { duplicateProgram(entry); } },
+      { text: 'Analysis', onClick: function () { openAnalysis(entry.id); } },
+      { text: 'Compare with…', off: library.length < 2 ? 'There is no other program yet' : null, onClick: function () { openCompareDialog([entry.id]); } }
     ];
     if (!isTemplate) items.push({ text: 'Save as template', onClick: function () { saveAsTemplate(entry); } });
     items.push({ text: 'Export program file', onClick: function () { downloadProgram(p); } });
@@ -5008,6 +5583,10 @@ function renderLibrary() {
   box.appendChild(el('div', { className: 'lib-bar' }, [
     el('span', { className: 'title', text: 'Library' }),
     el('div', { className: 'spacer' }, [
+      el('button', {
+        text: 'Compare…', disabled: library.length < 2 ? '' : null, title: library.length < 2 ? 'Needs two programs or templates' : 'Compare the volume and intensity of 2 to 4 programs',
+        onclick: function () { openCompareDialog([]); }
+      }),
       importBtn,
       el('button', { text: 'Send file to phone', title: 'Send a GymLog import file or a GymLog backup to the phone', onclick: sendFileToPhone }),
       el('button', { text: 'Back up everything', title: 'Save templates, athletes and programs in one file', onclick: exportEverything })
@@ -5025,6 +5604,884 @@ function renderLibrary() {
   var key = sel ? sel.type + ':' + sel.item.id : '';
   det.scrollTop = key === libPanelKey ? detScroll : 0;
   libPanelKey = key;
+}
+
+/* ==========================================================================
+   COMPARE PAGE: volume and intensity of the main lifts and the volume for each muscle, 2 to 4 programs side by side.
+   It only reads the programs. What is chosen here is screen state and is not saved.
+   ========================================================================== */
+
+var MAX_COMPARE = 4;
+// null, or { ids, phases: { [id]: index or null }, unit: 'kg' | 'sets' | null (the page decides), more, athlete,
+// muscle (the chosen one), lift (the opened main lift or null), done: { [id]: true for what was done in GymLog } }
+var compare = null;
+
+function comparePrograms() {
+  return compare.ids.map(findEntry).filter(function (e) { return !!e; });
+}
+
+function openCompare(ids) {
+  var old = compare || analysis;
+  var before = compare;
+  compare = { ids: ids, phases: {}, done: before ? before.done : {}, unit: old ? old.unit : null, more: !!old && old.more, athlete: old ? old.athlete : null,
+    muscle: old ? old.muscle : 'lowerback', lift: before ? before.lift : null };
+  ids.forEach(function (id) { compare.phases[id] = before && before.phases[id] !== undefined ? before.phases[id] : null; });
+  analysis = null;
+  render();
+  document.getElementById('compare-body').scrollTop = 0;
+}
+
+function closeCompare() {
+  compare = null;
+  render();
+}
+
+// Choose the programs. `chosen`: ids that are ticked at the start. The first one ticked is the
+// first column, and the other columns show their difference to it.
+function openCompareDialog(chosen) {
+  var ids = chosen.slice();
+  var rows = [];
+  var go = el('button', { className: 'primary', text: 'Compare', onclick: function () { closeModal(); openCompare(ids); } });
+  function update() {
+    rows.forEach(function (r) {
+      var at = ids.indexOf(r.id);
+      r.box.checked = at >= 0;
+      r.box.disabled = at < 0 && ids.length >= MAX_COMPARE;
+      r.place.textContent = at < 0 ? '' : at === 0 ? 'First' : String(at + 1);
+    });
+    go.disabled = ids.length < 2;
+  }
+  function row(entry) {
+    var box = el('input', { type: 'checkbox' });
+    var place = el('span', { className: 'hint' });
+    box.addEventListener('change', function () {
+      if (box.checked) ids.push(entry.id); else ids.splice(ids.indexOf(entry.id), 1);
+      update();
+    });
+    rows.push({ id: entry.id, box: box, place: place });
+    return el('label', { className: 'cmp-pick' }, [box, el('span', { className: 't', text: entry.name || '(No name)' }), place]);
+  }
+  var list = el('div', { className: 'cmp-picks' });
+  function section(title, entries) {
+    if (entries.length === 0) return;
+    list.appendChild(el('span', { className: 'pv-title', text: title }));
+    entries.forEach(function (e) { list.appendChild(row(e)); });
+  }
+  section('Templates', library.filter(function (e) { return e.kind === 'template'; }).sort(byName));
+  profiles.slice().sort(function (a, b) { return a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }); }).forEach(function (p) {
+    section(p.name || '(No name)', programsOfAthlete(p).sort(byNewest));
+  });
+  update();
+  openModal({
+    title: 'Compare programs',
+    body: el('div', null, [el('p', { text: 'Choose 2 to 4. The first one is what the others are compared with.' }), list]),
+    actions: [el('button', { text: 'Cancel', onclick: closeModal }), go]
+  });
+}
+
+// "6,870": whole kg with a comma for the thousands.
+function bigKg(v) { return Math.round(v).toLocaleString('en-GB'); }
+function oneDecimal(v) { return v === null ? '–' : String(Math.round(cleanNum(v * 10)) / 10); }   // cleanNum: 2.85 shows as 2.9
+// "+3.1", "−60", or "same": a difference to the first program.
+function differenceText(d) {
+  var r = Math.round(cleanNum(d * 10)) / 10;
+  return r === 0 ? 'same' : (r > 0 ? '+' : '−') + Math.abs(r);
+}
+function allHaveKg(m) { return m.sets > 0 && m.kgSets === m.sets; }
+
+function svgEl(tag, attrs, text) {
+  var node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+// The weeks of one lift: a bar for the volume, and above it a line for the intensity with its % at
+// each point. `scale`: { width (px), top (highest volume), lo and hi (range of the %) }, the same for
+// every program on the page. A % that would touch its neighbour is left out; the bar's tooltip has it.
+function liftChart(m, unit, scale) {
+  var step = Math.min(44, scale.width / m.weeks.length);
+  var bar = Math.max(2, step - Math.min(6, step * 0.2));
+  var every = Math.ceil(14 / step);
+  var svg = svgEl('svg', { 'class': 'cmp-chart', width: scale.width, height: 112, role: 'img', 'aria-label': 'Volume and intensity in each week' });
+  var line = [], points = [];
+  m.weeks.forEach(function (w, i) {
+    var x = i * step, mid = x + bar / 2;
+    var v = unit === 'kg' ? w.volume : w.sets;
+    var h = scale.top > 0 ? v / scale.top * 44 : 0;
+    var words = 'Week ' + w.week + ': ' + (w.sets === 0 ? 'no sets' : plural(w.sets, 'set')
+      + (w.kgSets > 0 ? ' · ' + bigKg(w.volume) + ' kg' + (allHaveKg(w) ? '' : ' (' + (w.sets - w.kgSets) + ' without kg)') : ' · no kg')
+      + (w.pct !== null ? ' · ' + oneDecimal(w.pct) + '%' : ''));
+    var g = svgEl('g', { 'class': 'wk-col' });
+    g.appendChild(svgEl('title', {}, words));
+    g.appendChild(svgEl('rect', { x: x, y: 0, width: step, height: 112, 'class': 'hit' }));
+    g.appendChild(svgEl('rect', { x: x, y: 94 - h, width: bar, height: h, rx: Math.min(2, bar / 2), 'class': 'bar' }));
+    if (i % every === 0) g.appendChild(svgEl('text', { x: mid, y: 108, 'class': 'wk-no' }, String(w.week)));
+    svg.appendChild(g);
+    if (w.pct === null) { line.push(null); return; }
+    var y = 42 - (w.pct - scale.lo) / (scale.hi - scale.lo) * 24;
+    line.push([mid, y]);
+    points.push(svgEl('circle', { cx: mid, cy: y, r: 2.5 }));
+    if (i % every === 0) points.push(svgEl('text', { x: mid, y: y - 7, 'class': 'pc' }, step >= 34 ? oneDecimal(w.pct) + '%' : String(Math.round(w.pct))));
+  });
+  // The line stops at a week without a %, and goes on after it.
+  var run = [];
+  line.concat([null]).forEach(function (p) {
+    if (p) { run.push(p); return; }
+    if (run.length > 1) svg.appendChild(svgEl('polyline', { points: run.map(function (q) { return q.join(','); }).join(' ') }));
+    run = [];
+  });
+  points.forEach(function (n) { svg.appendChild(n); });
+  return svg;
+}
+
+// One program's cell for one lift.
+function liftCell(m, first, unit, scale, noneText) {
+  if (m.sets === 0) return el('div', { className: 'dim', text: noneText });
+  var perWeek = m.sets / m.weekCount;
+  var top = el('div', { className: 'cmp-main' });
+  function put(cls, text) { top.appendChild(el('span', { className: cls, text: text })); }
+  if (unit === 'kg') {
+    if (m.kgSets === 0) put('dim', 'no kg');
+    else {
+      put('big', bigKg(m.volume / m.weekCount));
+      put('', 'kg');
+      // With sets that have no kg, a difference would say more about the missing kg than about the work.
+      if (first && allHaveKg(m) && allHaveKg(first)) {
+        var d = Math.round((m.volume / m.weekCount / (first.volume / first.weekCount) - 1) * 100);
+        put('diff', d === 0 ? 'same' : (d > 0 ? '+' : '−') + Math.abs(d) + '%');
+      }
+    }
+  } else {
+    put('big', oneDecimal(perWeek));
+    put('', 'sets');
+    if (first && first.sets > 0) put('diff', differenceText(perWeek - first.sets / first.weekCount));
+  }
+  put('big acc', m.pct === null ? '–' : oneDecimal(m.pct) + '%');
+  if (first && m.pct !== null && first.pct !== null) put('diff', differenceText(m.pct - first.pct));
+
+  var info = [(unit === 'kg' ? oneDecimal(perWeek) + ' sets: ' : '')
+    + m.names.map(function (n) { return n.name + ' ' + oneDecimal(n.sets / m.weekCount); }).join(' · ')];
+  var gaps = [];
+  if (m.pctSets < m.sets) gaps.push('% from ' + m.pctSets + ' of ' + m.sets + ' sets');
+  if (unit === 'kg' && m.kgSets < m.sets) gaps.push((m.sets - m.kgSets) + ' of ' + m.sets + ' sets have no kg');
+  if (gaps.length > 0) info.push(gaps.join(' · '));
+  return el('div', null, [top].concat(info.map(function (t) { return el('div', { className: 'cmp-info', text: t }); }), [liftChart(m, unit, scale)]));
+}
+
+var MORE_MEASURES = [
+  ['Reps per week', function (m) { return m.reps / m.weekCount; }],
+  ['Sets at 85% or more per week', function (m) { return m.pctSets === 0 ? null : m.heavySets / m.weekCount; }],
+  ['Average RPE', function (m) { return m.rpe; }],
+  ['Days per week', function (m) { return m.days / m.weekCount; }]
+];
+
+/* ---- The muscles on the Compare page ---- */
+
+// The steps of the colour scale, per week. The same for every program.
+var MUSCLE_STEPS = { kg: [500, 1500, 2500, 4000], sets: [1, 3, 5, 8] };
+// The muscles that matter most for each main lift (shown when the lift is opened).
+var SUPPORT_MUSCLES = {
+  Squat: ['quads', 'glutes', 'adductors', 'lowerback'],
+  Bench: ['chest', 'triceps', 'frontdelts'],
+  Deadlift: ['glutes', 'lowerback', 'hamstrings', 'upperback']
+};
+
+function muscleName(key) { return MUSCLES.filter(function (m) { return m[0] === key; })[0][1]; }
+
+// A volume per week in the unit of the page. A muscle that is trained, but only by sets without kg, has "no kg".
+function volumeText(vol, key, unit) {
+  var m = vol.muscles[key];
+  if (unit === 'kg' && m.kg.all === 0 && m.sets.all > 0) return 'no kg';
+  var v = m[unit].all / vol.weekCount;
+  return unit === 'kg' ? bigKg(v) : oneDecimal(v);
+}
+
+function chooseMuscle(key) { measurePage().muscle = key; render(); }
+
+// The front or the back of the body, each muscle in the colour of its volume.
+function bodyFigure(view, vol, unit) {
+  var shape = ANATOMY[view];
+  var svg = svgEl('svg', { viewBox: '0 0 400.3 1000', role: 'img', 'aria-label': 'Volume for each muscle, ' + view + ' view' });
+  svg.appendChild(svgEl('path', { d: shape.outline, 'class': 'body' }));
+  // The shapes are one half of the body; the other half is its mirror image.
+  ['', 'matrix(-1 0 0 1 400.3 0)'].forEach(function (mirror) {
+    var half = svgEl('g', mirror ? { transform: mirror } : {});
+    shape.parts.forEach(function (p) {
+      if (!p[0]) { half.appendChild(svgEl('path', { d: p[1], 'class': 'rest' })); return; }
+      var v = vol.muscles[p[0]][unit].all / vol.weekCount;
+      var step = MUSCLE_STEPS[unit].filter(function (s) { return v >= s; }).length;
+      var path = svgEl('path', { d: p[1], 'class': 'm m' + step + (measurePage().muscle === p[0] ? ' sel' : ''), 'data-muscle': p[0] });
+      path.appendChild(svgEl('title', {}, muscleName(p[0]) + ': ' + volumeText(vol, p[0], unit) + (unit === 'sets' ? ' sets' : volumeText(vol, p[0], unit) === 'no kg' ? '' : ' kg')));
+      path.addEventListener('click', function () { chooseMuscle(p[0]); });
+      half.appendChild(path);
+    });
+    svg.appendChild(half);
+  });
+  return svg;
+}
+
+// One row: the muscle's name, and for each program a bar and its number. The bar has the part of
+// the lift `lift` (or of all main lifts together), of the other main lifts, and of the accessories.
+// Each row has its own scale.
+function muscleRow(grid, key, vols, unit, lift) {
+  var top = Math.max.apply(null, vols.map(function (v) { return v.muscles[key][unit].all / v.weekCount; }));
+  grid.appendChild(el('div', { className: 'cmp-mus' }, [el('button', {
+    className: 'link-btn mus-btn' + (compare.muscle === key ? ' sel' : ''), 'aria-pressed': compare.muscle === key ? 'true' : 'false',
+    'data-fk': (lift || 'all') + ':' + key, text: muscleName(key), onclick: function () { chooseMuscle(key); }
+  })]));
+  vols.forEach(function (vol) {
+    var sum = vol.muscles[key][unit];
+    var part = { own: 0, other: 0, acc: 0 };
+    Object.keys(sum.byLift).forEach(function (l) { part[l === 'other' ? 'acc' : !lift || l === lift ? 'own' : 'other'] += sum.byLift[l]; });
+    var bar = el('div', { className: 'mus-bar' });
+    ['own', 'other', 'acc'].forEach(function (k) {
+      if (part[k] > 0) bar.appendChild(el('i', { className: k, style: 'width:' + (part[k] / vol.weekCount / top * 100) + '%' }));
+    });
+    grid.appendChild(el('div', { className: 'cmp-mus' }, [bar, el('span', { className: 'v', text: volumeText(vol, key, unit) })]));
+  });
+}
+
+function colourKey(items) {
+  return el('span', { className: 'mus-key' }, items.map(function (i) { return el('span', null, [el('i', { className: i[0] }), el('span', { text: i[1] })]); }));
+}
+
+// Under an opened lift: where the volume of its main muscles comes from.
+function renderSupport(grid, lift, vols, unit) {
+  grid.appendChild(el('div', { className: 'cmp-wide' }, [
+    el('b', { text: 'Support for the ' + lift.toLowerCase() }),
+    el('span', { className: 'cmp-info', text: 'Where the volume of its main muscles comes from' }),
+    colourKey([['own', lift], ['other', 'Other main lifts'], ['acc', 'Accessories']])
+  ]));
+  SUPPORT_MUSCLES[lift].forEach(function (key) { muscleRow(grid, key, vols, unit, lift); });
+}
+
+// The exercises of the table that give this muscle 10% or more, the highest first. The kg of one
+// set is the average in the programs on the page.
+function exercisesFor(key, vols) {
+  return allTableEntries()
+    .filter(function (x) { return x.m[key] >= 10; })
+    .sort(function (a, b) { return b.m[key] - a.m[key] || a.name.localeCompare(b.name); })
+    .map(function (x) {
+      var kg = 0, sets = 0;
+      vols.forEach(function (v) {
+        kg += v.muscles[key].kg.by[x.name] || 0;
+        sets += (v.muscles[key].sets.by[x.name] || 0) / (x.m[key] / 100);
+      });
+      return { name: x.name, share: x.m[key], used: sets > 0, kgPerSet: kg > 0 ? kg / sets : null };
+    });
+}
+
+// The meaning of the five colours.
+function colourLegend(unit) {
+  var steps = MUSCLE_STEPS[unit].map(function (n) { return n.toLocaleString('en-GB'); });
+  var items = [['m0', 'under ' + steps[0]]];
+  for (var i = 1; i < steps.length; i++) items.push(['m' + i, steps[i - 1] + ' to ' + steps[i]]);
+  items.push(['m4', steps[3] + ' and more']);
+  return colourKey(items);
+}
+
+// The front and the back of the body for one volume.
+function bodyCell(vol, unit) {
+  var cell = el('div', { className: 'cmp-body' });
+  if (typeof ANATOMY === 'undefined') cell.appendChild(el('div', { className: 'dim', text: 'The body picture could not be loaded.' }));
+  else cell.appendChild(el('div', { className: 'figs' }, [bodyFigure('front', vol, unit), bodyFigure('back', vol, unit)]));
+  if (unit === 'kg' && vol.kgSets < vol.sets) cell.appendChild(el('span', { className: 'cmp-info', text: (vol.sets - vol.kgSets) + ' of ' + vol.sets + ' sets have no kg' }));
+  return cell;
+}
+
+// The list to choose an exercise from for a muscle. `where`: "this program" or "these programs".
+function exercisesForMuscle(key, vols, where) {
+  return [
+    el('b', { text: 'Exercises for this muscle: ' + muscleName(key).toLowerCase() }),
+    el('span', { className: 'cmp-info', text: 'How much of the exercise goes to this muscle, and the kg of one set with the average load in ' + where + '. Bright: used in ' + (where === 'this program' ? where : 'one of ' + where) + '.' }),
+    el('div', { className: 'mus-ex' }, exercisesFor(key, vols).map(function (x) {
+      return el('div', { className: x.used ? null : 'dim' }, [
+        el('span', { className: 'n', text: x.name }), el('b', { text: x.share + '%' }), el('span', { className: 'dim', text: x.kgPerSet === null ? '' : bigKg(x.kgPerSet) + ' kg' })
+      ]);
+    }))
+  ];
+}
+
+function renderMuscles(grid, vols, unit) {
+  var key = compare.muscle;
+  function wide(children, cls) { grid.appendChild(el('div', { className: 'cmp-wide ' + (cls || '') }, children)); }
+  wide([
+    el('b', { className: 'cmp-title', text: 'Muscles' }),
+    el('span', { className: 'cmp-info', text: 'The volume of each exercise is split between its muscles, 100% in total. The splits are estimates. Compare the same muscle between programs, not two different muscles: 60 kg on a machine is not 60 kg on a barbell.' })
+  ]);
+  grid.appendChild(el('div', { className: 'cmp-legend' }, [el('span', { className: 'cmp-info', text: unit === 'kg' ? 'kg per week' : 'Sets per week' }), colourLegend(unit)]));
+  vols.forEach(function (vol) { grid.appendChild(bodyCell(vol, unit)); });
+
+  // The chosen muscle: which exercises give it volume, in each program.
+  grid.appendChild(el('div', { className: 'cmp-mus-det' }, [el('b', { text: muscleName(key) }), el('span', { className: 'cmp-info', text: 'Where the volume comes from, per week. Click a muscle to change it.' })]));
+  vols.forEach(function (vol) {
+    var sum = vol.muscles[key][unit];
+    var text = volumeText(vol, key, unit);
+    var names = Object.keys(sum.by).sort(function (a, b) { return sum.by[b] - sum.by[a]; });
+    var lines = names.slice(0, 6).map(function (n) {
+      var v = sum.by[n] / vol.weekCount;
+      return el('span', { className: 'cmp-info', text: n + ' ' + (unit === 'kg' ? bigKg(v) : oneDecimal(v)) });
+    });
+    if (names.length > 6) lines.push(el('span', { className: 'cmp-info', text: 'and ' + (names.length - 6) + ' more' }));
+    if (vol.muscles[key].sets.all === 0) lines.push(el('span', { className: 'cmp-info', text: 'No exercise' }));
+    grid.appendChild(el('div', { className: 'cmp-mus-det' }, [
+      el('div', { className: 'cmp-main' }, [el('span', { className: 'big', text: text }), el('span', { text: text === 'no kg' ? '' : unit === 'kg' ? 'kg' : 'sets' })])
+    ].concat(lines)));
+  });
+
+  wide(exercisesForMuscle(key, vols, 'these programs'), 'mus-for');
+
+  wide([
+    el('b', { text: 'All muscles' }),
+    el('span', { className: 'cmp-info', text: 'Each row has its own scale.' }),
+    colourKey([['own', 'Main lifts with their variations'], ['acc', 'Accessories']])
+  ]);
+  MUSCLES.forEach(function (m) { muscleRow(grid, m[0], vols, unit, null); });
+}
+
+/* ---- Parts that the Compare page and the Analysis page share ---- */
+
+// The page that is open: `compare` or `analysis` (never both), or null.
+function measurePage() { return compare || analysis; }
+
+function renderMeasurePage() { if (compare) renderCompare(); else renderAnalysis(); }
+
+// Empties the page and remembers the scroll position and the control with the cursor.
+function startMeasurePage() {
+  var box = document.getElementById('compare');
+  var old = document.getElementById('compare-body');
+  var kept = { box: box, scroll: old ? old.scrollTop : 0, focus: box.contains(document.activeElement) ? document.activeElement.getAttribute('data-fk') : null };
+  box.textContent = '';
+  return kept;
+}
+function endMeasurePage(kept, body) {
+  body.scrollTop = kept.scroll;
+  if (!kept.focus) return;
+  var again = Array.prototype.filter.call(kept.box.querySelectorAll('[data-fk]'), function (n) { return n.getAttribute('data-fk') === kept.focus; })[0];
+  if (again) again.focus({ preventScroll: true });
+}
+
+// Two or more buttons of which one is on. `options`: [[value, text], …].
+function choiceButtons(label, key, options, value, onChoose) {
+  return el('div', { className: 'seg', role: 'group', 'aria-label': label }, options.map(function (o) {
+    return el('button', {
+      className: value === o[0] ? 'on' : null, 'data-fk': key + ':' + o[0], 'aria-pressed': value === o[0] ? 'true' : 'false', text: o[1],
+      onclick: function () { onChoose(o[0]); }
+    });
+  }));
+}
+
+// The controls at the top right of both pages. `programs`: the programs on the page.
+function measureControls(state, programs, athlete, unit) {
+  var right = [];
+  // Only a template needs the maxes of an athlete: a program made for an athlete has its own.
+  if (profiles.length > 0 && programs.some(function (p) { return !p.profileUsed; })) {
+    var who = selectBox([['', 'No athlete']].concat(profiles.map(function (p) { return [p.id, p.name || '(No name)']; })), athlete ? athlete.id : '');
+    who.setAttribute('aria-label', 'Show templates for athlete');
+    who.setAttribute('data-fk', 'athlete');
+    who.addEventListener('change', function () { state.athlete = who.value || null; render(); });
+    right.push(el('label', { className: 'cmp-for' }, [el('span', { className: 'dim', text: 'Show templates for' }), who]));
+  }
+  right.push(choiceButtons('Volume in', 'unit', [['kg', 'kg'], ['sets', 'Sets']], unit, function (v) { state.unit = v; render(); }));
+  right.push(el('button', {
+    className: state.more ? 'cmp-on' : null, 'data-fk': 'more', 'aria-pressed': state.more ? 'true' : 'false', text: 'More measures',
+    onclick: function () { state.more = !state.more; render(); }
+  }));
+  right.push(el('button', { text: 'Muscle table…', onclick: function () { openMuscleTable(null); } }));
+  return right;
+}
+
+// A page starts in kg, but in sets when a program has a kg value for less than half of its main lift sets.
+function hasFewKg(metrics) {
+  var sets = 0, kg = 0;
+  metrics.forEach(function (m) { sets += m.sets; kg += m.kgSets; });
+  return sets > 0 && kg < sets / 2;
+}
+
+// The body weight that counts for a program: of its own athlete, or for a template of the chosen one.
+function bodyweightFor(prog, athlete) {
+  var owner = prog.source ? findProfile(prog.source.profileId) : prog.profileUsed ? null : athlete;
+  return owner && owner.bodyweight ? owner.bodyweight : null;
+}
+
+// The switch Planned / Done, for a program with GymLog results.
+function plannedDone(key, on, onChoose) {
+  return choiceButtons('Planned or done', key, [['planned', 'Planned'], ['done', 'Done']], on ? 'done' : 'planned', function (v) { onChoose(v === 'done'); });
+}
+function doneInfo(prog) {
+  return resultsDoneCount(programResults(prog), prog) + ' of ' + plural(exportedWorkoutCount(prog), 'workout') + ' done · average of the weeks with a finished workout';
+}
+
+// The notes at the end of a page: what is not counted, and the credit for the body picture.
+// `programs`: [{ program, phase }].
+function measureNotes(body, programs, vols, unit) {
+  function note(text, more) { body.appendChild(el('p', { className: 'cmp-info' }, [el('span', { text: text })].concat(more || []))); }
+  if (unit === 'kg' && vols.some(function (v) { return v.needsBodyweight; })) {
+    note('Pull-ups, dips and push-ups count only the added kg in a program without a body weight. Enter the body weight in the athlete, and for a template choose the athlete at the top.');
+  }
+  var missing = [];
+  vols.forEach(function (v) { v.missing.forEach(function (n) { if (!missing.some(function (x) { return sameName(x, n); })) missing.push(n); }); });
+  if (missing.length > 0) {
+    note(plural(missing.length, 'exercise') + (missing.length === 1 ? ' has' : ' have') + ' no muscles yet and ' + (missing.length === 1 ? 'does' : 'do') + ' not count here: ' + missing.join(', ') + '. ',
+      [el('button', { className: 'link-btn acc', text: 'Add the muscles', onclick: function () { openMuscleTable(missing[0]); } })]);
+  }
+  var left = [];
+  programs.forEach(function (x) {
+    uncountedLifts(x.program, x.phase).forEach(function (n) { if (!left.some(function (y) { return sameName(y, n); })) left.push(n); });
+  });
+  if (left.length > 0) note('Counted as accessories, not in a main lift: ' + left.join(', ') + '.');
+  note('Muscle map: Humanome (humanome.co), from Z-Anatomy and BodyParts3D, CC BY-SA 4.0');
+}
+
+// The range of the % and the highest bar for the charts of `list` (results of liftMetrics).
+function percentRange(list) {
+  var pcts = [];
+  list.forEach(function (m) { m.weeks.forEach(function (w) { if (w.pct !== null) pcts.push(w.pct); }); });
+  return { lo: Math.min.apply(null, [50].concat(pcts)), hi: Math.max.apply(null, [100].concat(pcts)) };
+}
+function highestBar(list, unit) {
+  var top = 0;
+  list.forEach(function (m) { m.weeks.forEach(function (w) { top = Math.max(top, unit === 'kg' ? w.volume : w.sets); }); });
+  return top;
+}
+
+function renderCompare() {
+  var kept = startMeasurePage();
+  var box = kept.box;
+  var entries = comparePrograms();
+  var athlete = compare.athlete ? findProfile(compare.athlete) : null;
+  var snap = athlete ? snapshotFromProfile(athlete, []) : null;
+  function isDone(e) { return !!compare.done[e.id] && !!programResults(e.program); }
+  function options(e) { return { phase: compare.phases[e.id], snap: snap, done: isDone(e), bodyweight: bodyweightFor(e.program, athlete) }; }
+  var data = entries.map(function (e) { return MAIN_LIFTS.map(function (lift) { return liftMetrics(e.program, lift, options(e)); }); });
+  var vols = entries.map(function (e) { return muscleVolume(e.program, options(e)); });
+  var fewKg = entries.filter(function (e, i) { return hasFewKg(data[i]); });
+  var unit = compare.unit || (fewKg.length > 0 ? 'sets' : 'kg');
+
+  var right = measureControls(compare, entries.map(function (e) { return e.program; }), athlete, unit);
+  right.push(el('button', { text: 'Change programs…', onclick: function () { openCompareDialog(entries.map(function (e) { return e.id; })); } }));
+  box.appendChild(el('div', { className: 'lib-bar' }, [
+    el('button', { className: 'ghost-btn', title: 'Go to the Library', onclick: closeCompare }, [icon('left'), el('span', { text: 'Library' })]),
+    el('span', { className: 'title', text: 'Compare programs' }),
+    el('div', { className: 'spacer' }, right)
+  ]));
+
+  var body = el('div', { id: 'compare-body', tabindex: '-1' });
+  box.appendChild(body);
+  var grid = el('div', { className: 'cmp-grid', style: '--n:' + entries.length });
+  grid.appendChild(el('div', { className: 'cmp-head dim', text: 'All volume is per week' }));
+  entries.forEach(function (e) {
+    var p = e.program;
+    var parts = [el('b', { text: e.name || '(No name)' }), el('span', { className: 'cmp-info', text: isDone(e) ? doneInfo(p) : programSize(p, false) })];
+    var tools = [];
+    if (p.phases.length > 1) {
+      var pick = selectBox([['', 'Whole program']].concat(p.phases.map(function (ph, i) { return [String(i), ph.name + ' (' + plural(ph.weeks, 'week') + ')']; })),
+        compare.phases[e.id] === null ? '' : String(compare.phases[e.id]));
+      pick.setAttribute('aria-label', 'Phase of ' + (e.name || 'this program'));
+      pick.setAttribute('data-fk', 'phase:' + e.id);
+      pick.addEventListener('change', function () { compare.phases[e.id] = pick.value === '' ? null : Number(pick.value); render(); });
+      tools.push(pick);
+    }
+    if (programResults(p)) tools.push(plannedDone('done-' + e.id, isDone(e), function (on) { compare.done[e.id] = on; render(); }));
+    if (tools.length > 0) parts.push(el('div', { className: 'cmp-tools' }, tools));
+    grid.appendChild(el('div', { className: 'cmp-head' }, parts));
+  });
+  body.appendChild(grid);
+
+  if (!compare.unit && fewKg.length > 0) {
+    grid.appendChild(el('div', { className: 'cmp-note', text: 'The page shows sets, because most main lift sets of '
+      + fewKg.map(function (e) { return e.name || '(No name)'; }).join(' and ') + ' have no kg.' }));
+  }
+
+  // One scale for every program and lift of the %, and one scale per lift for the bars.
+  var column = grid.children[1].clientWidth;
+  var range = percentRange(data.reduce(function (a, b) { return a.concat(b); }, []));
+  MAIN_LIFTS.forEach(function (lift, li) {
+    var ms = data.map(function (d) { return d[li]; });
+    var top = highestBar(ms, unit);
+    grid.appendChild(el('div', { className: 'cmp-lift' }, [
+      el('button', {
+        className: 'lift-btn', 'aria-expanded': compare.lift === lift ? 'true' : 'false', 'data-fk': 'lift:' + lift, title: 'Show which exercises support the ' + lift.toLowerCase(),
+        onclick: function () { compare.lift = compare.lift === lift ? null : lift; render(); }
+      }, [el('span', { text: lift }), icon(compare.lift === lift ? 'down' : 'right')]),
+      el('span', { className: 'cmp-info', text: 'Line: average %1RM' }),
+      el('span', { className: 'cmp-info', text: 'Bars: ' + (unit === 'kg' ? 'kg' : 'sets') + ' in each week' })
+    ]));
+    ms.forEach(function (m, i) {
+      grid.appendChild(el('div', { className: 'cmp-cell' }, [
+        liftCell(m, i > 0 ? ms[0] : null, unit, { width: column, top: top, lo: range.lo, hi: range.hi }, isDone(entries[i]) ? 'Not done' : 'Not in this program')
+      ]));
+    });
+    if (compare.more) MORE_MEASURES.forEach(function (measure) {
+      grid.appendChild(el('div', { className: 'cmp-more dim', text: measure[0] }));
+      var base = ms[0].sets > 0 ? measure[1](ms[0]) : null;
+      ms.forEach(function (m, i) {
+        var v = m.sets > 0 ? measure[1](m) : null;
+        var cell = el('div', { className: 'cmp-more' }, [el('span', { text: oneDecimal(v) })]);
+        if (i > 0 && v !== null && base !== null) cell.appendChild(el('span', { className: 'diff', text: differenceText(v - base) }));
+        grid.appendChild(cell);
+      });
+    });
+    if (compare.lift === lift) renderSupport(grid, lift, vols, unit);
+  });
+  renderMuscles(grid, vols, unit);
+  measureNotes(body, entries.map(function (e) { return { program: e.program, phase: compare.phases[e.id] }; }), vols, unit);
+  endMeasurePage(kept, body);
+}
+
+// The charts are drawn for the width of a column, so a new window size draws them again.
+window.addEventListener('resize', function () { if (libraryOpen && measurePage() && !document.getElementById('modal-overlay')) renderMeasurePage(); });
+
+/* ==========================================================================
+   ANALYSIS PAGE: what one program, or one workout of it, trains. It takes the place of the Library, as
+   the Compare page does, and uses the same parts. It only reads the program; nothing here is saved.
+   ========================================================================== */
+
+// null, or { id, phase (index or null), workout (index or null for the whole week), done, unit, more,
+// athlete, muscle, fromEditor (where the back button goes) }
+var analysis = null;
+
+function openAnalysis(id, options) {
+  var old = analysis || compare;
+  analysis = {
+    id: id, phase: null, workout: null, done: !!(options && options.done), unit: old ? old.unit : null, more: !!old && old.more,
+    athlete: old ? old.athlete : null, muscle: old ? old.muscle : 'lowerback', fromEditor: !!(options && options.fromEditor)
+  };
+  compare = null;
+  libraryOpen = true;
+  render();
+  document.getElementById('compare-body').scrollTop = 0;
+}
+
+function closeAnalysis() {
+  if (analysis.fromEditor) libraryOpen = false;
+  else libSel = { type: 'entry', id: analysis.id };
+  analysis = null;
+  render();
+}
+
+// The program, the phase and the workout. They stay at the top.
+function analysisPicker(entry, workoutCount) {
+  var p = entry.program;
+  var groups = [];
+  function add(title, list) { list.forEach(function (e) { groups.push([e.id, title + (e.name || '(No name)')]); }); }
+  add('', library.filter(function (e) { return e.kind === 'template'; }).sort(byName));
+  profiles.forEach(function (a) { add('', programsOfAthlete(a).sort(byNewest)); });
+  var which = selectBox(groups, entry.id);
+  which.setAttribute('aria-label', 'Program');
+  which.setAttribute('data-fk', 'program');
+  which.addEventListener('change', function () { analysis.id = which.value; analysis.phase = null; analysis.workout = null; analysis.done = false; render(); });
+  var parts = [which];
+  if (p.phases.length > 1) {
+    var ph = selectBox([['', 'All phases']].concat(p.phases.map(function (x, i) { return [String(i), x.name + ' (' + plural(x.weeks, 'week') + ')']; })), analysis.phase === null ? '' : String(analysis.phase));
+    ph.setAttribute('aria-label', 'Phase');
+    ph.setAttribute('data-fk', 'phase');
+    ph.addEventListener('change', function () { analysis.phase = ph.value === '' ? null : Number(ph.value); render(); });
+    parts.push(ph);
+  }
+  var choices = [['all', 'Whole week']];
+  for (var i = 0; i < workoutCount; i++) choices.push([String(i), 'Workout ' + (i + 1)]);
+  parts.push(choiceButtons('Workout', 'workout', choices, analysis.workout === null ? 'all' : String(analysis.workout), function (v) { analysis.workout = v === 'all' ? null : Number(v); render(); }));
+  if (programResults(p)) parts.push(plannedDone('done', analysis.done, function (on) { analysis.done = on; render(); }));
+  return el('div', { className: 'ana-pick' }, parts);
+}
+
+// The table of the exercises, with the three main muscles of each. A muscle can be clicked.
+function analysisExercises(list, weekCount, unit) {
+  var key = analysis.muscle;
+  var body = el('tbody');
+  list.forEach(function (x) {
+    var main = x.item ? Object.keys(x.item.m).sort(function (a, b) { return x.item.m[b] - x.item.m[a]; }) : [];
+    if (main.indexOf(key) > 2) main.splice(3, 0, key);   // the chosen muscle always shows
+    var muscles = main.slice(0, main[3] === key ? 4 : 3).map(function (k) {
+      return el('button', { className: 'link-btn' + (k === key ? ' sel' : ''), 'data-fk': 'ex:' + x.name + ':' + k, text: muscleName(k) + ' ' + x.item.m[k] + '%', onclick: function () { chooseMuscle(k); } });
+    });
+    if (!x.item) muscles.push(el('button', { className: 'link-btn acc', text: 'Add the muscles', onclick: function () { openMuscleTable(x.name); } }));
+    var volume = unit === 'sets' ? oneDecimal(x.sets / weekCount) : x.kgSets === 0 ? 'no kg' : bigKg(x.volume / weekCount);
+    body.appendChild(el('tr', { className: x.item && x.item.m[key] ? 'on' : null }, [
+      el('td', { className: x.item && x.item.lift ? 'lift' : null, text: x.name }),
+      el('td', { className: 'n', text: oneDecimal(x.sets / weekCount) }),
+      el('td', { className: 'n', text: x.lo === x.hi ? String(x.lo) : x.lo + '–' + x.hi }),
+      unit === 'kg' ? el('td', { className: 'n' + (x.kgSets === 0 ? ' dim' : ''), text: volume }) : null,
+      el('td', { className: 'n', text: x.pct === null ? '–' : oneDecimal(x.pct) + '%' }),
+      el('td', { className: 'n', text: oneDecimal(x.rpe) }),
+      el('td', { className: 'mus' }, muscles)
+    ].filter(Boolean)));
+  });
+  var heads = [['Exercise'], ['Sets', 'n'], ['Reps', 'n'], unit === 'kg' ? ['kg per week', 'n'] : null, ['%1RM', 'n'], ['RPE', 'n'], ['Main muscles']].filter(Boolean);
+  return el('div', { className: 'ana-wrap' }, [el('table', { className: 'ana-table' }, [
+    el('thead', null, [el('tr', null, heads.map(function (h) { return el('th', { className: h[1] || null, text: h[0] }); }))]), body
+  ])]);
+}
+
+// A row for each muscle, a column for each workout, the whole week, and on how many days it works.
+function musclesByWorkout(days, whole, unit) {
+  var head = [el('th', { text: 'Muscle' })];
+  days.forEach(function (d, i) { head.push(el('th', { className: 'n' + (analysis.workout === i ? ' cur' : ''), text: 'Workout ' + (i + 1) })); });
+  head.push(el('th', { className: 'n', text: 'Whole week' }), el('th', { className: 'n', text: 'Days' }));
+  var body = el('tbody');
+  MUSCLES.forEach(function (m) {
+    var key = m[0];
+    var top = Math.max.apply(null, days.map(function (d) { return d.muscles[key][unit].all; }));
+    function text(vol) { return vol.muscles[key].sets.all === 0 ? '–' : volumeText(vol, key, unit); }
+    var row = el('tr', null, [el('td', null, [el('button', {
+      className: 'link-btn mus-btn' + (analysis.muscle === key ? ' sel' : ''), 'aria-pressed': analysis.muscle === key ? 'true' : 'false', 'data-fk': 'all:' + key, text: m[1], onclick: function () { chooseMuscle(key); }
+    })])]);
+    days.forEach(function (d) {
+      var v = d.muscles[key][unit].all;
+      row.appendChild(el('td', { className: 'n' }, [el('span', { className: 'heat' }, [
+        v > 0 ? el('i', { style: 'width:' + (v / top * 100) + '%' }) : null, el('em', { text: text(d) })
+      ].filter(Boolean))]));
+    });
+    row.appendChild(el('td', { className: 'n all', text: text(whole) }));
+    row.appendChild(el('td', { className: 'n dim', text: String(days.filter(function (d) { return d.muscles[key].sets.all > 0; }).length) }));
+    body.appendChild(row);
+  });
+  return el('div', { className: 'ana-wrap' }, [el('table', { className: 'ana-table ana-days' }, [el('thead', null, [el('tr', null, head)]), body])]);
+}
+
+function renderAnalysis() {
+  var kept = startMeasurePage();
+  var box = kept.box;
+  var entry = findEntry(analysis.id);
+  var p = entry.program;
+  var phaseNo = p.phases.length === 1 ? 0 : analysis.phase;
+  var chosen = phaseNo === null ? p.phases : [p.phases[phaseNo]];
+  var workoutCount = Math.max.apply(null, chosen.map(function (ph) { return ph.workouts.length; }));
+  if (analysis.workout !== null && analysis.workout >= workoutCount) analysis.workout = null;   // the new phase does not have it
+  var done = analysis.done = analysis.done && !!programResults(p);
+  var athlete = analysis.athlete ? findProfile(analysis.athlete) : null;
+  var snap = athlete ? snapshotFromProfile(athlete, []) : null;
+  function options(workout) { return { phase: phaseNo, workout: workout, snap: snap, done: done, bodyweight: bodyweightFor(p, athlete) }; }
+  var now = options(analysis.workout);
+  var lifts = MAIN_LIFTS.map(function (lift) { return liftMetrics(p, lift, now); });
+  var vol = muscleVolume(p, now);
+  var few = hasFewKg(MAIN_LIFTS.map(function (lift) { return liftMetrics(p, lift, options(null)); }));
+  var unit = analysis.unit || (few ? 'sets' : 'kg');
+
+  var right = measureControls(analysis, [p], athlete, unit);
+  right.push(el('button', { text: 'Compare with…', disabled: library.length < 2 ? '' : null, onclick: function () { openCompareDialog([entry.id]); } }));
+  box.appendChild(el('div', { className: 'lib-bar' }, [
+    el('button', { className: 'ghost-btn', title: analysis.fromEditor ? 'Go back to the editor' : 'Go to the Library', onclick: closeAnalysis }, [icon('left'), el('span', { text: analysis.fromEditor ? 'Editor' : 'Library' })]),
+    el('span', { className: 'title', text: 'Analysis' }),
+    el('div', { className: 'spacer' }, right)
+  ]));
+  var body = el('div', { id: 'compare-body', tabindex: '-1' });
+  box.appendChild(body);
+  body.appendChild(analysisPicker(entry, workoutCount));
+  if (!analysis.unit && few) body.appendChild(el('p', { className: 'ana-note', text: 'The page shows sets, because most main lift sets have no kg.' }));
+
+  // First the main lifts, as on the Compare page, but next to each other. Then the muscles (order chosen by the user).
+  body.appendChild(el('b', { className: 'cmp-title ana-title', text: 'Main lifts' }));
+  var row = el('div', { className: 'ana-lifts' }, MAIN_LIFTS.map(function (lift) { return el('div', null, [el('b', { text: lift })]); }));
+  body.appendChild(row);
+  var width = row.children[0].clientWidth;
+  var range = percentRange(lifts);
+  lifts.forEach(function (m, i) {
+    var cell = row.children[i];
+    cell.appendChild(liftCell(m, null, unit, { width: width, top: highestBar([m], unit), lo: range.lo, hi: range.hi }, done ? 'Not done' : analysis.workout === null ? 'Not in this program' : 'Not in this workout'));
+    if (analysis.more && m.sets > 0) MORE_MEASURES.forEach(function (x) {
+      cell.appendChild(el('div', { className: 'ana-more' }, [el('span', { className: 'dim', text: x[0] }), el('span', { text: oneDecimal(x[1](m)) })]));
+    });
+  });
+
+  body.appendChild(el('b', { className: 'cmp-title ana-title', text: 'Muscles by workout' }));
+  body.appendChild(el('span', { className: 'cmp-info', text: 'On which days a muscle works, and how much per week. The bars in a row compare the workouts. Click a muscle to see its exercises. The splits are estimates.' }));
+  var days = [];
+  for (var i = 0; i < workoutCount; i++) days.push(muscleVolume(p, options(i)));
+  var whole = muscleVolume(p, options(null));
+  body.appendChild(musclesByWorkout(days, whole, unit));
+
+  // The body picture, and next to it the exercises.
+  body.appendChild(el('b', { className: 'cmp-title ana-title', text: 'Body and exercises' }));
+  var list = exerciseTotals(p, now);
+  var sets = 0, kgSets = 0, volume = 0;
+  list.forEach(function (x) { sets += x.sets; kgSets += x.kgSets; volume += x.volume; });
+  var description = analysis.workout !== null && phaseNo !== null ? p.phases[phaseNo].workouts[analysis.workout].description : '';
+  var words = analysis.workout === null ? 'All workouts of a week' : 'Workout ' + (analysis.workout + 1) + (description ? ': ' + description : phaseNo === null ? ' of every phase' : '');
+  words += done ? ' · ' + doneInfo(p) : vol.weekCount > 1 ? ' · average of ' + vol.weekCount + ' weeks' : '';
+  var total = [
+    el('span', { className: 'big', text: unit === 'sets' ? oneDecimal(sets / vol.weekCount) : kgSets === 0 && sets > 0 ? 'no kg' : bigKg(volume / vol.weekCount) }),
+    el('span', { text: unit === 'sets' ? 'sets per week' : 'kg per week' })
+  ];
+  if (unit === 'kg') total.push(el('span', { className: 'diff', text: oneDecimal(sets / vol.weekCount) + ' sets' }));
+  body.appendChild(el('div', { className: 'ana-top' }, [
+    el('div', null, [bodyCell(vol, unit), el('div', { className: 'ana-legend' }, [el('span', { className: 'cmp-info', text: unit === 'kg' ? 'kg per week' : 'Sets per week' }), colourLegend(unit)])]),
+    el('div', null, [
+      el('span', { className: 'cmp-info', text: words }),
+      el('div', { className: 'cmp-main' }, total),
+      list.length === 0 ? el('div', { className: 'dim', text: done ? 'No finished workout here yet.' : 'No exercises here yet.' }) : analysisExercises(list, vol.weekCount, unit)
+    ])
+  ]));
+  body.appendChild(el('div', { className: 'mus-for' }, exercisesForMuscle(analysis.muscle, [whole], 'this program')));
+  measureNotes(body, [{ program: p, phase: phaseNo }], [whole], unit);
+  endMeasurePage(kept, body);
+}
+
+/* ==========================================================================
+   MUSCLE TABLE (spec 5.6): change how an exercise is split between its muscles, or add an exercise.
+   ========================================================================== */
+
+var LOAD_KINDS = [['', 'As written'], ['x2', 'Two dumbbells, or one side at a time (kg × 2)'], ['bw', 'Body weight + kg'], ['bw65', '65% of the body weight + kg']];
+
+// The exercises in the library that the table does not know, by name.
+function namesWithoutMuscles() {
+  var out = [];
+  library.forEach(function (e) {
+    allWorkouts(e.program).forEach(function (w) {
+      w.exercises.forEach(function (ex) {
+        var name = ex.name.trim();
+        if (name !== '' && !tableEntry(name) && !out.some(function (n) { return sameName(n, name); })) out.push(name);
+      });
+    });
+  });
+  return out.sort(function (a, b) { return a.localeCompare(b, 'en', { sensitivity: 'base' }); });
+}
+
+function mainMusclesText(item) {
+  return Object.keys(item.m).sort(function (a, b) { return item.m[b] - item.m[a]; }).map(function (k) { return muscleName(k) + ' ' + item.m[k]; }).join(' · ');
+}
+
+// `start`: the exercise to open, or null.
+function openMuscleTable(start) {
+  var draft = null;      // { name, lift, load, m: { [muscle]: text in the box } }, the exercise that is open
+  var dirty = false;
+  var listBox = el('div', { className: 'mt-list' });
+  var editBox = el('div', { className: 'mt-edit' });
+  var search = textInput('', { 'aria-label': 'Search exercise', placeholder: 'Search, or type a new name', maxlength: '200' });
+
+  function numbers(item) {
+    var m = {};
+    MUSCLES.forEach(function (x) { m[x[0]] = item && item.m[x[0]] ? String(item.m[x[0]]) : ''; });
+    return m;
+  }
+  function openExercise(name) {
+    if (dirty) { message('Save or discard the changes to ' + draft.name + ' first.'); return; }
+    var item = tableEntry(name);
+    draft = { name: name.trim(), lift: item ? item.lift : null, load: item ? item.load : '', m: numbers(item) };
+    drawList();
+    drawEdit();
+  }
+  function message(text) { var box = editBox.querySelector('.form-error'); if (box) box.textContent = text; }
+
+  function drawList() {
+    listBox.textContent = '';
+    var text = search.value.trim().toLowerCase();
+    function match(name) { return name.toLowerCase().indexOf(text) >= 0; }
+    function row(name, info, changed) {
+      return el('button', { className: 'mt-row' + (draft && sameName(draft.name, name) ? ' sel' : ''), onclick: function () { openExercise(name); } }, [
+        el('span', { className: 't' }, [el('b', { text: name }), changed ? el('span', { className: 'hint', text: 'changed' }) : null].filter(Boolean)), el('span', { className: 'hint', text: info })
+      ]);
+    }
+    var none = namesWithoutMuscles().filter(match);
+    var known = allTableEntries().filter(function (x) { return match(x.name); });
+    if (text !== '' && !none.concat(known.map(function (x) { return x.name; })).some(function (n) { return n.toLowerCase() === text; })) {
+      var like = builtInEntry(search.value);
+      listBox.appendChild(row(search.value.trim(), like ? 'Counts as ' + like.name + ' now. Give it its own numbers' : 'Add this exercise', false));
+    }
+    if (none.length > 0) {
+      listBox.appendChild(el('span', { className: 'pv-title', text: 'No muscles yet' }));
+      none.forEach(function (n) { listBox.appendChild(row(n, 'In your programs', false)); });
+    }
+    if (known.length > 0) listBox.appendChild(el('span', { className: 'pv-title', text: 'Exercises' }));
+    known.forEach(function (x) { listBox.appendChild(row(x.name, mainMusclesText(x), !!muscleEdits[x.name.toLowerCase()])); });
+  }
+
+  function drawEdit() {
+    editBox.textContent = '';
+    if (!draft) { editBox.appendChild(el('p', { text: 'Choose an exercise on the left. Its volume is split between the muscles, 100% in total.' })); return; }
+    var key = draft.name.toLowerCase();
+    var isEdit = !!muscleEdits[key];
+    var error = el('div', { className: 'form-error', role: 'status' });
+    var total = el('b');
+    var save = el('button', { className: 'primary', text: 'Save', onclick: saveDraftNumbers });
+    var discard = el('button', { text: 'Discard', onclick: function () { dirty = false; openExercise(draft.name); } });
+    var boxes = {};
+
+    // The numbers of the boxes, or null when one is not a whole number from 0 to 100.
+    function read() {
+      var m = {};
+      var ok = MUSCLES.every(function (x) {
+        var n = parseNumber(boxes[x[0]].value);
+        if (n === null || n === 0) return true;
+        if (!isWholeBetween(n, 1, 100)) return false;
+        m[x[0]] = n;
+        return true;
+      });
+      return ok ? m : null;
+    }
+    function update() {
+      var m = read();
+      var sum = m ? Object.keys(m).reduce(function (n, k) { return n + m[k]; }, 0) : 0;
+      total.textContent = !m ? 'Use whole numbers from 0 to 100' : 'Total ' + sum + '%' + (sum === 100 ? '' : sum < 100 ? ' · ' + (100 - sum) + '% to go' : ' · ' + (sum - 100) + '% too much');
+      total.className = m && sum === 100 ? '' : 'warn-text';
+      save.disabled = !dirty || !m || sum !== 100;
+      discard.disabled = !dirty;
+    }
+    function touched() { dirty = true; error.textContent = ''; update(); }
+    // Puts an item in the table (or takes it out, with null), saves, and draws the page behind the dialog.
+    function store(item, words) {
+      var before = muscleEdits[key];
+      if (item) muscleEdits[key] = item; else delete muscleEdits[key];
+      if (!musclesSave()) {
+        if (before) muscleEdits[key] = before; else delete muscleEdits[key];
+        error.textContent = 'This could not be saved in this browser.';
+        return;
+      }
+      dirty = false;
+      render();
+      showNotice(words);
+      if (!tableEntry(draft.name)) draft = null; else openExercise(draft.name);
+      drawList();
+      drawEdit();
+    }
+    function saveDraftNumbers() { store({ name: draft.name, lift: draft.lift, load: draft.load, m: read() }, 'Saved.'); }
+
+    var lift = selectBox([['', 'Accessory']].concat(MAIN_LIFTS.map(function (l) { return [l, l]; })), draft.lift || '');
+    lift.setAttribute('aria-label', 'Lift group');
+    lift.addEventListener('change', function () { draft.lift = lift.value || null; touched(); });
+    var load = selectBox(LOAD_KINDS, draft.load);
+    load.setAttribute('aria-label', 'How the kg counts');
+    load.addEventListener('change', function () { draft.load = load.value; touched(); });
+    var from = selectBox([['', 'Choose…']].concat(allTableEntries().filter(function (x) { return !sameName(x.name, draft.name); }).map(function (x) { return [x.name, x.name]; })), '');
+    from.setAttribute('aria-label', 'Copy from');
+    from.addEventListener('change', function () {
+      if (!from.value) return;
+      var item = tableEntry(from.value);
+      draft.lift = item.lift; draft.load = item.load; draft.m = numbers(item);
+      dirty = true;
+      drawEdit();
+      editBox.querySelector('[aria-label="Copy from"]').focus();
+    });
+    var grid = el('div', { className: 'mt-grid' }, MUSCLES.map(function (x) {
+      var box = boxes[x[0]] = textInput(draft.m[x[0]], { inputmode: 'numeric', 'aria-label': x[1] + ' %' });
+      box.className = 'num-input';
+      box.addEventListener('input', function () { draft.m[x[0]] = box.value; touched(); });
+      return el('label', null, [el('span', { text: x[1] }), box]);
+    }));
+    editBox.appendChild(el('b', { className: 'cmp-title', text: draft.name }));
+    editBox.appendChild(el('div', { className: 'mt-top' }, [formRow('Lift group', lift), formRow('Copy from', from)]));
+    editBox.appendChild(formRow('How the kg counts', load));
+    editBox.appendChild(grid);
+    var acts = [total, discard, save];
+    if (isEdit) {
+      var own = !!builtInEntry(draft.name);
+      acts.splice(1, 0, el('button', { className: 'link-btn', text: own ? 'Back to the built-in numbers' : 'Remove from the table', onclick: function () { dirty = false; store(null, own ? 'The built-in numbers are back.' : 'Removed.'); } }));
+    }
+    editBox.appendChild(error);
+    editBox.appendChild(el('div', { className: 'mt-acts' }, acts));
+    update();
+  }
+
+  search.addEventListener('input', drawList);
+  var close = el('button', { text: 'Close', onclick: function () { if (dirty) message('Save or discard the changes to ' + draft.name + ' first.'); else closeModal(); } });
+  if (start) openExercise(start); else { drawList(); drawEdit(); }
+  openModal({
+    title: 'Muscle table', wide: true,
+    body: el('div', { className: 'mt' }, [el('div', { className: 'mt-left' }, [search, listBox]), editBox]),
+    actions: [close]
+  });
 }
 
 /* ==========================================================================
@@ -5434,6 +6891,47 @@ function renderUnavailableColumn(p) {
 }
 
 // The details panel for an athlete: the profile, edited in place. Every change is saved at once.
+// The programs of an athlete that have results from GymLog, the newest first: when, how much of it was
+// done, and how the estimated 1RM of each main lift changed. Null when there is none.
+function renderProgramHistory(progs) {
+  var rows = progs.filter(function (e) { return !!programResults(e.program); }).map(function (e) {
+    var p = e.program;
+    var dates = [];
+    p.phases.forEach(function (ph) {
+      ph.workouts.forEach(function (w) {
+        for (var i = 0; i < ph.weeks; i++) resultsOfWorkout(p, i, w.id).forEach(function (a) { if (a.date) dates.push(a.date); });
+      });
+    });
+    dates.sort();
+    return { entry: e, dates: dates };
+  }).filter(function (r) { return r.dates.length > 0; }).sort(function (a, b) { return a.dates[0] < b.dates[0] ? 1 : -1; });
+  if (rows.length === 0) return null;
+  var body = el('tbody', null, rows.map(function (r) {
+    var p = r.entry.program;
+    var first = r.dates[0], last = r.dates[r.dates.length - 1];
+    return el('tr', null, [
+      el('td', null, [el('button', { className: 'link-btn acc', text: r.entry.name || '(No name)', title: 'Show what was done', onclick: function () { openAnalysis(r.entry.id, { done: true }); } })]),
+      el('td', { text: formatDate(first) + (first === last ? '' : ' – ' + formatDate(last)) }),
+      el('td', { text: resultsDoneCount(programResults(p), p) + ' of ' + exportedWorkoutCount(p) })
+    ].concat(MAIN_LIFTS.map(function (lift) {
+      var x = liftProgress(p, lift);
+      if (!x) return el('td', { className: 'dim', text: '–' });
+      var d = Math.round(x.last) - Math.round(x.first);
+      return el('td', null, [
+        el('span', { text: x.weeks === 1 ? Math.round(x.last) + ' kg' : Math.round(x.first) + ' → ' + Math.round(x.last) + ' kg' }),
+        el('span', { className: 'cmp-info', text: x.name + (x.weeks === 1 ? '' : ' · ' + (d === 0 ? 'same' : (d > 0 ? '+' : '−') + Math.abs(d) + ' kg')) })
+      ]);
+    })));
+  }));
+  return el('div', { className: 'ps' }, [
+    el('div', { className: 'ps-head' }, [el('b', { text: 'Program history' }), el('span', { className: 'hint', text: 'Estimated 1RM: best set of the first and of the last week' })]),
+    el('div', { className: 'ana-wrap' }, [el('table', { className: 'pf-table hist' }, [
+      el('thead', null, [el('tr', null, ['Program', 'Dates', 'Workouts done'].concat(MAIN_LIFTS).map(function (t) { return el('th', { text: t }); }))]), body
+    ])]),
+    el('p', { className: 'cmp-info', text: 'The 1RM is estimated from kg, reps and RPE, for sets with 10 or fewer reps + reps in reserve. When no RPE was logged, GymLog saves the target RPE, so an estimate can be wrong.' })
+  ]);
+}
+
 function renderAthletePanel(p) {
   var progs = programsOfAthlete(p);
   var titleEl = el('b', { text: p.name === '' ? '(No name)' : p.name });
@@ -5457,6 +6955,19 @@ function renderAthletePanel(p) {
   var notes = el('textarea', { maxlength: '2000', 'aria-label': 'Notes', placeholder: 'Notes about this athlete' });
   notes.value = p.notes;
   notes.addEventListener('input', function () { p.notes = notes.value; profileTouched(p); });
+
+  var weightInput = textInput(isNum(p.bodyweight) ? formatNum(p.bodyweight) : '', { inputmode: 'decimal', 'aria-label': 'Body weight' });
+  weightInput.className = 'num-input';
+  weightInput.addEventListener('change', function () {
+    var n = parseNumber(weightInput.value);
+    if (n !== null && (isNaN(n) || n < 20 || n > 300)) {
+      showNotice('Body weight must be a number from 20 to 300 kg, or left blank.');
+      weightInput.value = isNum(p.bodyweight) ? formatNum(p.bodyweight) : '';
+      return;
+    }
+    p.bodyweight = n;
+    profileTouched(p);
+  });
 
   // Lifts and maxes
   var liftRows = el('tbody');
@@ -5493,7 +7004,8 @@ function renderAthletePanel(p) {
     ]),
     el('div', { className: 'ps' }, [
       panelRow('Name', [nameInput]),
-      panelRow('Notes', [notes])
+      panelRow('Notes', [notes]),
+      panelRow('Body weight', [weightInput, el('span', { className: 'unit', text: 'kg (for pull-ups, dips and push-ups)' })])
     ]),
     el('div', { className: 'ps' }, [
       el('div', { className: 'ps-head' }, [
@@ -5514,8 +7026,9 @@ function renderAthletePanel(p) {
       datalist,
       panelRow('Round loads to', [roundInput, el('span', { className: 'unit', text: 'kg (the smallest step your plates allow)' })])
     ]),
+    renderProgramHistory(progs),
     renderUnavailableColumn(p)
-  ]);
+  ].filter(Boolean));
 }
 
 /* ==========================================================================
