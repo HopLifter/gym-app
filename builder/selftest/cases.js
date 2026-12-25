@@ -258,7 +258,7 @@
     for (const v of ["0", "1000", "five"]) await refused(() => reps(1, v), R);
     await refused(() => reps(1, "10-8"), "In a rep range, the second number must be larger than the first.");
     for (const v of ["2001", "-5", "abc", "1e3"]) await refused(() => load(1, v), "Load must be a number from 0 to 2000 (kg), or left blank.", () => eq(loadBox(1).value, "100", "The box"));
-    for (const v of ["8.5", "11", "0"]) await refused(() => type("Target RPE, set group 1", v), "Target RPE must be a whole number from 1 to 10, or left blank.");
+    for (const v of ["8.3", "11", "0", "0.5"]) await refused(() => type("Target RPE, set group 1", v), "Target RPE must be a number from 1 to 10 in steps of 0.5, or left blank.");
   });
   tc("EDT-06", "Change the load type", async () => {
     await panel("Test Squat");
@@ -275,9 +275,9 @@
     await radio("Clear the edited weeks too");
     await click("Change");
     eq([values("Test Squat", "loadType"), values("Test Squat", "load"), edited("Test Squat")], [Array(4).fill("rpe"), Array(4).fill(null), Array(4).fill(false)], "Clear the edited weeks too");
-    for (const v of ["8.5", "0", "11"]) await refused(() => load(1, v, "RPE"), "RPE must be a whole number from 1 to 10, or left blank.");
-    await load(1, "8", "RPE");
-    eq(grid("Test Squat")[0], "3 × 5 | RPE 8", "Grid");
+    for (const v of ["8.3", "0", "11"]) await refused(() => load(1, v, "RPE"), "RPE must be a number from 1 to 10 in steps of 0.5, or left blank.");
+    await load(1, "8,5", "RPE");
+    eq(grid("Test Squat")[0], "3 × 5 | RPE 8.5", "Grid (half steps, a comma works)");
     await loadType("RIR");
     await click("Change");
     await load(1, "1,5", "RIR");
@@ -286,8 +286,8 @@
   tc("EDT-07", "Rest, target, set type, tempo and pause", async () => {
     await panel("Test Squat");
     await type("Rest in minutes, set group 1", "2,5");
-    await type("Target RPE, set group 1", "8");
-    eq(grid("Test Squat")[1], "3 × 5 @ RPE 8 | 100 kg", "RPE target in the grid");
+    await type("Target RPE, set group 1", "8.5");
+    eq(grid("Test Squat")[1], "3 × 5 @ RPE 8.5 | 100 kg", "RPE target in the grid");
     await click(button("RIR", $("#detail .tgt")), "RIR");
     eq([ex("Test Squat").weeks[0].groups[0].rpe, ex("Test Squat").weeks[0].groups[0].rir], [null, null], "The number is not carried over to RIR");
     await type("Target RIR, set group 1", "2");
@@ -465,7 +465,9 @@
     await load(1, "8", "RPE");
     await progression("add");
     eq(values("Test Squat", "load"), [8, 9, 10, 10], "RPE 8, +1 each week");
-    await refused(() => amount("0.5"), "The RPE change must be a whole number from -10 to 10.");
+    await refused(() => amount("0.3"), "The RPE change must be a number from -10 to 10, in steps of 0.5.");
+    await amount("0.5");
+    eq(values("Test Squat", "load"), [8, 8.5, 9, 9.5], "RPE 8, +0.5 each week");
     await loadType("RIR"); await click("Change");
     await load(1, "2", "RIR");
     await progression("add");

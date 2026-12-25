@@ -15,6 +15,48 @@ them to the new folder names.
 **Before changing a feature, read its section(s) here.** The feature index in
 `PROJECT_SUMMARY.md` says which section to look for.
 
+## Today screen, back-off rest, RPE target and logged (Roadmap 2.4, v88, 25 December 2026)
+`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v88`. Why: a review of the
+app as a powerlifter would use it, with the real Block 3. Spec `private
+docs/GymLog/specs/Feature Spec 2.4 Today Screen, Rest and RPE.md`; mock-up
+`Today Screen Redesign - Options.html`, Option A.
+**Built and tested in the browser (self-test 60 / 60 passed); published 25 December 2026, snapshot `2026-12-25 v88 b8`; phone run open.**
+
+- **Today's Workout** (`renderTodayExercises`, `todayUnitHTML`,
+  `todayCardHTML`, `targetHTML`): the active exercise is large at the top
+  (`.now`), its target opens the fields (`fieldsHTML`, shared with
+  `cardHTML`); the others are one line each under "Up next"; finished ones
+  are folded into "n done" (`doneFoldOpen`). Every row starts closed. The
+  Queue view and editing a Past Workout keep `cardHTML`.
+- **Header:** one row. `positionTitle()` moves `#dayTitle` into
+  `#eyebrowRow` on Today; `.started` makes it small and hides the
+  description. No date label. Hold to Pause is gone; Pause and Resume
+  Workout Clock are in the workout ⋮ (`toggleWorkoutTimer`).
+- **Comment box:** after the exercises on Today, before them elsewhere.
+- **Set bar:** two rows. The top one (time, what, pause) shows only for a
+  rest, an Undo or "All sets done"; other tabs always show it. The set
+  squares moved to the active exercise.
+- **Colour:** solid accent colour on the main button only. Active tab, rest
+  line, next-set mark and focus button are white. Focus mode keeps its green.
+- **Same lift again** (`sameLiftNext`, `startSameLiftNext`): an import file
+  has a top set and its back-off sets as two exercises with one name. The
+  rest now runs between them, and one tap moves on and starts the first set
+  ("Start Back-off Sets", or "Start Next Set" when the weight is not lower).
+  Different exercises still get no rest.
+- **RPE** (`rpeTarget`, `rpeLogged`, `logRpe`, `renderRpeButton`): the RPE
+  button on Today and in focus mode shows "RPE" / "Target 8", then "RPE 9.5";
+  red from 1 over. `ex.rpe` is the target until one is logged, so nothing
+  logged counts as on target. `progress.rpe` marks the logged ones. Undo
+  keeps a logged RPE (`putProgressBack`); Reset Workout puts it back.
+- **Half steps:** RPE 1 to 10 in steps of 0.5 (`parseRpe`): field, picker,
+  import check. This replaces the whole numbers of v73. Builder b8 does the same.
+- **Tested:** self-test 60 / 60 (new: TOD-01 to TOD-08; changed: NRM-05,
+  NRM-09, COR-08). By screenshot with the real Block 3 (Wk6 D1) at 390 and
+  360 px: top set and back-offs, RPE over the target, focus mode, open
+  fields, a superset, the unfolded list. Found and fixed there: the title
+  12 px off, "@ RPE" cut off in focus mode (removed), two supersets in a row
+  that looked like one.
+
 ## Automated Self-Test (Roadmap 1.12, v87, 19 December 2026)
 `CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v87`. Why: each build was
 tested by hand, new feature only, so a change could break an older feature

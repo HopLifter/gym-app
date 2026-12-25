@@ -437,7 +437,7 @@
    Pure functions: no drawing code here, so they are easy to test and reuse.
    ========================================================================== */
 
-var BUILDER_VERSION = 'b7';                 // the builder's revision: +1 with every change to builder/ (shown at the bottom)
+var BUILDER_VERSION = 'b8';                 // the builder's revision: +1 with every change to builder/ (shown at the bottom)
 var DRAFT_KEY = 'builder_draft_v1';        // Phase 1 draft: read once to move it into the library, never written or deleted
 var PROGRAMS_KEY = 'builder_programs_v2';   // the library: array of { id, name, modified, program }
 var OLD_PROGRAMS_KEY = 'builder_programs_v1'; // the library before phases (b3 and older): read once to convert it, then left alone as a safety copy
@@ -1182,8 +1182,8 @@ function groupsEqual(a, b) {
 function nextLoad(load, pattern) {
   if (pattern.kind === 'add') {
     var next = cleanNum(load + pattern.amount);
-    // RPE stays a whole number from 1 to 10 (GymLog v73); RIR stays between 0 and 10.
-    if (pattern.type === 'rpe') return Math.min(10, Math.max(1, Math.round(next)));
+    // RPE stays from 1 to 10 in half steps (GymLog v88); RIR stays between 0 and 10.
+    if (pattern.type === 'rpe') return Math.min(10, Math.max(1, Math.round(next * 2) / 2));
     return pattern.type === 'rir' ? Math.min(10, Math.max(0, next)) : next;
   }
   if (pattern.kind === 'percent') {
@@ -3180,13 +3180,13 @@ function progressionRows(ex, k) {
   amount.className = 'rest-input';
   amount.addEventListener('change', function () {
     var n = kind === 'percent' ? parseNumber(amount.value) : parseSigned(amount.value);
-    var wholeOnly = kind === 'add' && type === 'rpe';
+    var halfSteps = kind === 'add' && type === 'rpe';
     var bad = n === null || isNaN(n) || (kind === 'percent' ? (n <= 0 || n > PERCENT_LIMIT) : Math.abs(n) > ADD_LIMIT[type])
-      || (wholeOnly && Math.floor(n) !== n);
+      || (halfSteps && Math.floor(n * 2) !== n * 2);
     if (bad) {
       showNotice(kind === 'percent'
         ? 'The percentage must be a number above 0, up to ' + PERCENT_LIMIT + '.'
-        : wholeOnly ? 'The RPE change must be a whole number from -10 to 10.'
+        : halfSteps ? 'The RPE change must be a number from -10 to 10, in steps of 0.5.'
         : 'The amount must be a number from -' + ADD_LIMIT[type] + ' to ' + ADD_LIMIT[type] + '.');
       amount.value = formatNum(p.amount);
       return;
@@ -5587,12 +5587,14 @@ var LOAD_LABELS = { kg: 'kg', pct: '% of 1RM', rpe: 'RPE', rir: 'RIR' };
 // it can still be changed or cleared.
 function hasEffortTarget(loadType, hasValue) { return loadType === 'kg' || !!hasValue; }
 
+// An RPE is a number from 1 to 10 in steps of 0.5 (GymLog v88).
+function isRpe(n) { return !isNaN(n) && Math.floor(n * 2) === n * 2 && n >= 1 && n <= 10; }
+
 // Returns { value } (a number or null) or { error }.
 function readLoad(text, loadType) {
   var n = parseNumber(text);
-  // An RPE is a whole number from 1 to 10 (GymLog v73).
-  if (loadType === 'rpe' && n !== null && (isNaN(n) || Math.floor(n) !== n || n < 1 || n > 10)) {
-    return { error: 'RPE must be a whole number from 1 to 10, or left blank.' };
+  if (loadType === 'rpe' && n !== null && !isRpe(n)) {
+    return { error: 'RPE must be a number from 1 to 10 in steps of 0.5, or left blank.' };
   }
   if (n !== null && (isNaN(n) || n > LOAD_LIMITS[loadType])) {
     return { error: 'Load must be a number from 0 to ' + LOAD_LIMITS[loadType] + ' (' + LOAD_LABELS[loadType] + '), or left blank.' };
@@ -5613,12 +5615,11 @@ function readReps(text) {
   return { reps: reps, repsMax: max };
 }
 
-// An effort target, or blank. `name` is "RPE" or "RIR". RPE: a whole number from 1 to 10 (GymLog
-// v73). RIR: a number from 0 to 10 (half steps allowed).
+// An effort target, or blank. `name` is "RPE" or "RIR". RPE: see isRpe. RIR: a number from 0 to 10.
 function readEffortTarget(text, name) {
   var n = parseNumber(text);
-  if (name === 'RPE' && n !== null && (isNaN(n) || Math.floor(n) !== n || n < 1 || n > 10)) {
-    return { error: 'Target RPE must be a whole number from 1 to 10, or left blank.' };
+  if (name === 'RPE' && n !== null && !isRpe(n)) {
+    return { error: 'Target RPE must be a number from 1 to 10 in steps of 0.5, or left blank.' };
   }
   if (n !== null && (isNaN(n) || n > 10)) return { error: 'Target ' + name + ' must be a number from 0 to 10, or left blank.' };
   return { value: n };

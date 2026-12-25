@@ -76,7 +76,7 @@
     color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, sans-serif;
     font-size: var(--f-body);
-    padding: 0 var(--s4) calc(var(--tab-h) + 170px);
+    padding: 0 var(--s4) calc(var(--tab-h) + 200px);
     max-width: 480px;
     touch-action: manipulation;
   }
@@ -114,7 +114,8 @@
     cursor: pointer;
   }
   .bottom-nav-btn .icon { width: 22px; height: 22px; }
-  .bottom-nav-btn.active { color: var(--accent); }
+  /* White, not accent (v88): the accent colour is for the next button to tap. */
+  .bottom-nav-btn.active { color: var(--text); }
 
   /* Sticky header: keeps the screen title visible while the list scrolls.
      Used on Workout, Queue and History. */
@@ -294,31 +295,13 @@
   .timer-controls { display: flex; align-items: center; gap: var(--s3); flex-shrink: 0; }
   .timer-clock { font-size: var(--f-name); font-weight: 700; font-variant-numeric: tabular-nums; }
   .timer-clock.paused { opacity: 0.5; }
-  /* While running, the toggle is a hold-to-pause button: a fill sweeps
-     across it for the hold duration (see HOLD_TO_PAUSE_MS in the script)
-     so it can't be paused by an accidental tap. */
-  #timerToggleBtn {
-    position: relative;
-    overflow: hidden;
-    -webkit-user-select: none;
-    user-select: none;
-    -webkit-touch-callout: none;
-    touch-action: manipulation;
-  }
-  #timerToggleBtn::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: var(--accent);
-    opacity: 0.35;
-    transform: scaleX(0);
-    transform-origin: left;
-    pointer-events: none;
-  }
-  #timerToggleBtn.holding::after {
-    transform: scaleX(1);
-    transition: transform 700ms linear;
-  }
+  /* Today's header (v88) is one row: Focus button, clock, title, ⋮. The
+     title is large until the workout starts, then small at the right. */
+  .sticky-header.today .title-input { font-size: var(--f-name); }
+  .sticky-header.today.started .title-input { font-size: 14px; font-weight: 400; letter-spacing: 0; text-align: right; color: var(--text-2); }
+  .sticky-header.today.started .workout-desc { display: none; }
+  .sticky-header.today:not(.started) .timer-controls { display: none; }
+  #workoutStickyHeader.today { padding-bottom: var(--s2); }
   .workout-desc {
     font-size: 14px;
     color: var(--text-2);
@@ -349,9 +332,50 @@
     color: var(--text-2);
   }
 
+  /* ---- Today's Workout (v88) ----
+     The active exercise is large at the top (.now): name, note, target and
+     set squares. Its target opens the fields. The other exercises are one
+     line each under "Up next"; finished ones are folded away at the end. */
+  .now { border-bottom: 1px solid var(--line); padding: var(--s1) 0 var(--s4); }
+  .now .exercise { border-bottom: none; }
+  .now .ex-name { font-size: var(--f-title); font-weight: 700; line-height: 1.2; }
+  .now.pair .ex-name { font-size: 20px; }
+  .now .superset-label { padding-top: var(--s2); }
+  .superset-group + .superset-group { margin-top: var(--s2); } /* two pairs in a row stay two */
+  .now-note { font-size: 15px; font-style: italic; color: var(--text-2); overflow-wrap: anywhere; white-space: pre-line; }
+  .tgt-btn { display: block; width: 100%; background: none; border: none; color: inherit; font: inherit; text-align: left; padding: var(--s3) 0 0; cursor: pointer; font-variant-numeric: tabular-nums; }
+  .now.pair .tgt-btn { padding: 2px 0 var(--s2); }
+  .tgt { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s2); font-size: 34px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; }
+  .now.pair .tgt { font-size: 24px; }
+  .tgt span { white-space: nowrap; }
+  .tgt small { font-size: 18px; font-weight: 700; letter-spacing: 0; color: var(--text-2); white-space: nowrap; }
+  .now.pair .tgt small { font-size: var(--f-body); }
+  .tgt-line { display: block; font-size: var(--f-name); font-weight: 600; color: var(--text-2); line-height: 1.5; }
+  .tgt-line.done { font-weight: 400; text-decoration: line-through; }
+  .tgt-hint { display: block; font-size: var(--f-label); color: var(--text-2); margin-top: 2px; }
+  .now-sq { display: flex; gap: 6px; margin-top: var(--s3); }
+  .now-sq i { flex: 0 1 28px; height: 8px; border-radius: 2px; background: var(--line); }
+  .now-sq i.on { background: var(--text); }
+  .sec-head { display: flex; justify-content: space-between; padding: 18px 0 var(--s1); }
+  .ex-row.compact { min-height: 52px; padding: var(--s2) 0; }
+  .ex-row.compact .ex-name { flex: 1; min-width: 0; font-size: var(--f-body); }
+  .ex-val { flex-shrink: 0; font-size: 15px; color: var(--text-2); text-align: right; }
+  .ex-val > span { display: block; white-space: nowrap; }
+  .exercise.finished .ex-name { font-weight: 400; color: var(--text-2); }
+  .done-fold {
+    display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 52px;
+    background: none; border: none; color: var(--text-2); font: inherit; text-align: left; padding: 0; cursor: pointer;
+  }
+  .done-fold span { flex: 1; }
+  .done-fold .icon { width: 18px; height: 18px; }
+  .done-fold .icon.chev { transform: rotate(90deg); }
+  .done-fold[aria-expanded="true"] .icon.chev { transform: rotate(-90deg); }
+  .edit-foot { display: flex; justify-content: space-between; }
+  .edit-foot .text-btn { width: auto; min-height: 48px; font-size: 15px; }
+  .edit-foot .icon { width: 18px; height: 18px; }
+
   /* ---- Exercise rows: full width, a divider line below, no box.
-     One row is open at a time. The accent bar at the left edge marks the
-     active exercise (the one that the set bar counts). */
+     One row is open at a time. */
   .exercise { border-bottom: 1px solid var(--line); position: relative; }
   .ex-row, .ex-title, .text-btn {
     background: none; border: none; color: inherit; font: inherit;
@@ -366,11 +390,6 @@
   .ex-sub > .ex-note { font-style: italic; }
   .exercise.open { padding-bottom: var(--s3); }
   .ex-count { flex-shrink: 0; font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
-  .ex-count.done { color: var(--accent); display: flex; }
-  .exercise.active::before {
-    content: ""; position: absolute; left: calc(var(--s4) * -1); top: 0; bottom: 0;
-    width: 3px; background: var(--accent);
-  }
   .ex-head { display: flex; align-items: center; gap: var(--s2); min-height: 48px; position: relative; }
   .ex-title { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; }
   /* Pulled toward the ⋮ button so the two icons read as a pair. */
@@ -385,6 +404,7 @@
   /* Compact open row (1.8, v78). Every value line (the main line and each
      set group) uses the same grid: Sets, Reps, Weight and a ✕ column, so
      the numbers line up. Only the main line has labels. */
+  .ex-grid.first { margin-top: var(--s2); }
   .ex-grid { display: grid; grid-template-columns: 1fr 1fr 1.35fr 32px; column-gap: var(--s3); align-items: end; }
   .ex-grid + .ex-grid { margin-top: var(--s2); }
   .ex-grid label, .ex-minor label {
@@ -403,10 +423,10 @@
   }
   .ex-grid input:focus, .ex-minor input:focus { outline: none; border-bottom-color: var(--accent); }
   /* Today's Workout: a line whose sets are all counted is grey; the line
-     of the next set in the active exercise or pair is underlined in the
-     accent colour. */
+     of the next set in the active exercise or pair is underlined in
+     white. */
   .ex-grid.done input { color: var(--text-2); border-bottom-color: var(--line); }
-  .ex-grid.next input { border-bottom-color: var(--accent); }
+  .ex-grid.next input:not(:focus) { border-bottom-color: var(--text); }
   .grp-x {
     width: 32px; height: 40px; padding: 0;
     display: flex; align-items: center; justify-content: center;
@@ -555,7 +575,6 @@
     text-transform: uppercase; color: var(--text-2);
     padding-top: var(--s3);
   }
-  .superset-group .exercise.active::before { left: -30px; }
   .superset-group .exercise.open + .exercise.open { padding-top: var(--s2); }
   .select-banner {
     position: fixed;
@@ -579,8 +598,9 @@
 
   .status { text-align: center; font-size: 13px; color: var(--text-2); margin-top: 24px; }
 
-  /* Set bar: one row above the tab bar, with one button. The line
-     at its top edge shows the rest time that remains. */
+  /* Set bar, above the tab bar: the rest time (only while there is
+     something to say), then the RPE button and the one main button. The
+     line at its top edge shows the rest time that remains. */
   .set-bar {
     position: fixed;
     left: 0; right: 0;
@@ -590,28 +610,23 @@
     border-top: 1px solid var(--line);
     padding: var(--s3) var(--s4);
     display: none;
-    align-items: center;
-    gap: var(--s4);
     z-index: 40;
   }
-  .set-bar.visible { display: flex; }
-  .set-bar-progress { position: absolute; left: 0; top: -1px; height: 3px; background: var(--accent); }
-  .set-bar-info { flex: 1; min-width: 0; cursor: pointer; }
-  .set-bar-time { font-size: var(--f-timer); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .set-bar-what { display: flex; font-size: 14px; color: var(--text-2); white-space: nowrap; }
-  .set-bar-what b { color: var(--text); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .set-bar-what b.next { color: var(--accent); }
-  .set-bar-what span { flex-shrink: 0; white-space: pre; }
-  .set-bar-pips { display: flex; gap: 4px; margin-top: 6px; }
-  .set-bar-pips:empty { display: none; }
-  .set-bar-pips i { width: 16px; min-width: 4px; height: 4px; border-radius: 2px; background: var(--control); }
-  .set-bar-pips i.on { background: var(--accent); }
-  .set-bar .btn { width: auto; height: 56px; padding: 0 var(--s4); flex-shrink: 0; }
+  .set-bar.visible { display: block; }
+  .set-bar-progress { position: absolute; left: 0; top: -1px; height: 3px; background: var(--text); }
+  .set-bar-top { display: flex; align-items: center; gap: var(--s3); min-height: 44px; margin-bottom: 10px; }
+  .set-bar-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s3); cursor: pointer; }
+  .set-bar-time { font-size: var(--f-timer); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .set-bar-what { flex: 1; min-width: 0; font-size: 14px; color: var(--text-2); }
+  .set-bar-what > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .set-bar-what b { color: var(--text); font-weight: 600; }
+  .set-bar-actions { display: flex; gap: var(--s3); }
+  .set-bar-actions .primary { flex: 1; min-width: 0; height: 58px; font-size: 17px; }
   .set-bar.over .set-bar-time { color: var(--danger); }
   .set-bar.over .set-bar-progress { background: var(--danger); }
   .set-bar.paused .set-bar-time { opacity: 0.5; }
   .bar-pause {
-    width: 44px; height: 56px; flex-shrink: 0; margin-right: calc(var(--s2) * -1);
+    width: 44px; height: 44px; flex-shrink: 0;
     display: flex; align-items: center; justify-content: center;
     background: none; border: 1.5px solid var(--control); border-radius: var(--r-control);
     color: var(--text); padding: 0; cursor: pointer;
@@ -832,12 +847,11 @@
   .focus-open-btn {
     position: relative; width: 32px; height: 32px; flex-shrink: 0;
     display: grid; place-items: center; padding: 0; margin-right: var(--s2);
-    border: none; border-radius: var(--r-control);
-    background: var(--accent); color: #0B0D0C; cursor: pointer;
+    border: 1.5px solid var(--control); border-radius: var(--r-control);
+    background: none; color: var(--text); cursor: pointer;
   }
   .focus-open-btn::after { content: ""; position: absolute; inset: -6px; }
   .focus-open-btn .icon { width: 20px; height: 20px; stroke-width: 2.4; }
-  .eyebrow.focus-hidden { display: none; }
   body.focus-open { overflow: hidden; }
   body.focus-open .msg-bar { z-index: 47; }
   .focus {
@@ -929,20 +943,29 @@
   .f-undo button { background: none; border: none; padding: 4px; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
   .f-actions { display: flex; gap: var(--s3); }
   .f-btn { flex: 1; min-width: 0; height: 60px; font-size: 18px; }
-  /* RPE button left of the main button (v84); opens the RPE picker. */
-  .f-rpe {
-    flex: 0 0 auto; width: auto; min-width: 68px; height: 60px; padding: 0 var(--s2);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  /* RPE button left of the main button, on Today and in focus mode;
+     opens the RPE picker. Red: 1 or more over the target. */
+  .rpe-btn {
+    flex: 0 0 auto; width: auto; min-width: 88px; height: 58px; padding: 0 var(--s2);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   }
-  .f-rpe small { font-size: 11px; font-weight: 700; letter-spacing: .05em; color: var(--text-2); }
-  .f-rpe b { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  /* RPE picker in the sheet: 1 to 10, one block of buttons per exercise. */
+  .f-actions .rpe-btn { height: 60px; }
+  .rpe-btn small { font-size: 12px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+  .rpe-btn b { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .btn.rpe-btn.over { border-color: var(--danger); }
+  .rpe-btn.over b { color: var(--danger); }
+  /* RPE picker in the sheet, one block of buttons per exercise. */
   .rpe-ex { font-weight: 600; margin-top: var(--s3); }
   .rpe-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s2); margin: var(--s2) 0 var(--s3); }
   .rpe-pick {
     height: 48px; border: 1.5px solid var(--control); border-radius: var(--r-control);
     background: none; color: var(--text); font: inherit; font-size: 18px; font-weight: 700; cursor: pointer;
   }
+  .rpe-pick { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; padding: 0; }
+  .rpe-pick small { font-size: 10px; font-weight: 600; color: var(--text-2); }
+  .rpe-pick.target { border: 2px solid var(--text); }
+  .rpe-pick.clear { font-size: 14px; color: var(--text-2); }
+  .rpe-pick.on small { color: inherit; }
   .rpe-pick.on { background: var(--accent); border-color: var(--accent); color: #0B0D0C; }
 </style>
 </head>
@@ -983,7 +1006,6 @@
       <span class="eyebrow" id="eyebrow">Today</span>
       <div class="timer-controls hidden" id="timerControls">
         <span class="timer-clock hidden" id="timerClock">0:00</span>
-        <button class="header-action-btn hidden" id="timerToggleBtn"></button>
       </div>
       <div class="nav-right" id="navRight">
         <svg class="save-indicator" id="saveIndicator" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
@@ -1122,13 +1144,17 @@
 
 <div class="set-bar" id="setBar">
   <span class="set-bar-progress" id="setBarProgress"></span>
-  <div class="set-bar-info">
-    <div class="set-bar-time hidden" id="setBarTime"></div>
-    <div class="set-bar-what" id="setBarWhat"></div>
-    <div class="set-bar-pips" id="setBarPips"></div>
+  <div class="set-bar-top" id="setBarTop">
+    <div class="set-bar-info">
+      <div class="set-bar-time hidden" id="setBarTime"></div>
+      <div class="set-bar-what" id="setBarWhat"></div>
+    </div>
+    <button class="bar-pause hidden" type="button" id="setPauseBtn" aria-label="Pause rest time"></button>
   </div>
-  <button class="bar-pause hidden" type="button" id="setPauseBtn" aria-label="Pause rest time"></button>
-  <button class="btn primary" type="button" id="setDoneBtn"></button>
+  <div class="set-bar-actions">
+    <button class="btn secondary rpe-btn hidden" type="button" id="setRpeBtn"></button>
+    <button class="btn primary" type="button" id="setDoneBtn"></button>
+  </div>
 </div>
 
 <!-- Workout Focus Mode (1.3): full-screen view of the running workout -->
@@ -1150,7 +1176,7 @@
   <div class="f-foot">
     <div class="f-undo" id="focusUndo"></div>
     <div class="f-actions">
-      <button type="button" class="btn secondary f-rpe" id="focusRpeBtn"></button>
+      <button type="button" class="btn secondary rpe-btn" id="focusRpeBtn"></button>
       <button type="button" class="btn primary f-btn" id="focusBtn"></button>
     </div>
   </div>
@@ -1240,7 +1266,7 @@
 
 <script>
   // Keep this in sync with CACHE_NAME in sw.js when bumping versions.
-  const APP_VERSION = "gym-app-cache-v87";
+  const APP_VERSION = "gym-app-cache-v88";
 
   const PROGRAM_KEY = "gymapp_program_v1"; // legacy single program (pre-v59), migrated then removed
   const PROGRAMS_KEY = "gymapp_programs_v1";
@@ -1502,6 +1528,7 @@
   let setBarInterval = null;
   let openExerciseId = null;   // the one exercise row that is open (see cardHTML)
   let openForWorkoutId = null; // the workout that openExerciseId belongs to
+  let doneFoldOpen = false;    // "n done" on Today's Workout is unfolded
   let confirmAction = null;
   // Deep-copy working draft used while editing a Past Workout
   // (viewSource === "history" && editMode). All edits made in edit mode
@@ -1870,26 +1897,121 @@
       </div>`;
   }
 
-  // opts.open: a superset pair opens and closes as one (see renderExercises).
-  // On Today's Workout each row shows its set count ("2/5", then a check
-  // mark) and the active exercise gets the accent bar.
+  // The fields of an open exercise. tw: Today's Workout, else null. After
+  // Start the RPE field is the logged RPE and its label has the target
+  // (v88); once the user has moved on, a blank RPE counts as the target.
+  function fieldsHTML(ex, tw = null, isActive = false) {
+    const id = escapeAttr(ex.id);
+    const marks = groupMarks(ex, tw, isActive);
+    const started = workoutStarted(tw);
+    const target = started ? rpeTarget(tw, ex) : "";
+    const passed = started && !isActive && setsDone(tw, ex) >= setsTotal(ex);
+    const rpe = started && !passed && !rpeLogged(tw, ex) ? "" : ex.rpe;
+    return `
+        ${exerciseGroups(ex).map((g, k) => groupRowHTML(g, k, marks[k])).join("")}
+        <div class="ex-minor">
+          <div class="ex-pair"><label for="rpe-${id}">RPE${hasValue(target) ? ` · Target ${escapeHtml(target)}` : ""}</label><input id="rpe-${id}" type="text" inputmode="decimal" data-field="rpe" value="${escapeAttr(rpe)}"></div>
+          <div class="ex-pair"><label for="rest-${id}">Rest (min)</label><input id="rest-${id}" type="text" inputmode="decimal" data-field="rest" value="${escapeAttr(restSecondsToMinutes(ex.rest))}"></div>
+        </div>
+        <textarea placeholder="Notes" rows="1" data-field="notes" aria-label="Notes">${escapeHtml(ex.notes)}</textarea>`;
+  }
+  function histButtonHTML(ex) {
+    const on = expandedHistoryIds.has(ex.id);
+    return `<button class="menu-btn hist-btn${on ? " on" : ""}" type="button" data-action="toggle-history" aria-label="Last 3 sessions" aria-pressed="${on}"><svg class="icon"><use href="#i-hist"/></svg></button>`;
+  }
+
+  // ---- Today's Workout (v88) ----
+  // "3 × 3 · 177.5" for each set group; a finished exercise adds its RPE.
+  function compactLines(tw, ex) {
+    const lines = exerciseGroups(ex).map(g => groupLine(g).replace(/ kg$/, "")).filter(Boolean);
+    if (lines.length && setsDone(tw, ex) >= setsTotal(ex) && hasValue(ex.rpe)) lines[lines.length - 1] += ` @ ${ex.rpe}`;
+    return lines;
+  }
+  // The large target: the set group of the next set is large, the others
+  // are small lines around it. A tap opens the fields.
+  function targetHTML(tw, ex) {
+    const groups = exerciseGroups(ex);
+    const done = setsDone(tw, ex), rpe = rpeTarget(tw, ex);
+    const cur = groupIndexOfSet(ex, Math.min(done + 1, setsTotal(ex)));
+    return `<button class="tgt-btn" type="button" data-action="toggle-open">${groups.map((g, k) => k === cur
+      ? `<span class="tgt"><span>${escapeHtml(groupLine(g) || "No values")}</span>${hasValue(rpe) ? `<small>@ RPE ${escapeHtml(rpe)}</small>` : ""}</span>`
+      : `<span class="tgt-line${k < cur ? " done" : ""}">${escapeHtml(groupLine(g) || "No values")}</span>`).join("")}
+      <span class="tgt-hint">Tap to edit</span></button>`;
+  }
+  // now: the active exercise. A row that is not active is one line, or
+  // its fields when it is open.
+  function todayCardHTML(tw, ex, now, open) {
+    const id = escapeAttr(ex.id);
+    const finished = setsDone(tw, ex) >= setsTotal(ex);
+    const cls = (now ? " active" : finished ? " finished" : "") + (open ? " open" : "")
+      + (supersettingId && supersettingId !== ex.id ? " selectable" : "");
+    if (!now && !open) {
+      const n = setsDone(tw, ex);
+      return `
+        <div class="exercise${cls}" data-id="${id}">
+          <button class="ex-row compact" type="button" data-action="toggle-open">
+            <span class="ex-name">${escapeHtml(ex.name || "New Exercise")}</span>
+            ${n > 0 && !finished ? `<span class="ex-count">${n}/${setsTotal(ex)}</span>` : ""}
+            <span class="ex-val num">${compactLines(tw, ex).map(l => `<span>${escapeHtml(l)}</span>`).join("")}</span>
+          </button>
+        </div>`;
+    }
+    const name = !ex.name
+      ? `<button class="ex-title" type="button" data-action="rename"><span class="ex-name">Choose Exercise</span></button>`
+      : now ? `<div class="ex-title"><span class="ex-name">${escapeHtml(ex.name)}</span></div>`
+        : `<button class="ex-title" type="button" data-action="toggle-open"><span class="ex-name">${escapeHtml(ex.name)}</span></button>`;
+    const note = exerciseNote(ex);
+    return `
+      <div class="exercise${cls}" data-id="${id}">
+        <div class="ex-head">
+          ${name}
+          ${histButtonHTML(ex)}
+          <button class="menu-btn" type="button" data-action="menu" aria-label="Exercise menu"><svg class="icon"><use href="#i-more"/></svg></button>
+        </div>
+        ${expandedHistoryIds.has(ex.id) ? recentPanelHTML(ex) : ""}
+        ${open ? `${fieldsHTML(ex, tw, now)}
+        <div class="edit-foot">
+          <button class="text-btn" type="button" data-action="add-group"><svg class="icon"><use href="#i-plus"/></svg>Add Set Group</button>
+          <button class="text-btn" type="button" data-action="toggle-open">Done</button>
+        </div>` : `${note ? `<div class="now-note">${escapeHtml(note)}</div>` : ""}${targetHTML(tw, ex)}`}
+      </div>`;
+  }
+  function todayUnitHTML(tw, u, now) {
+    const open = u.some(x => x.id === openExerciseId); // a pair opens as one
+    const cards = u.map(x => todayCardHTML(tw, x, now, open)).join("");
+    const label = u.length > 1 && (now || open) ? `<div class="superset-label">Superset</div>` : "";
+    if (!now) return u.length > 1 ? `<div class="superset-group" data-superset-id="${escapeAttr(u[0].supersetId)}">${label}${cards}</div>` : cards;
+    const total = unitTotal(u), n = unitCount(tw, u);
+    const squares = open ? "" : total <= 12
+      ? `<div class="now-sq" role="img" aria-label="${n} of ${total} sets started">${Array.from({ length: total }, (_, i) => `<i${i < n ? ' class="on"' : ""}></i>`).join("")}</div>`
+      : `<div class="tgt-hint">Set ${n} of ${total}</div>`;
+    return `<div class="now${u.length > 1 ? " pair" : ""}">${label}${cards}${squares}</div>`;
+  }
+  function renderTodayExercises(container, tw) {
+    const units = workoutUnits(tw);
+    const active = activeUnit(tw);
+    const at = active ? units.findIndex(u => u[0].id === active[0].id) : -1;
+    // In the order in which "Next Exercise" takes them.
+    const others = units.slice(at + 1).concat(at > 0 ? units.slice(0, at) : []);
+    const upNext = others.filter(u => !unitDone(tw, u));
+    const finished = units.filter((u, i) => i !== at && unitDone(tw, u));
+    const doneCount = finished.length + (active && unitDone(tw, active) && !upNext.length ? 1 : 0);
+    // Pairing a superset, or an open row in it, needs the fold open.
+    const unfold = doneFoldOpen || !!supersettingId || finished.some(u => u.some(x => x.id === openExerciseId));
+    container.innerHTML = (active ? todayUnitHTML(tw, units[at], true) : "")
+      + (upNext.length ? `<div class="sec-head"><span class="label">Up next</span><span class="label num">${doneCount} of ${units.length} done</span></div>` : "")
+      + upNext.map(u => todayUnitHTML(tw, u, false)).join("")
+      + (finished.length ? `<button class="done-fold" type="button" data-action="toggle-done" aria-expanded="${unfold}"><svg class="icon"><use href="#i-check"/></svg><span>${finished.length} done</span><svg class="icon chev"><use href="#i-chev"/></svg></button>` : "")
+      + (unfold ? finished.map(u => todayUnitHTML(tw, u, false)).join("") : "");
+  }
+
+  // Exercise rows of a workout looked at in the Queue, and of a Past
+  // Workout in edit mode. opts.open: a superset pair opens and closes as
+  // one (see renderExercises).
   function cardHTML(ex, opts = {}) {
     const id = escapeAttr(ex.id);
     const isOpen = opts.open !== undefined ? opts.open : openExerciseId === ex.id;
-    const selectable = supersettingId && supersettingId !== ex.id;
-    const tw = isTodayView() ? todaysWorkout() : null;
-    const active = tw ? activeUnit(tw) : null;
-    const isActive = !!active && active.includes(ex);
-    const total = setsTotal(ex), doneSets = tw ? setsDone(tw, ex) : 0;
-    const unit = tw ? workoutUnits(tw).find(u => u.includes(ex)) : null;
-    const unitComplete = !!unit && unitDone(tw, unit);
-    // The check mark comes when the user moves on ("Next Exercise"), or
-    // when no exercise with sets left remains.
-    const checked = unitComplete && doneSets >= total && (!isActive || !nextUnit(tw, active));
-    const count = !tw ? "" : checked
-      ? `<span class="ex-count done" aria-label="All sets done"><svg class="icon"><use href="#i-check"/></svg></span>`
-      : `<span class="ex-count">${doneSets}/${total}</span>`;
-    const cls = (selectable ? " selectable" : "") + (isActive ? " active" : "");
+    const cls = supersettingId && supersettingId !== ex.id ? " selectable" : "";
     if (!isOpen) {
       return `
         <div class="exercise${cls}" data-id="${id}">
@@ -1898,37 +2020,29 @@
               <span class="ex-name">${escapeHtml(ex.name || "New Exercise")}</span>
               <span class="ex-sub num">${exerciseSummaryHTML(ex)}</span>
             </span>
-            ${count}
           </button>
         </div>`;
     }
     // The name is plain text (a tap closes the row). A row without a name
     // (only in old saved data) shows "Choose Exercise", which opens the
     // picker.
-    const marks = groupMarks(ex, tw, isActive);
     return `
       <div class="exercise open${cls}" data-id="${id}">
         <div class="ex-head">
           ${ex.name
             ? `<button class="ex-title" type="button" data-action="toggle-open"><span class="ex-name">${escapeHtml(ex.name)}</span></button>`
             : `<button class="ex-title" type="button" data-action="rename"><span class="ex-name" style="color:var(--accent)">Choose Exercise</span></button>`}
-          ${count}
-          <button class="menu-btn hist-btn${expandedHistoryIds.has(ex.id) ? " on" : ""}" type="button" data-action="toggle-history" aria-label="Last 3 sessions" aria-pressed="${expandedHistoryIds.has(ex.id)}"><svg class="icon"><use href="#i-hist"/></svg></button>
+          ${histButtonHTML(ex)}
           <button class="menu-btn" type="button" data-action="menu" aria-label="Exercise menu"><svg class="icon"><use href="#i-more"/></svg></button>
         </div>
         ${expandedHistoryIds.has(ex.id) ? recentPanelHTML(ex) : ""}
-        ${exerciseGroups(ex).map((g, k) => groupRowHTML(g, k, marks[k])).join("")}
-        <div class="ex-minor">
-          <div class="ex-pair"><label for="rpe-${id}">RPE</label><input id="rpe-${id}" type="text" inputmode="numeric" data-field="rpe" value="${escapeAttr(ex.rpe)}"></div>
-          <div class="ex-pair"><label for="rest-${id}">Rest (min)</label><input id="rest-${id}" type="text" inputmode="decimal" data-field="rest" value="${escapeAttr(restSecondsToMinutes(ex.rest))}"></div>
-        </div>
-        <textarea placeholder="Notes" rows="1" data-field="notes" aria-label="Notes">${escapeHtml(ex.notes)}</textarea>
+        ${fieldsHTML(ex)}
       </div>`;
   }
 
-  // Updates the Today's Workout line marks and set counts of the open
-  // rows in place (no re-render, so the keyboard stays) after a value
-  // that changes the set count is typed.
+  // Updates the Today's Workout line marks of the open rows in place (no
+  // re-render, so the keyboard stays) after a value that changes the set
+  // count is typed.
   function refreshGroupMarks() {
     const tw = isTodayView() ? todaysWorkout() : null;
     if (!tw) return;
@@ -1941,8 +2055,6 @@
         row.classList.toggle("done", marks[k] === "done");
         row.classList.toggle("next", marks[k] === "next");
       });
-      const count = card.querySelector(".ex-count:not(.done)");
-      if (count) count.textContent = `${setsDone(tw, ex)}/${setsTotal(ex)}`;
     });
   }
 
@@ -1964,6 +2076,10 @@
     const box = document.getElementById("commentBox");
     const ta = document.getElementById("workoutComment");
     box.classList.toggle("hidden", isCondensedHistoryView());
+    // On Today it sits after the exercises (v88), elsewhere before them.
+    // Moved only when needed: a move takes the focus out of the box.
+    const before = document.getElementById(isTodayView() ? "finishRow" : "workout");
+    if (box.nextElementSibling !== before && document.activeElement !== ta) before.parentNode.insertBefore(box, before);
     if (document.activeElement !== ta) ta.value = workout.comment || "";
     ta.disabled = !isEditable();
     autoSizeComment();
@@ -2025,7 +2141,18 @@
     }
   }
 
+  // Today's title is in the top row (v88), every other title in its own.
+  function positionTitle(today) {
+    const title = document.getElementById("dayTitle");
+    const row = document.getElementById(today ? "eyebrowRow" : "titleRow");
+    if (title.parentNode !== row) row.insertBefore(title, today ? document.getElementById("navRight") : row.firstChild);
+    document.getElementById("workoutStickyHeader").classList.toggle("today", today);
+  }
+
   function renderEmptyHeader() {
+    positionTitle(false);
+    document.getElementById("eyebrow").classList.remove("hidden");
+    document.getElementById("focusOpenBtn").classList.add("hidden");
     document.getElementById("eyebrow").textContent = "No Workout Queued";
     document.getElementById("eyebrow").classList.remove("past");
     document.getElementById("eyebrowRow").classList.remove("hidden");
@@ -2052,11 +2179,9 @@
     // to — the bottom tab bar handles getting back to Queue/History.
     const isPeekView = (viewSource === "queue" && !isNext) || viewSource === "history";
 
-    document.getElementById("titleRow").classList.remove("hidden");
+    document.getElementById("titleRow").classList.toggle("hidden", !isPeekView);
     document.getElementById("eyebrowRow").classList.toggle("hidden", isPeekView);
-    if (!isPeekView) {
-      eyebrow.textContent = "Today · " + formatDateShort(todayISO());
-    }
+    eyebrow.classList.add("hidden"); // only the empty screen has a label (v88)
 
     // Edit/Save toggle — History only. Replaces the old ⋮ menu "Edit"
     // item and the old back-button-as-Save behavior now that there's no
@@ -2075,6 +2200,7 @@
     backNavTarget = isPeekView ? (viewSource === "queue" ? "queue" : "history") : null;
     positionHeaderMenu();
     positionSaveIndicator();
+    positionTitle(!isPeekView);
 
     const titleInput = document.getElementById("dayTitle");
     if (document.activeElement !== titleInput) titleInput.value = workout.label;
@@ -2150,6 +2276,10 @@
     const items = [];
     if (!w) return items;
     const isNextWorkout = viewSource === "queue" && sortedQueue()[0] && sortedQueue()[0].id === w.id;
+    if (isNextWorkout && w.timer) {
+      const running = w.timer.status === "running";
+      items.push({ label: running ? "Pause Workout Clock" : "Resume Workout Clock", icon: running ? "pause" : "play", action: "toggle-clock" });
+    }
     if (isNextWorkout && (w.timer || hasSetProgress(w))) {
       items.push({ label: "Reset Workout", icon: "restore", action: "reset-timer" });
     }
@@ -2173,12 +2303,18 @@
     const workout = getActiveWorkout();
     if (!workout || isCondensedHistoryView()) return;
     const exs = workout.exercises;
-    // A workout opens with one row open: the active exercise on Today's
-    // Workout, the first exercise on other workouts.
+    // Today's Workout opens with every row closed (the active exercise
+    // shows its target), another workout with its first exercise open.
+    const today = isTodayView();
     if (openForWorkoutId !== workout.id) {
       openForWorkoutId = workout.id;
-      const active = isTodayView() ? activeUnit(workout) : null;
-      openExerciseId = active ? active[0].id : exs.length ? exs[0].id : null;
+      openExerciseId = !today && exs.length ? exs[0].id : null;
+      doneFoldOpen = false;
+    }
+    if (today) {
+      renderTodayExercises(container, workout);
+      container.querySelectorAll('textarea[data-field="notes"]').forEach(autoSize);
+      return;
     }
     let i = 0;
     while (i < exs.length) {
@@ -2741,8 +2877,9 @@
 
   // "Start Set n" on the bar. It counts set n of the active unit and
   // starts the rest time. The last set of a unit gets no rest time: the
-  // button then becomes "Next Exercise". `before` (optional) is the
-  // progress that Undo goes back to.
+  // button then becomes "Next Exercise". Only when the next exercise is
+  // the same lift (a top set, then its back-off sets) the rest runs (v88).
+  // `before` (optional) is the progress that Undo goes back to.
   // The rest after a set of the unit, in seconds. It comes after the
   // second exercise of a pair, so its value is used; the first exercise's
   // value is the fallback.
@@ -2764,7 +2901,7 @@
     const duration = unitRestSeconds(u);
     // Back One Set puts this rest back later (the 6-second Undo uses `before`).
     p.back = { id: u[0].id, n, rest: p.rest ? { ...p.rest } : null };
-    p.rest = n < unitTotal(u) && duration > 0 ? { endAt: Date.now() + duration * 1000, duration } : null;
+    p.rest = (n < unitTotal(u) || sameLiftNext(w, u)) && duration > 0 ? { endAt: Date.now() + duration * 1000, duration } : null;
     // A set started from a row before "Start Workout" also starts the clock.
     if (!hadTimer) w.timer = { status: "running", startedAt: Date.now(), accumulatedMs: 0 };
     if (!saveQueue()) {
@@ -2782,7 +2919,7 @@
     const undo = setUndo;
     setUndo = null;
     if (undo && w && w.id === undo.workoutId) {
-      if (undo.before) w.progress = JSON.parse(undo.before); else delete w.progress;
+      putProgressBack(w, undo.before);
       saveQueue();
     }
     refreshAfterProgress();
@@ -2847,7 +2984,7 @@
   function restoreProgress(workoutId, before) {
     const w = todaysWorkout();
     if (!w || w.id !== workoutId) return;
-    if (before) w.progress = JSON.parse(before); else delete w.progress;
+    putProgressBack(w, before);
     saveQueue();
     refreshAfterProgress();
   }
@@ -2898,6 +3035,100 @@
     saveQueue();
     goToActiveExercise(); // opens the row and scrolls to it
     refreshAfterProgress();
+  }
+
+  // ---- The same lift again (v88) ----
+  // An import file has a top set and its back-off sets as two exercises
+  // with the same name. Between those two the prescribed rest runs, and one
+  // tap on the bar moves on and starts the first set.
+  function sameLiftNext(w, u) {
+    const next = u && nextUnit(w, u);
+    if (!next || u.length > 1 || next.length > 1) return null;
+    const key = x => (x.name || "").trim().toLowerCase();
+    return key(u[0]) && key(u[0]) === key(next[0]) ? next : null;
+  }
+  function isLighterNext(u, next) {
+    const now = exerciseGroups(u[0]), then = exerciseGroups(next[0]);
+    return Number(then[0].weight) > 0 && Number(then[0].weight) < Number(now[now.length - 1].weight);
+  }
+  function sameLiftButtonText(w, u, next) {
+    const left = unitTotal(next) - unitCount(w, next);
+    return `Start ${isLighterNext(u, next) ? "Back-off" : "Next"} ${left === 1 ? "Set" : "Sets"}`;
+  }
+  function startSameLiftNext(next) {
+    const w = todaysWorkout();
+    const before = JSON.stringify(w.progress);
+    getProgress(w).activeId = next[0].id;
+    openExerciseId = null;
+    startSet(before);
+  }
+
+  // ---- RPE: target and logged (v88) ----
+  // ex.rpe is the target until the user logs an RPE, and the logged value
+  // after that. Nothing logged = it was on target, so ex.rpe needs no
+  // change when the user moves on. progress.rpe = { [exerciseId]: target }
+  // holds the exercises with a logged RPE; it goes with the set progress.
+  // The target of the others comes from the plan (1.9), taken at the start.
+  function workoutStarted(w) {
+    return !!w && (!!w.timer || hasSetProgress(w));
+  }
+  function sameRpe(a, b) {
+    return hasValue(a) === hasValue(b) && (!hasValue(a) || Number(a) === Number(b));
+  }
+  function rpeTarget(w, x) {
+    if (!workoutStarted(w)) return x.rpe;
+    const logged = getProgress(w).rpe;
+    if (logged && x.id in logged) return logged[x.id];
+    const planned = w.plan && Array.isArray(w.plan.exercises) ? w.plan.exercises.find(e => e.id === x.id) : null;
+    return planned ? planned.rpe ?? "" : x.rpe;
+  }
+  function rpeLogged(w, x) {
+    if (!workoutStarted(w) || !hasValue(x.rpe)) return false;
+    const logged = getProgress(w).rpe;
+    return !!(logged && x.id in logged) || !sameRpe(x.rpe, rpeTarget(w, x));
+  }
+  function rpeOver(w, x) {
+    const target = rpeTarget(w, x);
+    return rpeLogged(w, x) && hasValue(target) && Number(x.rpe) - Number(target) >= 1;
+  }
+  // value "" = not logged: the target counts again. The caller saves.
+  function logRpe(w, x, value) {
+    const target = rpeTarget(w, x);
+    const p = getProgress(w);
+    w.progress = p;
+    const logged = p.rpe || {};
+    if (value === "") {
+      x.rpe = target;
+      delete logged[x.id];
+    } else {
+      if (!(x.id in logged)) logged[x.id] = target;
+      x.rpe = value;
+    }
+    if (Object.keys(logged).length) p.rpe = logged; else delete p.rpe;
+  }
+  // Undo puts the set count back; an RPE logged in the meantime stays.
+  function putProgressBack(w, before) {
+    const logged = w.progress && w.progress.rpe;
+    if (before) w.progress = JSON.parse(before); else delete w.progress;
+    if (logged) { w.progress = getProgress(w); w.progress.rpe = logged; }
+    else if (w.progress) delete w.progress.rpe;
+  }
+  // An RPE is a number from 1 to 10 in half steps (v88). null = not valid.
+  function parseRpe(text) {
+    const n = parseDecimalInput(text);
+    return n !== "" && n >= 1 && n <= 10 && Number.isInteger(n * 2) ? n : null;
+  }
+  // The RPE button, the same on Today and in focus mode: "RPE" with
+  // "Target 8" under it, then "RPE 9.5" once it is logged.
+  function rpeButtonHTML(w, u) {
+    const vals = u.map(x => rpeLogged(w, x) ? String(x.rpe) : "–");
+    const targets = u.map(x => { const t = rpeTarget(w, x); return hasValue(t) ? String(t) : "–"; });
+    const main = vals.some(v => v !== "–") ? `RPE ${vals.join(" · ")}` : "RPE";
+    return `<b>${escapeHtml(main)}</b>` + (targets.some(t => t !== "–") ? `<small>Target ${escapeHtml(targets.join(" · "))}</small>` : "");
+  }
+  function renderRpeButton(id, w, u) {
+    setBarHTML(id, rpeButtonHTML(w, u));
+    document.getElementById(id).classList.toggle("over", u.some(x => rpeOver(w, x)));
   }
 
   // Pause keeps the time that remains; Resume makes a new end time from it.
@@ -2985,7 +3216,6 @@
     const w = todaysWorkout();
     const show = currentScreen === "workout" && isTodayView() && focusAllowed(w);
     document.getElementById("focusOpenBtn").classList.toggle("hidden", !show);
-    document.getElementById("eyebrow").classList.toggle("focus-hidden", show);
   }
 
   // The button and its action are the set bar's (same rules, same code).
@@ -2993,6 +3223,8 @@
     const u = activeUnit(w);
     if (!w.timer && !hasSetProgress(w)) return "Start Workout";
     if (u && !unitDone(w, u)) return `Start Set ${unitCount(w, u) + 1}`;
+    const same = sameLiftNext(w, u);
+    if (same) return sameLiftButtonText(w, u, same);
     if (u && nextUnit(w, u)) return "Next Exercise";
     return "Finish Workout";
   }
@@ -3000,6 +3232,8 @@
     const w = todaysWorkout(), u = activeUnit(w);
     if (!w.timer && !hasSetProgress(w)) { startWorkoutFromBar(); return; }
     if (u && !unitDone(w, u)) { startSet(); return; }
+    const same = sameLiftNext(w, u);
+    if (same) { startSameLiftNext(same); return; }
     if (u && nextUnit(w, u)) { startNextExercise(); return; }
     // All done: the button is "Finish Workout".
     if (currentScreen === "workout" && isTodayView()) confirmFinishWorkout();
@@ -3050,40 +3284,44 @@
     }
     setBarHTML("focusSets", html);
   }
-  // RPE button (v84): the exercise's RPE, "8 · 7" for a superset, "–"
-  // when there is none. The picker writes ex.rpe, the same field as
-  // the RPE box on Today.
-  function renderFocusRpe(u) {
-    const vals = u.map(x => hasValue(x.rpe) ? String(x.rpe) : "–");
-    setBarHTML("focusRpeBtn", `<small>RPE</small><b>${escapeHtml(vals.join(" · "))}</b>`);
+  // RPE picker: half steps from 6 to 10. The target has a white edge;
+  // nothing is chosen until the user logs an RPE.
+  const RPE_STEPS = [1, 2, 3, 4, 5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
+  function rpePickerHTML(w, u) {
+    return u.map(x => {
+      const target = rpeTarget(w, x), logged = rpeLogged(w, x);
+      const id = escapeAttr(x.id);
+      const head = u.length > 1 ? `<div class="rpe-ex">${escapeHtml(x.name || "Exercise")}${hasValue(target) ? ` · Target RPE ${escapeHtml(target)}` : ""}</div>` : "";
+      return `${head}<div class="rpe-grid">${RPE_STEPS.map(n => {
+        const isTarget = hasValue(target) && Number(target) === n;
+        return `<button type="button" class="rpe-pick${isTarget ? " target" : ""}${logged && Number(x.rpe) === n ? " on" : ""}" data-ex="${id}" data-rpe="${n}">${n}${isTarget ? "<small>Target</small>" : ""}</button>`;
+      }).join("")}<button type="button" class="rpe-pick clear" data-ex="${id}" data-rpe="">Clear</button></div>`;
+    }).join("");
   }
-  function rpePickerHTML(u) {
-    return u.map(x => `${u.length > 1 ? `<div class="rpe-ex">${escapeHtml(x.name || "Exercise")}</div>` : ""}<div class="rpe-grid">${
-      Array.from({ length: 10 }, (_, i) => i + 1).map(n =>
-        `<button type="button" class="rpe-pick${String(x.rpe) === String(n) ? " on" : ""}" data-ex="${escapeAttr(x.id)}" data-rpe="${n}">${n}</button>`).join("")}</div>`).join("");
-  }
-  function openFocusRpe() {
+  function openRpePicker() {
     const w = todaysWorkout(), u = w && activeUnit(w);
     if (!u) return;
+    const target = rpeTarget(w, u[0]);
     openSheet({
-      title: "RPE", sub: u.length > 1 ? "Superset" : (u[0].name || "Exercise"),
-      bodyHTML: rpePickerHTML(u), cancelLabel: u.length > 1 ? "Done" : "Cancel"
+      title: "How hard was it?",
+      sub: u.length > 1 ? "Superset" : (u[0].name || "Exercise") + (hasValue(target) ? ` · Target RPE ${target}` : ""),
+      bodyHTML: rpePickerHTML(w, u), cancelLabel: u.length > 1 ? "Done" : "Cancel"
     });
   }
-  // A tap on a number sets that exercise's RPE; a second tap on the
-  // chosen number clears it. One exercise: the sheet closes. Superset:
-  // it stays open for the other exercise.
+  // A tap on a number logs that exercise's RPE; Clear, or a second tap on
+  // the chosen number, goes back to the target. One exercise: the sheet
+  // closes. Superset: it stays open for the other exercise.
   function pickFocusRpe(btn) {
     const w = todaysWorkout(), u = w && activeUnit(w);
     const x = u && u.find(e => e.id === btn.dataset.ex);
     if (!x) { closeSheet(); return; }
-    const n = Number(btn.dataset.rpe);
-    x.rpe = String(x.rpe) === String(n) ? "" : n;
+    const n = btn.dataset.rpe === "" ? "" : Number(btn.dataset.rpe);
+    logRpe(w, x, rpeLogged(w, x) && Number(x.rpe) === n ? "" : n);
     saveQueue();
     refreshAfterProgress();
     if (u.length > 1) {
       btn.closest(".rpe-grid").querySelectorAll(".rpe-pick").forEach(b =>
-        b.classList.toggle("on", String(x.rpe) === b.dataset.rpe));
+        b.classList.toggle("on", rpeLogged(w, x) && String(x.rpe) === b.dataset.rpe));
     } else {
       closeSheet();
     }
@@ -3100,7 +3338,7 @@
       const paused = Number(rest.pausedLeft) > 0;
       const left = paused ? rest.pausedLeft : rest.endAt - Date.now();
       if (left > 0) {
-        lb = paused ? "Paused" : "Next set in";
+        lb = paused ? "Paused" : uDone && next && isLighterNext(u, next) ? "Back-offs in" : "Next set in";
         t = formatTimerClock(Math.ceil(left / 1000));
         sub = `of ${formatTimerClock(rest.duration)}`;
         frac = rest.duration > 0 ? Math.min(1, left / (rest.duration * 1000)) : 0;
@@ -3121,6 +3359,12 @@
     arc.style.display = frac > 0 ? "" : "none";
     setBarHTML("focusRingIn", `<span class="f-lb">${lb}</span><span class="f-t${t.length > 5 && cls !== "idle" ? " long" : ""}">${t}</span><span class="f-sub">${sub}</span>`);
   }
+  // One line per set group, with the target RPE on the last one.
+  function focusNextLines(x) {
+    const lines = exerciseGroups(x).map(groupLine).filter(Boolean);
+    if (lines.length && hasValue(x.rpe)) lines[lines.length - 1] += ` @ RPE ${x.rpe}`;
+    return lines;
+  }
   // Shown only once the exercise's last set has started (v84).
   function renderFocusNext(w, next, uDone) {
     const box = document.getElementById("focusNext");
@@ -3133,7 +3377,7 @@
     let html = `<div class="f-nl">${next.length > 1 ? "Next: Superset" : "Next"}</div>`;
     next.forEach(x => {
       html += `<div class="f-nn">${escapeHtml(x.name || "Exercise")}</div>`
-        + exerciseGroups(x).map(groupLine).filter(Boolean).map(l => `<div class="f-ng">${escapeHtml(l)}</div>`).join("");
+        + focusNextLines(x).map(l => `<div class="f-ng">${escapeHtml(l)}</div>`).join("");
     });
     setBarHTML("focusNext", html);
     updateFocusNextFade();
@@ -3164,7 +3408,7 @@
     renderFocusRing(w, u, uDone, next, allDone);
     renderFocusSets(w, u, allDone);
     renderFocusNext(w, next, uDone);
-    renderFocusRpe(u);
+    renderRpeButton("focusRpeBtn", w, u);
     if (setUndo && Date.now() >= setUndo.until) setUndo = null;
     setBarHTML("focusUndo", setUndo && setUndo.workoutId === w.id
       ? `${escapeHtml(setUndo.label)} · <button type="button" data-focus="undo">Undo</button>` : "");
@@ -3185,7 +3429,7 @@
   document.getElementById("focusCloseBtn").addEventListener("click", closeFocus);
   document.getElementById("focusOpenBtn").addEventListener("click", openFocus);
   document.getElementById("focusMenuBtn").addEventListener("click", openFocusMenu);
-  document.getElementById("focusRpeBtn").addEventListener("click", openFocusRpe);
+  document.getElementById("focusRpeBtn").addEventListener("click", openRpePicker);
   document.getElementById("focusBtn").addEventListener("click", barPrimaryAction);
   document.getElementById("focusUndo").addEventListener("click", (e) => {
     if (e.target.closest('[data-focus="undo"]')) undoSetDone();
@@ -3221,7 +3465,7 @@
 
   // "Next: 3 × 105 kg · Bench" when set n + 1 of the unit starts a new set
   // group in one of its exercises (1.8), so the plates can be changed
-  // while resting. The values come first: on a narrow phone the end of
+  // while resting (v88: "Next: …" in white). The values come first: on a narrow phone the end of
   // the text is cut off. "" when nothing changes.
   function nextGroupHint(u, n) {
     const parts = u.filter(x => n + 1 <= setsTotal(x) && groupIndexOfSet(x, n + 1) !== groupIndexOfSet(x, n)).map(x => {
@@ -3267,36 +3511,37 @@
           else { timeText = "+" + formatTimerClock(Math.floor(-left / 1000)); tick = true; }
         }
       }
-      let what, btnText, pips = "";
-      const name = u ? `<b>${escapeHtml(unitName(u))}</b>` : "";
+      // Two lines beside the time (v88). On Today the exercise and its set
+      // squares are on the screen itself, so the top row shows only while
+      // there is a rest, an Undo or nothing left to do.
+      const started = workoutStarted(w);
+      const onToday = currentScreen === "workout" && isTodayView();
       const total = u ? unitTotal(u) : 0, n = u ? unitCount(w, u) : 0;
-      // The name can shorten ("Hamstring Cur…"); the spans cannot.
-      if (!w.timer && !hasSetProgress(w)) {
-        // Nothing started: the first tap starts the workout clock only.
-        what = `${name}<span> · ${total} ${total === 1 ? "set" : "sets"}</span>`;
-        btnText = "Start Workout";
-      } else if (u && !uDone) {
-        const hint = n > 0 ? nextGroupHint(u, n) : "";
-        // With a hint the set count is left out (the pips show it).
-        what = hint
-          ? `<b class="next">${escapeHtml(hint)}</b>`
-          : n > 0 ? `${name}<span> · set ${n} of ${total}</span>` : `${name}<span> · ${total} ${total === 1 ? "set" : "sets"}</span>`;
-        btnText = `Start Set ${n + 1}`;
-      } else if (next) {
-        // The last set of the active unit is started. The user moves on with a tap.
-        what = `${name}<span> · set ${n} of ${total}</span>`;
-        btnText = "Next Exercise";
+      const allDone = started && (!u || (uDone && !next));
+      const same = uDone ? sameLiftNext(w, u) : null;
+      const sets = n > 0 ? `set ${n} of ${total} started` : `${total} ${total === 1 ? "set" : "sets"}`;
+      let line1, line2;
+      if (allDone) {
+        line1 = "<b>All sets done</b>";
+        line2 = w.timer ? escapeHtml(formatDurationLabel(Math.round(workoutTimerElapsedMs(w.timer) / 1000))) : "";
       } else {
-        const mins = w.timer ? " · " + escapeHtml(formatDurationLabel(Math.round(workoutTimerElapsedMs(w.timer) / 1000))) : "";
-        what = `<b>All Done</b><span>${mins}</span>`;
-        btnText = "Finish Workout";
+        const hint = !uDone && n > 0 ? nextGroupHint(u, n) : "";
+        line1 = !onToday ? `<b>${escapeHtml(unitName(u))}</b>`
+          : paused ? "rest paused" : over ? "rest over"
+          : same && rest ? `rest before ${isLighterNext(u, same) ? "back-offs" : "the next set"}`
+          : rest ? `rest of ${formatTimerClock(rest.duration)}` : "";
+        line2 = same && rest ? `then ${escapeHtml(groupLine(exerciseGroups(same[0])[0]))}`
+          : hint ? `<b>${escapeHtml(hint)}</b>` : sets;
       }
-      if (u && (!uDone || next) && total <= 12) for (let i = 1; i <= total; i++) pips += `<i${i <= n ? ' class="on"' : ""}></i>`;
       if (setUndo) {
-        // No exercise name here: on a narrow phone there is no room for it.
-        what = `<b>${escapeHtml(setUndo.label)}</b><span> · <button type="button" class="bar-undo" data-bar="undo">Undo</button></span>`;
+        line2 = `<b>${escapeHtml(setUndo.label)}</b> · <button type="button" class="bar-undo" data-bar="undo">Undo</button>`;
         tick = true;
       }
+      const what = [line1, line2].filter(Boolean).map(l => `<span>${l}</span>`).join("");
+      document.getElementById("setBarTop").classList.toggle("hidden", onToday && !rest && !setUndo && !allDone);
+      const showRpe = onToday && started && !!u;
+      document.getElementById("setRpeBtn").classList.toggle("hidden", !showRpe);
+      if (showRpe) renderRpeButton("setRpeBtn", w, u);
       bar.classList.toggle("over", over);
       bar.classList.toggle("paused", paused);
       // The pause button shows only while a rest time counts down (or is paused).
@@ -3309,8 +3554,8 @@
       timeEl.textContent = timeText;
       document.getElementById("setBarProgress").style.width = pct + "%";
       setBarHTML("setBarWhat", what);
-      setBarHTML("setBarPips", pips);
-      setBarHTML("setDoneBtn", btnText);
+      setBarHTML("setDoneBtn", escapeHtml(barButtonText(w)));
+      positionMessageBar(); // the bar's height can change
     }
     if (tick && !setBarInterval) {
       setBarInterval = setInterval(renderSetBar, 250);
@@ -3341,7 +3586,7 @@
       const here = currentScreen === "workout" && isTodayView();
       const u = activeUnit(w);
       openForWorkoutId = w.id;
-      if (u) openExerciseId = u[0].id;
+      openExerciseId = null; // the active exercise is at the top (v88)
       if (here) renderExercises(); else goHome();
       if (u) scrollExerciseToTop(u[0].id);
     };
@@ -3351,6 +3596,7 @@
   document.getElementById("setBar").addEventListener("click", (e) => {
     if (e.target.closest('[data-bar="undo"]')) { undoSetDone(); return; }
     if (e.target.closest("#setPauseBtn")) { toggleRestPause(); return; }
+    if (e.target.closest("#setRpeBtn")) { openRpePicker(); return; }
     if (e.target.closest("#setDoneBtn")) { barPrimaryAction(); return; }
     goToActiveExercise();
   });
@@ -3407,21 +3653,20 @@
     const t = w && w.timer;
     syncFocusButton();
     const clock = document.getElementById("timerClock");
-    const btn = document.getElementById("timerToggleBtn");
-    // The clock needs room in the header row: the label is only the date
-    // while a timer exists.
-    if (w) document.getElementById("eyebrow").textContent = (t ? "" : "Today · ") + formatDateShort(todayISO());
-    // No header button before the workout starts: the set bar's "Start
-    // Workout" starts it. Once started, Hold to Pause / Resume show here.
-    btn.classList.toggle("hidden", !t);
+    // The title gets small once the workout has started, so its height changes.
+    const header = document.getElementById("workoutStickyHeader");
+    if (header.classList.contains("started") !== workoutStarted(w)) {
+      header.classList.toggle("started", workoutStarted(w));
+      autoSize(document.getElementById("dayTitle"));
+    }
+    // Pause and Resume are in the workout ⋮ (v88).
     if (!t) {
       clock.classList.add("hidden");
       return;
     }
     clock.classList.remove("hidden");
     clock.classList.toggle("paused", t.status !== "running");
-    clock.textContent = formatElapsed(workoutTimerElapsedMs(t));
-    btn.textContent = t.status === "running" ? "Hold to Pause" : "Resume";
+    clock.textContent = formatElapsed(workoutTimerElapsedMs(t)) + (t.status === "running" ? "" : " · Paused");
   }
 
   // The 1-second refresh only runs while the timer is running and
@@ -3438,29 +3683,18 @@
     }
   }
 
-  // Start and Resume are a single tap. Pause is hold-to-pause: an
-  // accidental Pause silently stops the clock mid-workout, so it needs a
-  // deliberate ~0.7s press (a fill animation shows the progress).
-  // Releasing early, scrolling away or leaving the button cancels it.
-  const HOLD_TO_PAUSE_MS = 700;
-  const timerToggleBtn = document.getElementById("timerToggleBtn");
-  let holdTimeout = null;
-  let holdFiredAt = 0;
-
-  function toggleWorkoutTimer(pauseOnly) {
+  // Pause and Resume are in the workout ⋮ (v88): two taps, so a pause is
+  // never an accident, and no second pause button next to the rest's.
+  function toggleWorkoutTimer() {
     const w = todaysWorkout();
-    if (!w || w.id !== viewId) return;
+    if (!w || w.id !== viewId || !w.timer) return;
     const now = Date.now();
     const t = w.timer;
-    if (!t) {
-      if (pauseOnly) return;
-      w.timer = { status: "running", startedAt: now, accumulatedMs: 0 };
-    } else if (t.status === "running") {
+    if (t.status === "running") {
       t.accumulatedMs += now - t.startedAt;
       t.startedAt = null;
       t.status = "paused";
     } else {
-      if (pauseOnly) return;
       t.startedAt = now;
       t.status = "running";
     }
@@ -3468,37 +3702,6 @@
     renderWorkoutTimer();
     syncWorkoutTimerInterval();
   }
-
-  function cancelPauseHold() {
-    clearTimeout(holdTimeout);
-    holdTimeout = null;
-    timerToggleBtn.classList.remove("holding");
-  }
-
-  timerToggleBtn.addEventListener("pointerdown", (e) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    if (!isWorkoutTimerRunning()) return;
-    cancelPauseHold();
-    timerToggleBtn.classList.add("holding");
-    holdTimeout = setTimeout(() => {
-      holdTimeout = null;
-      holdFiredAt = Date.now();
-      timerToggleBtn.classList.remove("holding");
-      toggleWorkoutTimer(true);
-    }, HOLD_TO_PAUSE_MS);
-  });
-  ["pointerup", "pointercancel", "pointerleave"].forEach(type =>
-    timerToggleBtn.addEventListener(type, cancelPauseHold));
-  timerToggleBtn.addEventListener("contextmenu", (e) => e.preventDefault());
-
-  timerToggleBtn.addEventListener("click", () => {
-    // A tap while running does nothing (the button says "Hold to Pause").
-    // Also ignore the click that follows a completed hold, which would
-    // otherwise be read as a Resume now that the timer is paused.
-    if (isWorkoutTimerRunning()) return;
-    if (Date.now() - holdFiredAt < 500) return;
-    toggleWorkoutTimer(false);
-  });
 
   // Same pattern as the set bar: the interval is throttled while the
   // app is backgrounded, so refresh immediately when it comes back.
@@ -3514,7 +3717,7 @@
   // Returns true when the action was blocked.
   function blockIfTimerRunning() {
     if (!isWorkoutTimerRunning()) return false;
-    openNotice("Pause the timer first", "Today's Workout can't change while the workout timer is running.");
+    openNotice("Pause the clock first", "Today's Workout can't change while the workout clock is running. On Today, tap ⋮ and Pause Workout Clock.");
     return true;
   }
 
@@ -3528,6 +3731,12 @@
   });
 
   container.addEventListener("click", (e) => {
+    if (e.target.closest('[data-action="toggle-done"]')) {
+      doneFoldOpen = !doneFoldOpen;
+      if (!doneFoldOpen) openExerciseId = null;
+      renderExercises();
+      return;
+    }
     const card = e.target.closest(".exercise");
     if (!card) return;
     const id = card.dataset.id;
@@ -3547,6 +3756,11 @@
       openExerciseId = opening ? id : null;
       renderExercises();
       if (opening) scrollExerciseToTop(id);
+      return;
+    }
+
+    if (action === "add-group") {
+      runExerciseAction(id, "add-group");
       return;
     }
 
@@ -3650,6 +3864,7 @@
       const above = lines[lines.length - 1];
       const groups = ensureExtraGroups(ex);
       groups.push({ sets: 1, reps: above.reps, weight: above.weight });
+      openExerciseId = ex.id; // from the ⋮ of Today's active exercise it is closed
       saveActiveWorkout();
       renderExercises();
       const input = document.querySelector(`#workout .exercise[data-id="${CSS.escape(ex.id)}"] .ex-grid[data-group="${groups.length}"] input[data-field="weight"]`);
@@ -3920,17 +4135,18 @@
         return;
       }
     } else if (field === "rpe") {
-      // RPE is a whole number from 1 to 10 (stop 8). A key that makes the
-      // value invalid is ignored: the field shows the old value again.
-      // Old saved values (for example 7.5) stay until the user types.
-      const digits = e.target.value.replace(/\D/g, "");
-      const n = digits === "" ? "" : parseInt(digits, 10);
-      if (n !== "" && (n < 1 || n > 10)) {
-        e.target.value = hasValue(ex.rpe) ? String(ex.rpe) : "";
+      // A key that makes the RPE invalid is ignored: the field shows the
+      // old value again. "8." is on its way to 8.5, so it stays.
+      const tw = isTodayView() && workoutStarted(todaysWorkout()) ? todaysWorkout() : null;
+      const blank = e.target.value.trim() === "";
+      const n = blank ? "" : parseRpe(e.target.value.replace(/[.,]$/, ""));
+      if (n === null) {
+        const show = tw && !rpeLogged(tw, ex) ? "" : ex.rpe;
+        e.target.value = hasValue(show) ? String(show) : "";
         return;
       }
-      if (e.target.value !== String(n)) e.target.value = n === "" ? "" : String(n);
-      ex.rpe = n;
+      // After Start the field is the logged RPE; before it, the target.
+      if (tw) logRpe(tw, ex, n); else ex.rpe = n;
     } else if (field === "weight") {
       ex[field] = parseDecimalInput(e.target.value);
     } else {
@@ -4282,7 +4498,9 @@
   });
 
   function runHeaderAction(action) {
-    if (action === "reset-timer") {
+    if (action === "toggle-clock") {
+      toggleWorkoutTimer();
+    } else if (action === "reset-timer") {
       // Reset Workout: back to Start Workout, for a workout started by
       // mistake. Clock, rest time and every set count go; typed values
       // stay. A plan taken at that start (1.9) goes too, so it is taken
@@ -4300,11 +4518,17 @@
         `This clears ${list}, so the workout goes back to Start Workout. The values you typed stay.`,
         () => {
           const saved = { timer: timed.timer, progress: timed.progress, plan: timed.plan };
+          // A logged RPE goes back to its target: it belongs to the sets.
+          const rpes = timed.exercises.filter(x => rpeLogged(timed, x)).map(x => [x, x.rpe, rpeTarget(timed, x)]);
+          rpes.forEach(([x, , target]) => { x.rpe = target; });
           delete timed.timer;
           delete timed.progress;
           if (timed.plan && timed.plan.when === "start") delete timed.plan;
           setUndo = null;
-          if (!saveQueue()) Object.entries(saved).forEach(([k, v]) => { if (v !== undefined) timed[k] = v; });
+          if (!saveQueue()) {
+            Object.entries(saved).forEach(([k, v]) => { if (v !== undefined) timed[k] = v; });
+            rpes.forEach(([x, value]) => { x.rpe = value; });
+          }
           renderWorkoutTimer();
           syncWorkoutTimerInterval();
           renderHeaderMenu();
@@ -4805,7 +5029,7 @@
   //   ("Conv. Deadlifts" -> "Conv. Deadlift"); the user can change it.
   // - Other names stay as in the file; at import they go on the Exercise
   //   List (the stop 6 rule).
-  // - Values to check (RPE not a whole number 1 to 10, sets or reps not
+  // - Values to check (RPE not 1 to 10 in half steps, sets or reps not
   //   1 to 100, weight or rest not a number) are shown; the import can
   //   still continue.
   let importCheck = null; // { data, names: Map(key -> entry), issues, openIndex }
@@ -4850,8 +5074,7 @@
         const name = importExerciseName(exDef) || "Exercise";
         const add = text => issues.push({ name, where, text });
         if (present(exDef.rpe)) {
-          const n = Number(exDef.rpe);
-          if (!Number.isInteger(n) || n < 1 || n > 10) add(`RPE ${exDef.rpe}. RPE is a whole number from 1 to 10.`);
+          if (parseRpe(exDef.rpe) === null) add(`RPE ${exDef.rpe}. RPE is a number from 1 to 10, in steps of 0.5.`);
         }
         for (const f of ["sets", "reps"]) {
           if (!present(exDef[f])) continue;

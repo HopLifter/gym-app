@@ -9,7 +9,9 @@ Spec: `private docs/Program Builder/specs/Feature Spec 2.1 Program Builder Phase
 
 **How to read this file:** the sections after "Key functions" are a log in the order the work happened. Steps 2 to 6 contain choices that later rounds changed (for example fixed `+2.5 kg` options, per-exercise `pattern`, `rest` and `supersetId`). The latest round wins; the Data model section below is current.
 
-**RPE whole numbers (17 November 2026, with GymLog v73):** a target RPE and an RPE load accept only a whole number from 1 to 10 (`readEffortTarget`, `readLoad`). An "add" pattern on RPE needs a whole amount, and `nextLoad` keeps RPE between 1 and 10. The AI prompt says RPE is a whole number. No data model change: old programs with half steps still open and show their values. RIR keeps half steps.
+**RPE half steps (b8, 25 December 2026, with GymLog v88; published 25 December 2026, snapshot `2026-12-25 v88 b8`):** a target RPE, an RPE load and the weekly RPE change accept steps of 0.5 (`isRpe`, `progressionRows`, `nextLoad`), still 1 to 10. This replaces the whole numbers below. No data model change. Self-test: 101 / 101 passed (changed: EDT-05, EDT-06, EDT-07, PRG-03).
+
+**RPE whole numbers (17 November 2026, with GymLog v73; replaced in b8):** a target RPE and an RPE load accept only a whole number from 1 to 10 (`readEffortTarget`, `readLoad`). An "add" pattern on RPE needs a whole amount, and `nextLoad` keeps RPE between 1 and 10. The AI prompt says RPE is a whole number. No data model change: old programs with half steps still open and show their values. RIR keeps half steps.
 
 **Send to phone (18 November 2026):** a QR code carries the GymLog import file to the phone inside a link to `phone.html`. See "Send to phone" at the end of this file.
 

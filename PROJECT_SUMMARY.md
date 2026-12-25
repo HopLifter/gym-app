@@ -12,6 +12,7 @@ Where each feature's details live. "CL" = the section with that heading in
 
 | Feature | Version | Details |
 |---|---|---|
+| Today screen, back-off rest, RPE target and logged (2.4) | v88 | CL "Today screen, back-off rest, RPE target and logged" |
 | Automated self-test, test mode (`?selftest`, Roadmap 1.12) | v87 | CL "Automated Self-Test"; `private docs/GymLog/GymLog Test Cases.md` |
 | Restore by paste (backup via Send file to phone) | v85 | CL "Restore by paste" |
 | Workout Focus Mode (Roadmap 1.3) | v83, v84, v86 | CL "Workout Focus Mode", "Focus Mode feedback", "Focus Mode note" |
@@ -53,7 +54,7 @@ no subscriptions.
   `C:\Projects\GymLog\private\docs\` ("private
   docs/": `GymLog/`, `Program Builder/`, `reference/`; in OneDrive until 19 December 2026).
 - No backend/server — all data lives in the browser's localStorage on the phone
-- Cache version: `gym-app-cache-v87` — **bump this every time `index.html`
+- Cache version: `gym-app-cache-v88` — **bump this every time `index.html`
   changes**, or the phone will keep serving the old cached copy. This is
   the single most common thing to forget when wrapping up a session.
   There's also an `APP_VERSION` constant near the top of `index.html`'s
@@ -131,7 +132,9 @@ data and old backups load unchanged.
 - Added later (details in `CHANGELOG.md`; none needs a migration):
   - `progress` (v69) on Today's Workout only: `{ activeId, done:
     { [exerciseId]: sets }, rest: { endAt, duration } | { pausedLeft,
-    duration } | null }`. Removed on Finish, on Restore from History, or
+    duration } | null, rpe?: { [exerciseId]: target } }` (`rpe`, v88: the
+    exercises with a logged RPE; until then `exercise.rpe` is the target,
+    and it counts as the RPE when nothing is logged). Removed on Finish, on Restore from History, or
     when the workout stops being first in the queue. History never holds it.
   - `plan` (v79) on a queued or completed workout: `{ takenAt, when:
     "start"|"edit"|"finish", provisional?, exercises }`, a frozen copy of
@@ -221,8 +224,9 @@ fixed in place while the content below it scrolls.
 Queue/History tabs handle returning to those screens. Header layout for
 the two "peek" states (a non-next Queued Workout, or a Past Workout):
 - **Today's Workout / empty state** (`backNavTarget === null`):
-  two-row layout — eyebrow label + ⋮ menu on one row (`#eyebrowRow`),
-  editable title below it on its own row.
+  one row (`#eyebrowRow`, v88): Focus button, clock, editable title
+  (`positionTitle()`), save indicator, ⋮. The title is large until the
+  workout starts. The empty state keeps an eyebrow label and a title row.
 - **Peeked Queued Workout / Past Workout** (`backNavTarget` set): the
   eyebrow row is hidden entirely, and the title moves up into a single
   row alongside the ⋮ menu: `[title (flex, fills space)]
@@ -276,7 +280,11 @@ Does **not** get the bottom tab bar or a sticky header.
 **Workout screen** (Today's Workout / peeked Queued Workout / Past
 Workout / empty state) — see "Navigation & screen structure" above for
 header behavior. Sticky header; content scrolls beneath it.
-- **Today's Workout / Queue / editing a Past Workout**: the regular,
+- **Today's Workout** (v88, `renderTodayExercises()`): the active exercise
+  large at the top, "Up next" with one line per exercise, finished ones
+  folded into "n done", then Add Exercise, the comment box and Finish.
+  Solid accent colour is only on the set bar's main button.
+- **Queue / editing a Past Workout**: the regular,
   editable exercise cards (`renderExercises()` → `#workout`). Superset ⋮
   menu items ("Superset" / "Remove Superset", Move Up/Down) operate on
   the pair as a unit where relevant.
@@ -336,7 +344,7 @@ feature index at the top and `CHANGELOG.md` cover the newer features
 - Set bar (v69, replaced the set squares of v58): one button above the tab
   bar runs the workout: Start Workout, Start Set n, rest countdown (see
   "UI/UX overhaul, stop 4: set bar" in `CHANGELOG.md`).
-- Global workout timer on Today's Workout (Start, hold-to-Pause, Resume,
+- Global workout timer on Today's Workout (Start; Pause, Resume and
   Reset from the ⋮ menu; duration saved on Finish, shown in Past Workouts
   and editable there) — see the "Global Workout Timer" sections in `CHANGELOG.md`.
 - The active workout screen always shows the front-of-queue workout
