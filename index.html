@@ -352,6 +352,9 @@
   .now.pair .tgt small { font-size: var(--f-body); }
   .tgt-line { display: block; font-size: var(--f-name); font-weight: 600; color: var(--text-2); line-height: 1.5; }
   .tgt-line.done { font-weight: 400; text-decoration: line-through; }
+  .tgt-line small { font-size: 15px; font-weight: 400; }
+  .now .exercise.part + .exercise.part, .exercise.part + .exercise.part { padding-top: var(--s3); }
+  .now .exercise.part:not(:last-child) { border-bottom: 1px solid var(--line); }
   .tgt-hint { display: block; font-size: var(--f-label); color: var(--text-2); margin-top: 2px; }
   .now-sq { display: flex; gap: 6px; margin-top: var(--s3); }
   .now-sq i { flex: 0 1 28px; height: 8px; border-radius: 2px; background: var(--line); }
@@ -809,6 +812,7 @@
      exercise's stats and can't be mistaken for belonging to the
      exercise above or below it. */
   .condensed-note-row { margin-top: 4px; }
+  .condensed-note-row + .condensed-row { margin-top: 8px; } /* the next part of the same lift (v89) */
   .condensed-note-text {
     display: block;
     font-size: 11px;
@@ -1266,7 +1270,7 @@
 
 <script>
   // Keep this in sync with CACHE_NAME in sw.js when bumping versions.
-  const APP_VERSION = "gym-app-cache-v88";
+  const APP_VERSION = "gym-app-cache-v89";
 
   const PROGRAM_KEY = "gymapp_program_v1"; // legacy single program (pre-v59), migrated then removed
   const PROGRAMS_KEY = "gymapp_programs_v1";
@@ -1882,7 +1886,7 @@
   // One value line of the open row: Sets, Reps, Weight (and a ✕ for an
   // extra group). k = 0 is the main line (with labels), k ≥ 1 is
   // ex.extraGroups[k - 1]. data-group tells the input handler which line.
-  function groupRowHTML(g, k, mark) {
+  function groupRowHTML(g, k, mark, part = false) {
     const field = (name, label, value, inputmode) => {
       const aria = k ? `${label}, set group ${k + 1}` : label;
       const input = `<input type="text" inputmode="${inputmode}" data-field="${name}" value="${escapeAttr(value)}" aria-label="${escapeAttr(aria)}">`;
@@ -1893,14 +1897,16 @@
         ${field("sets", "Sets", g.sets, "numeric")}
         ${field("reps", "Reps", g.reps, "numeric")}
         ${field("weight", "Weight (kg)", g.weight, "decimal")}
-        ${k ? `<button class="grp-x" type="button" data-action="remove-group" data-group="${k}" aria-label="Remove set group ${k + 1}"><svg class="icon"><use href="#i-x"/></svg></button>` : "<div></div>"}
+        ${k ? `<button class="grp-x" type="button" data-action="remove-group" data-group="${k}" aria-label="Remove set group ${k + 1}"><svg class="icon"><use href="#i-x"/></svg></button>`
+          : part ? `<button class="grp-x" type="button" data-action="remove-part" aria-label="Remove these sets"><svg class="icon"><use href="#i-x"/></svg></button>` : "<div></div>"}
       </div>`;
   }
 
   // The fields of an open exercise. tw: Today's Workout, else null. After
   // Start the RPE field is the logged RPE and its label has the target
   // (v88); once the user has moved on, a blank RPE counts as the target.
-  function fieldsHTML(ex, tw = null, isActive = false) {
+  // part: a part of a lift on Today, so its first line gets a ✕ too (v89).
+  function fieldsHTML(ex, tw = null, isActive = false, part = false) {
     const id = escapeAttr(ex.id);
     const marks = groupMarks(ex, tw, isActive);
     const started = workoutStarted(tw);
@@ -1908,7 +1914,7 @@
     const passed = started && !isActive && setsDone(tw, ex) >= setsTotal(ex);
     const rpe = started && !passed && !rpeLogged(tw, ex) ? "" : ex.rpe;
     return `
-        ${exerciseGroups(ex).map((g, k) => groupRowHTML(g, k, marks[k])).join("")}
+        ${exerciseGroups(ex).map((g, k) => groupRowHTML(g, k, marks[k], part)).join("")}
         <div class="ex-minor">
           <div class="ex-pair"><label for="rpe-${id}">RPE${hasValue(target) ? ` · Target ${escapeHtml(target)}` : ""}</label><input id="rpe-${id}" type="text" inputmode="decimal" data-field="rpe" value="${escapeAttr(rpe)}"></div>
           <div class="ex-pair"><label for="rest-${id}">Rest (min)</label><input id="rest-${id}" type="text" inputmode="decimal" data-field="rest" value="${escapeAttr(restSecondsToMinutes(ex.rest))}"></div>
@@ -1930,13 +1936,24 @@
   // The large target: the set group of the next set is large, the others
   // are small lines around it. A tap opens the fields.
   function targetHTML(tw, ex) {
+    return `<button class="tgt-btn" type="button" data-action="toggle-open">${targetLinesHTML(tw, ex, true, false)}
+      <span class="tgt-hint">Tap to edit</span></button>`;
+  }
+  // large: this entry has the next set. part: it is one of several parts
+  // of a lift (v89); a small line then has the RPE of its part.
+  function targetLinesHTML(tw, ex, large, part) {
     const groups = exerciseGroups(ex);
     const done = setsDone(tw, ex), rpe = rpeTarget(tw, ex);
-    const cur = groupIndexOfSet(ex, Math.min(done + 1, setsTotal(ex)));
-    return `<button class="tgt-btn" type="button" data-action="toggle-open">${groups.map((g, k) => k === cur
-      ? `<span class="tgt"><span>${escapeHtml(groupLine(g) || "No values")}</span>${hasValue(rpe) ? `<small>@ RPE ${escapeHtml(rpe)}</small>` : ""}</span>`
-      : `<span class="tgt-line${k < cur ? " done" : ""}">${escapeHtml(groupLine(g) || "No values")}</span>`).join("")}
-      <span class="tgt-hint">Tap to edit</span></button>`;
+    const finished = done >= setsTotal(ex);
+    const cur = large ? groupIndexOfSet(ex, Math.min(done + 1, setsTotal(ex))) : -1;
+    return groups.map((g, k) => {
+      const text = escapeHtml(groupLine(g) || "No values");
+      if (k === cur) return `<span class="tgt"><span>${text}</span>${hasValue(rpe) ? `<small>@ RPE ${escapeHtml(rpe)}</small>` : ""}</span>`;
+      const passed = large ? k < cur : finished;
+      const val = finished ? ex.rpe : rpe;
+      const tail = part && !large && k === groups.length - 1 && hasValue(val) ? ` <small>@ ${finished ? "" : "RPE "}${escapeHtml(val)}</small>` : "";
+      return `<span class="tgt-line${passed ? " done" : ""}">${text}${tail}</span>`;
+    }).join("");
   }
   // now: the active exercise. A row that is not active is one line, or
   // its fields when it is open.
@@ -1987,22 +2004,74 @@
       : `<div class="tgt-hint">Set ${n} of ${total}</div>`;
     return `<div class="now${u.length > 1 ? " pair" : ""}">${label}${cards}${squares}</div>`;
   }
-  function renderTodayExercises(container, tw) {
-    const units = workoutUnits(tw);
+  // A lift of two or more parts (v89): one row, or the fields of every
+  // part when it is open. Only the parts of an open lift have their own
+  // .exercise element; a closed one has the id of its first part.
+  function todayLiftHTML(tw, lift, now) {
+    if (lift.length === 1) return todayUnitHTML(tw, lift[0], now);
+    const parts = lift.map(u => u[0]), first = parts[0];
+    const open = parts.some(x => x.id === openExerciseId);
+    const total = liftTotal(lift), n = liftCount(tw, lift);
+    const finished = liftDone(tw, lift);
+    const cls = (now ? " active" : finished ? " finished" : "") + (open ? " open" : "")
+      + (supersettingId && !parts.some(x => x.id === supersettingId) ? " selectable" : "");
+    if (!now && !open) {
+      return `
+        <div class="exercise${cls}" data-id="${escapeAttr(first.id)}">
+          <button class="ex-row compact" type="button" data-action="toggle-open">
+            <span class="ex-name">${escapeHtml(first.name)}</span>
+            ${n > 0 && !finished ? `<span class="ex-count">${n}/${total}</span>` : ""}
+            <span class="ex-val num">${parts.flatMap(x => compactLines(tw, x)).map(l => `<span>${escapeHtml(l)}</span>`).join("")}</span>
+          </button>
+        </div>`;
+    }
     const active = activeUnit(tw);
-    const at = active ? units.findIndex(u => u[0].id === active[0].id) : -1;
+    const shown = active && now ? shownUnit(tw, active)[0] : first;
+    const name = `<span class="ex-name">${escapeHtml(first.name)}</span>`;
+    const head = `
+        <div class="ex-head">
+          ${now ? `<div class="ex-title">${name}</div>` : `<button class="ex-title" type="button" data-action="toggle-open">${name}</button>`}
+          ${histButtonHTML(first)}
+          <button class="menu-btn" type="button" data-action="menu" aria-label="Exercise menu"><svg class="icon"><use href="#i-more"/></svg></button>
+        </div>
+        ${expandedHistoryIds.has(first.id) ? recentPanelHTML(first) : ""}`;
+    let html;
+    if (open) {
+      html = parts.map((x, k) => `<div class="exercise${cls} part" data-id="${escapeAttr(x.id)}">${k === 0 ? head : ""}
+        ${fieldsHTML(x, tw, now && !!active && active.includes(x), true)}
+        ${k === parts.length - 1 ? `<div class="edit-foot">
+          <button class="text-btn" type="button" data-action="add-group"><svg class="icon"><use href="#i-plus"/></svg>Add Set Group</button>
+          <button class="text-btn" type="button" data-action="toggle-open">Done</button>
+        </div>` : ""}</div>`).join("");
+    } else {
+      const note = partNote(parts, parts.indexOf(shown));
+      html = `<div class="exercise${cls}" data-id="${escapeAttr(first.id)}">${head}
+        ${note ? `<div class="now-note">${escapeHtml(note)}</div>` : ""}
+        <button class="tgt-btn" type="button" data-action="toggle-open">${parts.map(x => targetLinesHTML(tw, x, x === shown, true)).join("")}
+        <span class="tgt-hint">Tap to edit</span></button></div>`;
+    }
+    if (!now) return html;
+    const squares = open ? "" : total <= 12
+      ? `<div class="now-sq" role="img" aria-label="${n} of ${total} sets started">${Array.from({ length: total }, (_, i) => `<i${i < n ? ' class="on"' : ""}></i>`).join("")}</div>`
+      : `<div class="tgt-hint">Set ${n} of ${total}</div>`;
+    return `<div class="now">${html}${squares}</div>`;
+  }
+  function renderTodayExercises(container, tw) {
+    const lifts = workoutLifts(tw);
+    const active = activeUnit(tw);
+    const at = active ? lifts.findIndex(l => l.some(u => u[0].id === active[0].id)) : -1;
     // In the order in which "Next Exercise" takes them.
-    const others = units.slice(at + 1).concat(at > 0 ? units.slice(0, at) : []);
-    const upNext = others.filter(u => !unitDone(tw, u));
-    const finished = units.filter((u, i) => i !== at && unitDone(tw, u));
-    const doneCount = finished.length + (active && unitDone(tw, active) && !upNext.length ? 1 : 0);
+    const others = lifts.slice(at + 1).concat(at > 0 ? lifts.slice(0, at) : []);
+    const upNext = others.filter(l => !liftDone(tw, l));
+    const finished = lifts.filter((l, i) => i !== at && liftDone(tw, l));
+    const doneCount = finished.length + (active && liftDone(tw, lifts[at]) && !upNext.length ? 1 : 0);
     // Pairing a superset, or an open row in it, needs the fold open.
-    const unfold = doneFoldOpen || !!supersettingId || finished.some(u => u.some(x => x.id === openExerciseId));
-    container.innerHTML = (active ? todayUnitHTML(tw, units[at], true) : "")
-      + (upNext.length ? `<div class="sec-head"><span class="label">Up next</span><span class="label num">${doneCount} of ${units.length} done</span></div>` : "")
-      + upNext.map(u => todayUnitHTML(tw, u, false)).join("")
+    const unfold = doneFoldOpen || !!supersettingId || finished.some(l => l.some(u => u.some(x => x.id === openExerciseId)));
+    container.innerHTML = (active ? todayLiftHTML(tw, lifts[at], true) : "")
+      + (upNext.length ? `<div class="sec-head"><span class="label">Up next</span><span class="label num">${doneCount} of ${lifts.length} done</span></div>` : "")
+      + upNext.map(l => todayLiftHTML(tw, l, false)).join("")
       + (finished.length ? `<button class="done-fold" type="button" data-action="toggle-done" aria-expanded="${unfold}"><svg class="icon"><use href="#i-check"/></svg><span>${finished.length} done</span><svg class="icon chev"><use href="#i-chev"/></svg></button>` : "")
-      + (unfold ? finished.map(u => todayUnitHTML(tw, u, false)).join("") : "");
+      + (unfold ? finished.map(l => todayLiftHTML(tw, l, false)).join("") : "");
   }
 
   // Exercise rows of a workout looked at in the Queue, and of a Past
@@ -2353,7 +2422,12 @@
     return (v === "" || v === null || v === undefined) ? DASH : escapeHtml(v);
   }
 
-  function condensedRowHTML(ex) {
+  // parts: the entries of one lift (v89; one for most exercises). The name
+  // shows once; each part has its own RPE, rest and note.
+  function condensedRowHTML(parts) {
+    return `<div class="condensed-entry">${parts.map((x, k) => condensedPartHTML(x, k === 0, partNote(parts, k))).join("")}</div>`;
+  }
+  function condensedPartHTML(ex, first, note) {
     const rpeVal = fmtOrDash(ex.rpe);
     const restVal = fmtOrDash(restSecondsToMinutes(ex.rest));
     // One table row per set group (1.8): the name on the first, RPE and
@@ -2364,7 +2438,7 @@
       const weightMissing = g.weight === "" || g.weight === null || g.weight === undefined;
       return `
       <div class="condensed-cols condensed-row">
-        <span class="condensed-ex-name">${k === 0 ? escapeHtml(ex.name) : ""}</span>
+        <span class="condensed-ex-name">${first && k === 0 ? escapeHtml(ex.name) : ""}</span>
         <span>${fmtOrDash(g.sets)}×${fmtOrDash(g.reps)}</span>
         <span class="condensed-wt${weightMissing ? " condensed-missing" : ""}">${fmtOrDash(g.weight)}</span>
         ${last ? `<span${rpeVal === DASH ? ' class="condensed-missing"' : ""}>${rpeVal}</span>` : "<span></span>"}
@@ -2375,10 +2449,10 @@
     // stat row — not a sibling div at the table level — so it's always
     // structurally tied to its own exercise and can never render as if
     // it belonged to the exercise above or below it.
-    if (typeof ex.notes === "string" && ex.notes.trim()) {
-      inner += `<div class="condensed-note-row"><span class="condensed-note-text">"${escapeHtml(ex.notes.trim())}"</span></div>`;
+    if (note) {
+      inner += `<div class="condensed-note-row"><span class="condensed-note-text">"${escapeHtml(note)}"</span></div>`;
     }
-    return `<div class="condensed-entry">${inner}</div>`;
+    return inner;
   }
 
   function renderCondensedExercises() {
@@ -2403,17 +2477,10 @@
         <span>Exercise</span><span>Sets ×<br>Reps</span><span>Wt<br>(kg)</span><span>RPE</span><span>Rest<br>(min)</span>
       </div>
     `;
-    let i = 0;
-    while (i < exs.length) {
-      const ex = exs[i];
-      const next = exs[i + 1];
-      if (ex.supersetId && next && next.supersetId === ex.supersetId) {
-        html += `<div class="condensed-superset-wrap">${condensedRowHTML(ex)}${condensedRowHTML(next)}</div>`;
-        i += 2;
-      } else {
-        html += condensedRowHTML(ex);
-        i += 1;
-      }
+    for (const lift of workoutLifts(workout)) {
+      const pair = lift[0].length > 1 ? lift[0] : null;
+      html += pair ? `<div class="condensed-superset-wrap">${pair.map(x => condensedRowHTML([x])).join("")}</div>`
+        : condensedRowHTML(lift.map(u => u[0]));
     }
     container.innerHTML = html;
   }
@@ -2433,7 +2500,7 @@
   // Second line of a workout row: "Mon 2 Nov · 5 exercises · Ad-hoc".
   // History rows show the day (the month heading has the year).
   function workoutListSub(w, withDate) {
-    const n = Array.isArray(w.exercises) ? w.exercises.length : 0;
+    const n = exerciseCount(w);
     const parts = [];
     if (withDate && w.date) parts.push(formatDayShort(w.date));
     parts.push(`${n} exercise${n === 1 ? "" : "s"}`);
@@ -2730,8 +2797,9 @@
   const escapeAttr = escapeHtml;
 
   // ---- Recent Performance (Workout Context) ----
-  // Looks up the last N times an exercise with this name was logged in
-  // history, newest first. Matches by name only (trimmed, case-insensitive)
+  // Looks up the last N workouts with an exercise of this name in
+  // history, newest first: { date, entries } (v89: a top set and its
+  // back-off sets are entries of one session). Matches by name only (trimmed, case-insensitive)
   // since exercises don't share a stable ID across workouts. Read-only —
   // never touches `history`. Kept as a standalone helper so future context
   // (PRs, 1RM trend, notes) can reuse the same lookup.
@@ -2741,11 +2809,8 @@
     const matches = [];
     for (const w of history) {
       if (!w.exercises) continue;
-      for (const ex of w.exercises) {
-        if ((ex.name || "").trim().toLowerCase() === key) {
-          matches.push({ date: w.date, sets: ex.sets, reps: ex.reps, weight: ex.weight, extraGroups: copyExtraGroups(ex), rpe: ex.rpe, rest: ex.rest, notes: ex.notes });
-        }
-      }
+      const entries = w.exercises.filter(ex => liftKey(ex) === key);
+      if (entries.length) matches.push({ date: w.date, entries });
     }
     matches.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
     return matches.slice(0, limit);
@@ -2756,14 +2821,18 @@
     if (recent.length === 0) {
       return `<div class="recent-panel"><div class="recent-panel-title">Last 3 Sessions</div><div class="recent-panel-empty">No history yet for this exercise.</div></div>`;
     }
-    const rows = recent.map(r => {
+    const statsHTML = (r) => {
       const mins = restSecondsToMinutes(r.rest);
+      return `${exerciseGroups(r).map(g => `${escapeHtml(g.sets ?? "?")}×${escapeHtml(g.reps ?? "?")} @ ${escapeHtml(g.weight ?? "?")}`).join("<br>")}${r.rpe !== "" && r.rpe != null ? ` <span class="recent-panel-rpe">RPE ${escapeHtml(r.rpe)}</span>` : ""}${mins !== "" ? ` <span class="recent-panel-rest">· ${mins}m rest</span>` : ""}`;
+    };
+    const rows = recent.map(({ date, entries }) => {
+      const notes = entries.map((x, k) => partNote(entries, k)).filter(Boolean);
       return `
       <div class="recent-panel-row">
-        <span class="recent-panel-date">${formatDateDisplay(r.date) || "—"}</span>
-        <span class="recent-panel-stats">${exerciseGroups(r).map(g => `${escapeHtml(g.sets ?? "?")}×${escapeHtml(g.reps ?? "?")} @ ${escapeHtml(g.weight ?? "?")}`).join("<br>")}${r.rpe !== "" && r.rpe != null ? ` <span class="recent-panel-rpe">RPE ${escapeHtml(r.rpe)}</span>` : ""}${mins !== "" ? ` <span class="recent-panel-rest">· ${mins}m rest</span>` : ""}</span>
+        <span class="recent-panel-date">${formatDateDisplay(date) || "—"}</span>
+        <span class="recent-panel-stats">${entries.map(statsHTML).join("<br>")}</span>
       </div>
-      ${r.notes ? `<div class="recent-panel-notes">"${escapeHtml(r.notes)}"</div>` : ""}
+      ${notes.length ? `<div class="recent-panel-notes">"${escapeHtml(notes.join(" · "))}"</div>` : ""}
     `;
     }).join("");
     const total = getRecentPerformance(ex.name, Infinity).length;
@@ -2827,6 +2896,51 @@
   function unitCount(w, u) { return Math.max(...u.map(x => setsDone(w, x))); }
   function unitDone(w, u) { return u.every(x => setsDone(w, x) >= setsTotal(x)); }
   function unitName(u) { return u.map(x => x.name || "Exercise").join(" + "); }
+  // ---- The same lift as one exercise (2.5, v89) ----
+  // Entries next to each other with the same name, none in a superset (a
+  // top set and its back-off sets), show as one exercise: a "lift". Only
+  // the screens join them. Each entry (a "part" of the lift) keeps its own
+  // values, RPE, rest, note, `ref` and set count, so units, startSet() and
+  // the saved data work as before. A lift is a list of units: one unit for
+  // a normal exercise or a superset, two or more for joined parts.
+  function liftKey(x) { return (x.name || "").trim().toLowerCase(); }
+  function workoutLifts(w) {
+    const lifts = [];
+    for (const u of workoutUnits(w)) {
+      const last = lifts[lifts.length - 1];
+      const joins = last && u.length === 1 && last[0].length === 1 && !u[0].supersetId && !last[0][0].supersetId
+        && liftKey(u[0]) && liftKey(u[0]) === liftKey(last[0][0]);
+      if (joins) last.push(u); else lifts.push([u]);
+    }
+    return lifts;
+  }
+  function liftOfUnit(w, u) { return workoutLifts(w).find(l => l.some(x => x[0].id === u[0].id)) || [u]; }
+  function liftOfExercise(w, ex) { return workoutLifts(w).find(l => l.some(u => u.includes(ex))) || [[ex]]; }
+  function liftTotal(l) { return l.reduce((n, u) => n + unitTotal(u), 0); }
+  function liftCount(w, l) { return l.reduce((n, u) => n + unitCount(w, u), 0); }
+  function liftDone(w, l) { return l.every(u => unitDone(w, u)); }
+  // Exercises of a workout as the user sees them (a superset is two).
+  function exerciseCount(w) {
+    return w && Array.isArray(w.exercises) ? workoutLifts(w).reduce((n, l) => n + l[0].length, 0) : 0;
+  }
+  // The unit whose values to show: the active one, or after its last set
+  // the next part of the same lift, so the plates can be changed.
+  function shownUnit(w, u) {
+    if (!unitDone(w, u)) return u;
+    const next = nextUnit(w, u);
+    return next && liftOfUnit(w, u).some(x => x[0].id === next[0].id) ? next : u;
+  }
+  // The note of a part without the pieces (between ";") that an earlier
+  // part already has: "Back-off; Belt" after "Top set; Belt" is "Back-off".
+  // Screen only.
+  function partNote(parts, k) {
+    const pieces = x => exerciseNote(x).split(";").map(s => s.trim()).filter(Boolean);
+    if (k === 0) return exerciseNote(parts[0]);
+    const seen = new Set(parts.slice(0, k).flatMap(pieces));
+    const own = pieces(parts[k]);
+    return own.some(s => seen.has(s)) ? own.filter(s => !seen.has(s)).join("; ") : exerciseNote(parts[k]);
+  }
+
   // The active unit is the saved one, also after its last set: the app
   // never moves to a different exercise by itself. With nothing saved (or
   // the saved exercise deleted) it is the first unit with sets left.
@@ -2837,8 +2951,12 @@
     const activeId = getProgress(w).activeId;
     return units.find(u => u.some(x => x.id === activeId)) || units.find(u => !unitDone(w, u)) || null;
   }
-  // The next unit with sets left: after `u`, then from the start of the list.
+  // The next unit with sets left: another part of the same lift first
+  // (v89), then after `u`, then from the start of the list.
   function nextUnit(w, u) {
+    const lift = liftOfUnit(w, u), at = lift.findIndex(x => x[0].id === u[0].id);
+    const own = lift.slice(at + 1).concat(lift.slice(0, at)).find(x => !unitDone(w, x));
+    if (own) return own;
     const units = workoutUnits(w);
     const start = units.findIndex(x => x[0].id === u[0].id);
     for (let k = 1; k < units.length; k++) {
@@ -2902,6 +3020,7 @@
     // Back One Set puts this rest back later (the 6-second Undo uses `before`).
     p.back = { id: u[0].id, n, rest: p.rest ? { ...p.rest } : null };
     p.rest = (n < unitTotal(u) || sameLiftNext(w, u)) && duration > 0 ? { endAt: Date.now() + duration * 1000, duration } : null;
+    const setNo = liftCount(w, liftOfUnit(w, u)); // counts over the whole lift (v89)
     // A set started from a row before "Start Workout" also starts the clock.
     if (!hadTimer) w.timer = { status: "running", startedAt: Date.now(), accumulatedMs: 0 };
     if (!saveQueue()) {
@@ -2910,7 +3029,7 @@
       refreshAfterProgress();
       return;
     }
-    setUndo = { workoutId: w.id, before, label: `Set ${n} Started`, until: Date.now() + SET_UNDO_MS };
+    setUndo = { workoutId: w.id, before, label: `Set ${setNo} Started`, until: Date.now() + SET_UNDO_MS };
     refreshAfterProgress();
   }
 
@@ -2948,26 +3067,34 @@
     const r = p.back.rest;
     p.rest = r && !(Number(r.endAt) > 0 && r.endAt <= Date.now()) ? r : null;
     delete p.back;
+    // The first back-off set taken back: the part before it is active
+    // again, as in the rest after the top set (v89).
+    const lift = liftOfUnit(w, u);
+    const prev = lift[lift.findIndex(x => x[0].id === u[0].id) - 1];
+    if (n === 0 && prev && unitDone(w, prev)) p.activeId = prev[0].id;
     setUndo = null;
     if (!saveQueue()) { w.progress = JSON.parse(before); refreshAfterProgress(); return; }
     refreshAfterProgress();
-    const total = unitTotal(u);
-    showMessage(n > 0 ? `Back to set ${n} of ${total}` : "No set started", "Undo", () => restoreProgress(w.id, before));
+    const total = liftTotal(lift), setNo = liftCount(w, lift);
+    showMessage(setNo > 0 ? `Back to set ${setNo} of ${total}` : "No set started", "Undo", () => restoreProgress(w.id, before));
   }
   // Reset This Exercise (exercise ⋮): its set count goes to 0 and nothing
   // starts. On the active unit the rest time stops as well. Asks first.
-  function requestResetExercise(u) {
-    openConfirm(`Reset ${unitName(u)}?`, "Set count goes back to 0.", () => resetExercise(u), "Reset");
+  // A lift of several parts is reset as one (v89).
+  function requestResetExercise(lift) {
+    openConfirm(`Reset ${unitName(lift[0])}?`, "Set count goes back to 0.", () => resetExercise(lift), "Reset");
   }
-  function resetExercise(u) {
+  function resetExercise(lift) {
     const w = todaysWorkout();
     if (!w) return;
+    const u = lift.flat();
     const before = w.progress ? JSON.stringify(w.progress) : null;
     const p = getProgress(w);
     w.progress = p;
     u.forEach(x => { delete p.done[x.id]; });
     const active = activeUnit(w);
-    if ((active && active[0].id === u[0].id) || (p.back && p.back.id === u[0].id)) {
+    if ((active && u.some(x => x.id === active[0].id)) || (p.back && u.some(x => x.id === p.back.id))) {
+      if (u.some(x => x.id === p.activeId)) p.activeId = u[0].id;
       p.rest = null;
       delete p.back;
     }
@@ -2978,7 +3105,7 @@
       return;
     }
     refreshAfterProgress();
-    showMessage(`Reset: "${unitName(u)}"`, "Undo", () => restoreProgress(w.id, before));
+    showMessage(`Reset: "${unitName(lift[0])}"`, "Undo", () => restoreProgress(w.id, before));
   }
   // Undo for Back One Set and Reset This Exercise: the set count as it was.
   function restoreProgress(workoutId, before) {
@@ -3044,8 +3171,7 @@
   function sameLiftNext(w, u) {
     const next = u && nextUnit(w, u);
     if (!next || u.length > 1 || next.length > 1) return null;
-    const key = x => (x.name || "").trim().toLowerCase();
-    return key(u[0]) && key(u[0]) === key(next[0]) ? next : null;
+    return liftKey(u[0]) && liftKey(u[0]) === liftKey(next[0]) ? next : null;
   }
   function isLighterNext(u, next) {
     const now = exerciseGroups(u[0]), then = exerciseGroups(next[0]);
@@ -3124,7 +3250,13 @@
     const vals = u.map(x => rpeLogged(w, x) ? String(x.rpe) : "–");
     const targets = u.map(x => { const t = rpeTarget(w, x); return hasValue(t) ? String(t) : "–"; });
     const main = vals.some(v => v !== "–") ? `RPE ${vals.join(" · ")}` : "RPE";
-    return `<b>${escapeHtml(main)}</b>` + (targets.some(t => t !== "–") ? `<small>Target ${escapeHtml(targets.join(" · "))}</small>` : "");
+    // A lift of several parts has an RPE for each part, so once a set has
+    // started the button says which part it is for (v89).
+    const lift = liftOfUnit(w, u), x = u[0];
+    const which = lift.length > 1 && liftCount(w, lift) > 0
+      ? (Number(x.weight) > 0 ? `${x.weight} kg` : `${hasValue(x.sets) ? x.sets : "–"} × ${hasValue(x.reps) ? x.reps : "–"}`) : "";
+    const small = [which, targets.some(t => t !== "–") ? `Target ${targets.join(" · ")}` : ""].filter(Boolean).join(" · ");
+    return `<b>${escapeHtml(main)}</b>` + (small ? `<small>${escapeHtml(small)}</small>` : "");
   }
   function renderRpeButton(id, w, u) {
     setBarHTML(id, rpeButtonHTML(w, u));
@@ -3222,7 +3354,7 @@
   function barButtonText(w) {
     const u = activeUnit(w);
     if (!w.timer && !hasSetProgress(w)) return "Start Workout";
-    if (u && !unitDone(w, u)) return `Start Set ${unitCount(w, u) + 1}`;
+    if (u && !unitDone(w, u)) return `Start Set ${liftCount(w, liftOfUnit(w, u)) + 1}`;
     const same = sameLiftNext(w, u);
     if (same) return sameLiftButtonText(w, u, same);
     if (u && nextUnit(w, u)) return "Next Exercise";
@@ -3249,13 +3381,14 @@
   function renderFocusNow(w, u, allDone) {
     if (allDone) {
       const sets = w.exercises.reduce((s, x) => s + setsTotal(x), 0);
-      const exs = w.exercises.length;
+      const exs = exerciseCount(w);
       return `<div class="f-count">${escapeHtml(w.label || "Today's Workout")}</div>`
         + `<div class="f-target" style="margin-top:18px">All sets done</div>`
         + `<div class="f-sub">${sets} ${sets === 1 ? "set" : "sets"} · ${exs} ${exs === 1 ? "exercise" : "exercises"}</div>`;
     }
-    const units = workoutUnits(w);
-    const idx = units.findIndex(x => x[0].id === u[0].id);
+    const lifts = workoutLifts(w);
+    const lift = liftOfUnit(w, u);
+    const idx = lifts.findIndex(l => l.some(x => x[0].id === u[0].id));
     let head, target, noteLine = "";
     if (u.length > 1) {
       head = "Superset";
@@ -3263,18 +3396,18 @@
         ? `<span class="dn">${escapeHtml(x.name || "Exercise")}</span><b class="dn">Done</b>`
         : `<span>${escapeHtml(x.name || "Exercise")}</span><b>${escapeHtml(focusTargetLine(w, x))}</b>`).join("")}</div>`;
     } else {
-      const x = u[0], note = exerciseNote(x);
+      const x = shownUnit(w, u)[0], note = partNote(lift.map(p => p[0]), lift.findIndex(p => p[0].id === x.id));
       head = escapeHtml(x.name || "Exercise");
       if (note) noteLine = `<div class="f-note">${escapeHtml(note)}</div>`;
       target = `<div class="f-target">${escapeHtml(focusTargetLine(w, x))}</div>`;
     }
-    return `<div class="f-count">Exercise ${idx + 1} of ${units.length}</div><div class="f-name">${head}</div>${noteLine}${target}`;
+    return `<div class="f-count">Exercise ${idx + 1} of ${lifts.length}</div><div class="f-name">${head}</div>${noteLine}${target}`;
   }
   // Set squares under the ring (v84); "Set n of total" past 12 sets.
   function renderFocusSets(w, u, allDone) {
     let html = "";
     if (!allDone) {
-      const total = unitTotal(u), n = unitCount(w, u);
+      const lift = liftOfUnit(w, u), total = liftTotal(lift), n = liftCount(w, lift);
       if (total <= 12) {
         for (let i = 1; i <= total; i++) html += `<i${i <= n ? ' class="on"' : ""}></i>`;
         html = `<div class="f-sq" aria-label="${n} of ${total} sets started">${html}</div>`;
@@ -3304,7 +3437,7 @@
     const target = rpeTarget(w, u[0]);
     openSheet({
       title: "How hard was it?",
-      sub: u.length > 1 ? "Superset" : (u[0].name || "Exercise") + (hasValue(target) ? ` · Target RPE ${target}` : ""),
+      sub: u.length > 1 ? "Superset" : (u[0].name || "Exercise") + (liftOfUnit(w, u).length > 1 ? ` · ${groupLine(u[0])}` : "") + (hasValue(target) ? ` · Target RPE ${target}` : ""),
       bodyHTML: rpePickerHTML(w, u), cancelLabel: u.length > 1 ? "Done" : "Cancel"
     });
   }
@@ -3375,9 +3508,10 @@
     }
     box.classList.remove("empty");
     let html = `<div class="f-nl">${next.length > 1 ? "Next: Superset" : "Next"}</div>`;
+    const parts = liftOfUnit(w, next);
     next.forEach(x => {
       html += `<div class="f-nn">${escapeHtml(x.name || "Exercise")}</div>`
-        + focusNextLines(x).map(l => `<div class="f-ng">${escapeHtml(l)}</div>`).join("");
+        + (parts.length > 1 ? parts.flatMap(u => focusNextLines(u[0])) : focusNextLines(x)).map(l => `<div class="f-ng">${escapeHtml(l)}</div>`).join("");
     });
     setBarHTML("focusNext", html);
     updateFocusNextFade();
@@ -3407,14 +3541,14 @@
     updateFocusNoteFade();
     renderFocusRing(w, u, uDone, next, allDone);
     renderFocusSets(w, u, allDone);
-    renderFocusNext(w, next, uDone);
+    renderFocusNext(w, next, liftDone(w, liftOfUnit(w, u)));
     renderRpeButton("focusRpeBtn", w, u);
     if (setUndo && Date.now() >= setUndo.until) setUndo = null;
     setBarHTML("focusUndo", setUndo && setUndo.workoutId === w.id
       ? `${escapeHtml(setUndo.label)} · <button type="button" data-focus="undo">Undo</button>` : "");
     setBarHTML("focusBtn", escapeHtml(barButtonText(w)));
     const menu = document.getElementById("focusMenuBtn");
-    menu.classList.toggle("invisible", !(canGoBackOneSet(w, u) || unitCount(w, u) > 0));
+    menu.classList.toggle("invisible", !(canGoBackOneSet(w, u) || liftCount(w, liftOfUnit(w, u)) > 0));
   }
   // ⋮ in focus mode: only the two corrections (1.11), no other options.
   function openFocusMenu() {
@@ -3422,7 +3556,8 @@
     if (!u) return;
     const options = [];
     if (canGoBackOneSet(w, u)) options.push({ label: "Back One Set", icon: "back", onSelect: () => backOneSet(u) });
-    if (unitCount(w, u) > 0) options.push({ label: "Reset This Exercise", icon: "restore", onSelect: () => requestResetExercise(u) });
+    const lift = liftOfUnit(w, u);
+    if (liftCount(w, lift) > 0) options.push({ label: "Reset This Exercise", icon: "restore", onSelect: () => requestResetExercise(lift) });
     if (!options.length) return;
     openSheet({ title: u.length > 1 ? "Superset" : (u[0].name || "Exercise"), sub: u.length > 1 ? unitName(u) : "", options });
   }
@@ -3516,7 +3651,8 @@
       // there is a rest, an Undo or nothing left to do.
       const started = workoutStarted(w);
       const onToday = currentScreen === "workout" && isTodayView();
-      const total = u ? unitTotal(u) : 0, n = u ? unitCount(w, u) : 0;
+      const lift = u ? liftOfUnit(w, u) : [];
+      const total = liftTotal(lift), n = liftCount(w, lift); // over the whole lift (v89)
       const allDone = started && (!u || (uDone && !next));
       const same = uDone ? sameLiftNext(w, u) : null;
       const sets = n > 0 ? `set ${n} of ${total} started` : `${total} ${total === 1 ? "set" : "sets"}`;
@@ -3525,7 +3661,8 @@
         line1 = "<b>All sets done</b>";
         line2 = w.timer ? escapeHtml(formatDurationLabel(Math.round(workoutTimerElapsedMs(w.timer) / 1000))) : "";
       } else {
-        const hint = !uDone && n > 0 ? nextGroupHint(u, n) : "";
+        const inUnit = unitCount(w, u);
+        const hint = !uDone && inUnit > 0 ? nextGroupHint(u, inUnit) : "";
         line1 = !onToday ? `<b>${escapeHtml(unitName(u))}</b>`
           : paused ? "rest paused" : over ? "rest over"
           : same && rest ? `rest before ${isLighterNext(u, same) ? "back-offs" : "the next set"}`
@@ -3568,7 +3705,12 @@
   // Scrolls an exercise row (its whole superset pair, if paired) to just
   // below the sticky header. Used by the set bar and when a row is opened.
   function scrollExerciseToTop(id) {
-    const row = document.querySelector(`#workout .exercise[data-id="${CSS.escape(id)}"]`);
+    const rowOf = (x) => document.querySelector(`#workout .exercise[data-id="${CSS.escape(x)}"]`);
+    let row = rowOf(id);
+    if (!row && isTodayView()) { // a part of a closed lift: its row has the first part's id
+      const ex = findExercise(id);
+      if (ex) row = rowOf(liftOfExercise(todaysWorkout(), ex)[0][0].id);
+    }
     if (!row) return;
     const target = row.closest(".superset-group") || row;
     const header = document.getElementById("workoutStickyHeader");
@@ -3746,7 +3888,10 @@
     const action = actionEl ? actionEl.dataset.action : null;
 
     if (supersettingId && supersettingId !== id && (!action || action === "toggle-open")) {
-      pairSuperset(supersettingId, id);
+      const lift = liftOnScreen(ex);
+      if (lift.length > 1 && lift.some(u => u[0].id === supersettingId)) return; // a part of the same lift
+      const first = supersettingId;
+      choosePart(lift, (x) => { if (supersettingId === first) pairSuperset(first, x.id); });
       return;
     }
 
@@ -3766,6 +3911,11 @@
 
     if (action === "remove-group") {
       removeSetGroup(ex, Number(actionEl.dataset.group));
+      return;
+    }
+
+    if (action === "remove-part") {
+      removePart(ex);
       return;
     }
 
@@ -3792,12 +3942,56 @@
     }
   });
 
+  // The lift that a row on the screen stands for (v89). Only Today joins
+  // parts; the Queue view and editing a Past Workout show every entry.
+  function liftOnScreen(ex) {
+    const tw = isTodayView() ? todaysWorkout() : null;
+    return tw ? liftOfExercise(tw, ex) : [[ex]];
+  }
+  // Superset is for one part of a lift, so a lift of several parts asks which.
+  function choosePart(lift, go) {
+    if (lift.length === 1) { go(lift[0][0]); return; }
+    openSheet({
+      title: "Which sets?", sub: lift[0][0].name,
+      options: lift.map(u => ({ label: exerciseSummaryLines(u[0]).join(", ") || "No values", onSelect: () => go(u[0]) }))
+    });
+  }
+  // ✕ on the first line of a part: the part goes. When it has set groups
+  // added by hand, only this line goes and the next one takes its place.
+  function removePart(ex) {
+    const w = getActiveWorkout();
+    if (!w || !w.exercises.includes(ex)) return;
+    const extra = copyExtraGroups(ex);
+    const index = w.exercises.indexOf(ex);
+    const before = { sets: ex.sets, reps: ex.reps, weight: ex.weight };
+    if (extra.length) {
+      Object.assign(ex, extra[0]);
+      ex.extraGroups = extra.slice(1);
+      tidyExtraGroups(ex);
+    } else {
+      const other = liftOnScreen(ex).map(u => u[0]).find(x => x !== ex);
+      w.exercises.splice(index, 1);
+      if (openExerciseId === ex.id) openExerciseId = other ? other.id : null;
+    }
+    saveActiveWorkout();
+    renderExercises();
+    renderSetBar();
+    showMessage("Set group removed", "Undo", () => {
+      if (getActiveWorkout() !== w) return;
+      if (extra.length) { Object.assign(ex, before); ex.extraGroups = extra; }
+      else w.exercises.splice(Math.min(index, w.exercises.length), 0, ex);
+      saveActiveWorkout();
+      renderExercises();
+    });
+  }
+
   // Exercise ⋮ menu (bottom sheet). Move Up / Move Down are grey when the
-  // exercise (or its superset pair) is already first / last.
+  // exercise (or its superset pair, or its lift) is already first / last.
   function openExerciseMenu(ex) {
     const exs = getActiveWorkout().exercises;
+    const lift = liftOnScreen(ex), joined = lift.length > 1;
     const idxs = [];
-    exs.forEach((x, i) => { if (x.id === ex.id || (ex.supersetId && x.supersetId === ex.supersetId)) idxs.push(i); });
+    exs.forEach((x, i) => { if (x.id === ex.id || (ex.supersetId && x.supersetId === ex.supersetId) || (joined && lift.some(u => u[0] === x))) idxs.push(i); });
     const first = Math.min(...idxs), last = Math.max(...idxs);
     const run = (action) => () => runExerciseAction(ex.id, action);
     // Today's Workout only. Back One Set: the active exercise (or pair),
@@ -3808,14 +4002,19 @@
     const tw = isTodayView() ? todaysWorkout() : null;
     const unit = tw ? workoutUnits(tw).find(u => u.includes(ex)) : null;
     if (unit) {
-      const count = unitCount(tw, unit);
-      if (canGoBackOneSet(tw, unit)) start.push({ label: "Back One Set", icon: "back", onSelect: () => backOneSet(unit) });
-      if (count > 0) start.push({ label: "Reset This Exercise", icon: "restore", onSelect: () => requestResetExercise(unit) });
-      else start.push({ label: "Start This Exercise", icon: "play", onSelect: () => requestStartExercise(ex) });
+      const count = liftCount(tw, lift), active = activeUnit(tw);
+      const back = lift.find(u => canGoBackOneSet(tw, u));
+      if (back) start.push({ label: "Back One Set", icon: "back", onSelect: () => backOneSet(back) });
+      if (count > 0) start.push({ label: "Reset This Exercise", icon: "restore", onSelect: () => requestResetExercise(lift) });
+      // A lift left after its top set can go on with its next part (v89).
+      const isActive = !!active && lift.some(u => u[0].id === active[0].id);
+      const fresh = joined && !isActive ? lift.find(u => unitCount(tw, u) === 0) : null;
+      if (count === 0) start.push({ label: "Start This Exercise", icon: "play", onSelect: () => requestStartExercise(ex) });
+      else if (fresh) start.push({ label: "Start This Exercise", icon: "play", onSelect: () => requestStartExercise(fresh[0]) });
     }
     openSheet({
       title: ex.name || "New Exercise",
-      sub: exerciseSummaryText(ex),
+      sub: joined ? lift.map(u => exerciseSummaryLines(u[0]).join("\n")).filter(Boolean).join("\n") : exerciseSummaryText(ex),
       options: [
         ...start,
         { label: "Change Exercise", icon: "swap", onSelect: run("rename") },
@@ -3851,9 +4050,15 @@
     const w = getActiveWorkout();
     const ex = findExercise(id);
     if (!w || !ex) return;
+    const lift = liftOnScreen(ex);
 
     if (action === "rename") {
       openPicker("change", ex);
+      return;
+    }
+
+    if (action === "add-group" && lift.length > 1 && lift[lift.length - 1][0] !== ex) {
+      runExerciseAction(lift[lift.length - 1][0].id, action); // under the last line of the lift
       return;
     }
 
@@ -3874,15 +4079,16 @@
 
     if (action === "delete") {
       const exs = w.exercises;
-      const index = exs.findIndex(x => x.id === id);
-      exs.splice(index, 1);
-      if (openExerciseId === id) openExerciseId = null;
+      const gone = lift.length > 1 ? lift.map(u => u[0]) : [ex]; // a whole lift (v89)
+      const index = exs.indexOf(gone[0]);
+      exs.splice(index, gone.length);
+      if (gone.some(x => x.id === openExerciseId)) openExerciseId = null;
       saveActiveWorkout();
       renderExercises();
       // Undo puts the exercise back only while the same workout is shown.
       showMessage(`Deleted: "${ex.name || "Exercise"}"`, "Undo", () => {
         if (getActiveWorkout() !== w) return;
-        w.exercises.splice(Math.min(index, w.exercises.length), 0, ex);
+        w.exercises.splice(Math.min(index, w.exercises.length), 0, ...gone);
         saveActiveWorkout();
         renderExercises();
       });
@@ -3891,7 +4097,16 @@
 
     if (action === "move-up" || action === "move-down") {
       const exs = w.exercises;
-      if (ex.supersetId) {
+      if (isTodayView()) {
+        // Today moves what it shows as one: a lift, a pair or an exercise.
+        const lifts = workoutLifts(w);
+        const from = lifts.findIndex(l => l.some(u => u.includes(ex)));
+        const to = action === "move-up" ? from - 1 : from + 1;
+        if (to >= 0 && to < lifts.length) {
+          [lifts[from], lifts[to]] = [lifts[to], lifts[from]];
+          exs.splice(0, exs.length, ...lifts.flat(2));
+        }
+      } else if (ex.supersetId) {
         moveSupersetGroup(exs, ex.supersetId, action === "move-up" ? -1 : 1);
       } else {
         const index = exs.findIndex(x => x.id === id);
@@ -3917,10 +4132,12 @@
         saveActiveWorkout();
         renderExercises();
       } else {
-        supersettingId = id;
-        document.getElementById("selectText").textContent = `Tap an exercise to pair with "${ex.name}"`;
-        document.getElementById("selectBanner").classList.add("visible");
-        renderExercises();
+        choosePart(lift, (x) => {
+          supersettingId = x.id;
+          document.getElementById("selectText").textContent = `Tap an exercise to pair with "${x.name}"`;
+          document.getElementById("selectBanner").classList.add("visible");
+          renderExercises();
+        });
       }
       return;
     }
@@ -4360,7 +4577,7 @@
 
     if (p.mode === "change") {
       if (!p.ex || !w.exercises.includes(p.ex)) return;
-      p.ex.name = name;
+      liftOnScreen(p.ex).forEach(u => { if (u.includes(p.ex) && u.length > 1) p.ex.name = name; else if (u.length === 1) u[0].name = name; });
       saveActiveWorkout();
       renderExercises();
       return;
@@ -4568,7 +4785,7 @@
     const durationLine = w.timer ? `\n\nDuration: ${formatElapsed(workoutTimerElapsedMs(w.timer))}` : "";
     // Only when the set count was used: a user who never taps "Start Set"
     // gets no warning.
-    const open = hasSetProgress(w) ? workoutUnits(w).filter(u => !unitDone(w, u)).length : 0;
+    const open = hasSetProgress(w) ? workoutLifts(w).filter(l => !liftDone(w, l)).length : 0;
     const openLine = open === 0 ? "" : (open === 1 ? "1 exercise is" : `${open} exercises are`) + " not complete. Finish anyway?\n\n";
     openConfirm(
       "Finish Workout?",
@@ -5187,8 +5404,9 @@
     html += `<div class="list-head"><span class="label">Workouts</span><span class="label">${nW}</span></div>`;
     html += data.workouts.map((wDef, wi) => {
       const exDefs = Array.isArray(wDef.exercises) ? wDef.exercises : [];
-      const pairs = new Set(buildImportedExercises(exDefs).map(x => x.supersetId).filter(Boolean)).size;
-      const sub = [typeof wDef.description === "string" ? wDef.description.trim() : "", plural(exDefs.length, "exercise"), pairs ? plural(pairs, "superset") : ""].filter(Boolean).join(" · ");
+      const built = buildImportedExercises(exDefs);
+      const pairs = new Set(built.map(x => x.supersetId).filter(Boolean)).size;
+      const sub = [typeof wDef.description === "string" ? wDef.description.trim() : "", plural(exerciseCount({ exercises: built }), "exercise"), pairs ? plural(pairs, "superset") : ""].filter(Boolean).join(" · ");
       const open = importCheck.openIndex === wi;
       let body = "";
       if (open) {
@@ -5376,18 +5594,17 @@
 
   function progressDays(name) {
     const key = (name || "").trim().toLowerCase();
-    const byDate = new Map();
+    const byDate = new Map(), sessions = new Map(); // sessions: workouts per day (v89)
     const workouts = history.filter(w => w && Array.isArray(w.exercises) && typeof w.date === "string" && w.date);
     for (const w of workouts) {
-      for (const ex of w.exercises) {
-        if ((ex.name || "").trim().toLowerCase() !== key) continue;
-        if (!byDate.has(w.date)) byDate.set(w.date, []);
-        byDate.get(w.date).push(ex);
-      }
+      const entries = w.exercises.filter(ex => liftKey(ex) === key);
+      if (!entries.length) continue;
+      byDate.set(w.date, (byDate.get(w.date) || []).concat(entries));
+      sessions.set(w.date, (sessions.get(w.date) || 0) + 1);
     }
     return [...byDate.entries()]
       // The day's heaviest weight is its heaviest set group (1.8).
-      .map(([date, rows]) => ({ date, rows, top: Math.max(0, ...rows.flatMap(r => exerciseGroups(r).map(g => Number(g.weight) || 0))) }))
+      .map(([date, rows]) => ({ date, rows, sessions: sessions.get(date), top: Math.max(0, ...rows.flatMap(r => exerciseGroups(r).map(g => Number(g.weight) || 0))) }))
       .sort((a, b) => (a.date < b.date ? 1 : -1));
   }
 
@@ -5450,7 +5667,7 @@
       body.innerHTML = `<div class="list-empty">No sessions yet. Finish a workout with this exercise and it shows here.</div>`;
       return;
     }
-    const rowsCount = days.reduce((n, d) => n + d.rows.length, 0);
+    const rowsCount = days.reduce((n, d) => n + d.sessions, 0);
     const best = days.reduce((b, d) => (d.top > b.top || (d.top === b.top && d.date < b.date) ? d : b), days[0]);
     const kg = v => `${Math.round(v * 100) / 100} kg`;
     let html = `<div class="prog-stats">`;
@@ -5483,7 +5700,7 @@
           return `<div>${escapeHtml(main)}${rpe}${mark}</div>`;
         }).join("");
       }).join("");
-      const notes = d.rows.map(r => (typeof r.notes === "string" ? r.notes.trim() : "")).filter(Boolean);
+      const notes = d.rows.map((r, k) => partNote(d.rows, k)).filter(Boolean);
       return `
         <div class="prog-day">
           <div class="prog-day-head"><span class="prog-day-date">${escapeHtml(formatDayShort(d.date))}</span><div class="prog-day-sets">${lines}</div></div>

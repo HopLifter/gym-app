@@ -590,6 +590,48 @@
   });
 
   // =====================================================================
+  // PLN: planned vs. actual (1.9) of a workout finished without a start
+  // =====================================================================
+  group("PLN", "A workout finished without Start", () => openApp(seedFromProgram()));
+  // Finish Workout at the end of the list; the clock was never started.
+  async function finishWithoutStart() {
+    const w = today(), n = data("history_v1").length;
+    eq(["timer" in w, "progress" in w, barText()], [false, false, "Start Workout"], "Clock, set progress and set bar button before Finish");
+    await tap($("#finishBtn"), "Finish Workout (end of the list)");
+    await confirmDialog("Finish Workout?", "Finish Workout");
+    await waitFor(() => data("history_v1").length === n + 1, "the workout to be in History");
+    return data("history_v1").find(h => h.id === w.id);
+  }
+  const typeIn = (exId, line, field, value) => type($(`#workout .exercise.open[data-id="${exId}"] .ex-grid[data-group="${line}"] input[data-field="${field}"]`), value, `${field} of line ${line + 1}`);
+  tc("PLN-01", "Values changed, then finished: the plan has the values from before", async () => {
+    const before = today().exercises, bench = exByName(today(), "Test Bench").id, squat = exByName(today(), "Test Squat").id;
+    eq("plan" in today(), false, "Plan before the first change");
+    await openRow(bench);
+    await typeIn(bench, 0, "weight", "82.5");
+    await typeIn(bench, 0, "weight", "85");   // a second change must not move the plan
+    await typeIn(bench, 1, "reps", "2");      // an extra set group
+    await reloadApp();
+    await openRow(squat);
+    await typeIn(squat, 0, "reps", "4");
+    const h = await finishWithoutStart();
+    eq([h.plan && h.plan.when, "provisional" in (h.plan || {})], ["edit", false], "Kind of plan");
+    eq(h.plan.exercises, before, "Plan (the workout before the first change)");
+    const b = exByName(h, "Test Bench");
+    eq([b.weight, b.extraGroups[0].reps, exByName(h, "Test Squat").reps].map(Number), [85, 2, 4], "What was done");
+    eq(["timer" in h, "durationSec" in h], [false, false], "Clock and duration in History");
+  });
+  tc("PLN-02", "Nothing changed, then finished: the plan is what was done", async () => {
+    await tap($("#bottomNavToday"), "Today");
+    await waitFor(() => $("#dayTitle").value === "Focus Day", "Today to show Focus Day");
+    const before = today().exercises;
+    eq("plan" in today(), false, "Plan of the next workout");
+    const h = await finishWithoutStart();
+    eq([h.plan && h.plan.when, "provisional" in (h.plan || {})], ["finish", false], "Kind of plan");
+    eq([h.plan.exercises, h.exercises], [before, before], "Plan and what was done");
+    eq("plan" in today(), false, "Plan of the workout after it");
+  });
+
+  // =====================================================================
   // COR: corrections in normal mode (1.11), Variety Day started
   // =====================================================================
   const ids = {}; // exercise ids of Today's Workout, by name
@@ -753,8 +795,8 @@
   tc("TOD-01", "Before the start", async () => {
     eq($("#workout .now .tgt").textContent, "1 × 2 · 100 kg@ RPE 9", "Target of the first exercise");
     eq($$("#workout .exercise.open").length, 0, "Open rows");
-    eq($$("#workout .ex-row.compact .ex-val").map(e => e.textContent), ["3 × 3 · 80", "1 × 5 · 70", "1 × 10 · 50", "1 × 12 · 12.5"], "Up next, one line each");
-    expect(/0 of 4 done/.test($("#workout .sec-head").textContent), "The count says 0 of 4 done");
+    eq($$("#workout .ex-row.compact .ex-val").map(e => e.textContent), ["1 × 5 · 70", "1 × 10 · 50", "1 × 12 · 12.5"], "Up next, one line each");
+    expect(/0 of 3 done/.test($("#workout .sec-head").textContent), "The count says 0 of 3 done");
     eq([visible($("#setRpeBtn")), visible($("#setBarTop")), barText()], [false, false, "Start Workout"], "Bar: RPE button, top row, main button");
     expect($("#commentBox").getBoundingClientRect().top > $("#workout").getBoundingClientRect().bottom - 1, "The comment box is after the exercises");
     // Solid accent colour: the main button only.
@@ -775,7 +817,7 @@
     await tap($('#setBar [data-bar="undo"]'), "Undo");
     eq(JSON.stringify(today().progress), before, "Set progress after Undo");
     await tapBar("Start Back-off Sets");
-    eq(barText(), "Start Set 2", "Set bar button");
+    eq(barText(), "Start Set 3", "Set bar button (sets count over the whole lift)");
     eq([todayEx(0).rpe, "rpe" in today().progress], [9, false], "No RPE logged: the target counts");
   });
   tc("TOD-03", "Log an RPE over the target", async () => {
@@ -784,54 +826,55 @@
     await waitFor(sheetOpen, "the RPE picker");
     eq([$$("#sheet .rpe-pick.target").map(b => b.dataset.rpe), on()], [["8"], []], "Picker: the target is marked, nothing is chosen");
     await pickRpe("8.5");
-    eq([rpeBtn(), $("#setRpeBtn").classList.contains("over")], [["RPE 8.5", "Target 8"], false], "Half a step over is not red");
+    eq([rpeBtn(), $("#setRpeBtn").classList.contains("over")], [["RPE 8.5", "80 kg · Target 8"], false], "Half a step over is not red");
     await tap($("#setRpeBtn"), "RPE"); await pickRpe("9.5");
-    eq([rpeBtn(), $("#setRpeBtn").classList.contains("over")], [["RPE 9.5", "Target 8"], true], "1.5 over is red");
+    eq([rpeBtn(), $("#setRpeBtn").classList.contains("over")], [["RPE 9.5", "80 kg · Target 8"], true], "1.5 over is red");
     eq([todayEx(1).rpe, today().plan.exercises[1].rpe], [9.5, 8], "Saved RPE and the plan");
     eq($("#workout .now .tgt small").textContent, "@ RPE 8", "The target stays on the screen");
     await tap($("#setRpeBtn"), "RPE"); await pickRpe("8");
-    eq(rpeBtn(), ["RPE 8", "Target 8"], "Logged exactly on target");
+    eq(rpeBtn(), ["RPE 8", "80 kg · Target 8"], "Logged exactly on target");
     await tap($("#setRpeBtn"), "RPE"); await pickRpe("");
-    eq([rpeBtn(), todayEx(1).rpe], [["RPE", "Target 8"], 8], "After Clear");
+    eq([rpeBtn(), todayEx(1).rpe], [["RPE", "80 kg · Target 8"], 8], "After Clear");
     await tap($("#setRpeBtn"), "RPE"); await pickRpe("9.5");
-    await tapBar("Start Set 2");
+    await tapBar("Start Set 3");
     await tap($('#setBar [data-bar="undo"]'), "Undo");
     eq([rpeBtn()[0], done(todayEx(1).id)], ["RPE 9.5", 1], "Undo of a set keeps the RPE");
     await reloadApp();
-    eq(rpeBtn(), ["RPE 9.5", "Target 8"], "After a reload");
+    eq(rpeBtn(), ["RPE 9.5", "80 kg · Target 8"], "After a reload");
   });
   tc("TOD-04", "The same in focus mode", async () => {
     await tap($("#focusOpenBtn"), "the Focus button");
     await waitFor(() => visible($("#focusScreen")), "focus mode to open");
     eq($("#focusNow .f-target").textContent, "3 × 3 · 80 kg", "Target");
-    eq([rpeBtn("#focusRpeBtn"), $("#focusRpeBtn").classList.contains("over")], [["RPE 9.5", "Target 8"], true], "RPE button");
+    eq([rpeBtn("#focusRpeBtn"), $("#focusRpeBtn").classList.contains("over")], [["RPE 9.5", "80 kg · Target 8"], true], "RPE button");
     await tap($("#focusCloseBtn"), "✕");
   });
   tc("TOD-05", "Edit the values", async () => {
     await tap($("#workout .now .tgt-btn"), "the target");
-    const field = () => $('#workout .now input[data-field="rpe"]');
-    expect(/Target 8/.test($("#workout .now .ex-minor").textContent), "The RPE label has the target");
+    const part = () => $(`#workout .now .exercise[data-id="${todayEx(1).id}"]`); // the back-off part
+    const field = () => part().querySelector('input[data-field="rpe"]');
+    expect(/Target 8/.test(part().querySelector(".ex-minor").textContent), "The RPE label has the target");
     eq(field().value, "9.5", "RPE field");
     await type(field(), "7,5", "RPE");
     eq([todayEx(1).rpe, rpeBtn()[0]], [7.5, "RPE 7.5"], "A comma and a half step");
     await type(field(), "7.3", "RPE");
     eq([todayEx(1).rpe, field().value], [7.5, "7.5"], "7.3 is refused");
     await type(field(), "", "RPE");
-    eq([todayEx(1).rpe, rpeBtn()], [8, ["RPE", "Target 8"]], "An empty field goes back to the target");
+    eq([todayEx(1).rpe, rpeBtn()], [8, ["RPE", "80 kg · Target 8"]], "An empty field goes back to the target");
     await type(field(), "9.5", "RPE");
     await tapText("Done", $("#workout .now"));
     expect(visible($("#workout .now .tgt")), "Done shows the target again");
   });
   tc("TOD-06", "Finished exercises and the workout clock", async () => {
-    await tapBar("Start Set 2");
     await tapBar("Start Set 3");
+    await tapBar("Start Set 4");
     eq([today().progress.rest, barText()], [null, "Next Exercise"], "No rest before a different exercise");
     await tapBar("Next Exercise");
     const fold = () => $('#workout [data-action="toggle-done"]');
-    eq(fold().textContent.trim(), "2 done", "The finished exercises");
+    eq(fold().textContent.trim(), "1 done", "The finished exercises");
     eq($$("#workout .exercise.finished").length, 0, "They are folded away");
-    await tap(fold(), "2 done");
-    eq($$("#workout .exercise.finished .ex-val").map(e => e.textContent), ["1 × 2 · 100 @ 9", "3 × 3 · 80 @ 9.5"], "Unfolded, with the RPE");
+    await tap(fold(), "1 done");
+    eq($$("#workout .exercise.finished .ex-val span").map(e => e.textContent), ["1 × 2 · 100 @ 9", "3 × 3 · 80 @ 9.5"], "Unfolded, with the RPE");
     await tap($("#headerMenuBtn"), "workout ⋮");
     await pick("Pause Workout Clock");
     eq([today().timer.status, /Paused/.test($("#timerClock").textContent)], ["paused", true], "Paused clock");
@@ -873,6 +916,127 @@
     await pick("Reset Workout");
     await confirmDialog("Reset workout?", "Reset Workout");
     eq(today().exercises.map(x => x.rpe), [8, 8, 8], "The logged RPE goes back to its target");
+  });
+
+  // =====================================================================
+  // LFT: the same lift as one exercise (2.5, v89), Lift Day
+  // =====================================================================
+  function seedLift() {
+    const s = seedBackoff();
+    const x = s.queue_v1[0].exercises;
+    s.queue_v1[0].label = "Lift Day";
+    x[0].notes = "Top set; Belt"; x[1].notes = "Back-off; Belt"; x[1].rest = 2;
+    x.push({ id: id("ex"), name: "test squat ", sets: 1, reps: 10, weight: 40, rpe: 6, rest: 3, notes: "", supersetId: null });
+    return s;
+  }
+  const nowLines = () => $$("#workout .now .tgt, #workout .now .tgt-line").map(e => e.textContent.trim() + (e.classList.contains("tgt") ? " (large)" : e.classList.contains("done") ? " (done)" : ""));
+  const sqOn = (sel) => [$$(`${sel} i.on`).length, $$(`${sel} i`).length];
+  let liftBefore = null;
+  group("LFT", "The same lift as one exercise", () => openApp(seedLift()));
+  tc("LFT-01", "One exercise before the start", async () => {
+    liftBefore = JSON.stringify(today().exercises);
+    eq($$("#workout .now .ex-name").map(e => e.textContent), ["Test Squat"], "The name shows once");
+    eq(nowLines(), ["1 × 2 · 100 kg@ RPE 9 (large)", "3 × 3 · 80 kg @ RPE 8"], "Lines");
+    eq(sqOn("#workout .now-sq"), [0, 4], "Squares for the whole lift");
+    eq($("#workout .now-note").textContent, "Top set; Belt", "Note");
+    expect(/0 of 4 done/.test($("#workout .sec-head").textContent), "Test Squat at the end of the list is not joined: 0 of 4 done");
+  });
+  tc("LFT-02", "The rest after the top set", async () => {
+    await tapBar("Start Workout"); await leaveFocus();
+    await tapBar("Start Set 1");
+    eq(nowLines(), ["1 × 2 · 100 kg @ 9 (done)", "3 × 3 · 80 kg@ RPE 8 (large)"], "The back-offs are large");
+    eq($("#workout .now-note").textContent, "Back-off", "Note without the part of the top set");
+    eq([rpeBtn(), sqOn("#workout .now-sq")], [["RPE", "100 kg · Target 9"], [1, 4]], "RPE button of the top set, squares");
+    await tap($("#setRpeBtn"), "RPE"); await pickRpe("9.5");
+    eq([todayEx(0).rpe, todayEx(1).rpe], [9.5, 8], "The RPE goes to the top set only");
+    eq(nowLines()[0], "1 × 2 · 100 kg @ 9.5 (done)", "Top set line");
+  });
+  tc("LFT-03", "Focus mode", async () => {
+    await tap($("#focusOpenBtn"), "the Focus button");
+    await waitFor(() => visible($("#focusScreen")), "focus mode to open");
+    const view = () => [$("#focusNow .f-count").textContent, $("#focusNow .f-target").textContent, $("#focusNow .f-note").textContent];
+    eq(view(), ["Exercise 1 of 4", "3 × 3 · 80 kg", "Back-off"], "Count, target, note");
+    eq([sqOn("#focusSets"), $("#focusNext").classList.contains("empty")], [[1, 4], true], "Squares; the Next box is empty");
+    await tapFocus("Start Back-off Sets");
+    eq([rpeBtn("#focusRpeBtn"), sqOn("#focusSets")], [["RPE", "80 kg · Target 8"], [2, 4]], "RPE button of the back-offs, squares");
+    await tap($("#focusCloseBtn"), "✕");
+  });
+  tc("LFT-04", "Back One Set and Reset over the lift", async () => {
+    await exMenu(todayEx(0).id); await pick("Back One Set");
+    eq([today().progress.activeId, done(todayEx(0).id), done(todayEx(1).id)], [todayEx(0).id, 1, 0], "Back in the rest after the top set");
+    eq([barText(), rpeBtn()], ["Start Back-off Sets", ["RPE 9.5", "100 kg · Target 9"]], "Bar");
+    await tapBar("Start Back-off Sets");
+    await exMenu(todayEx(0).id); await pick("Reset This Exercise");
+    await confirmDialog("Reset Test Squat?", "Reset");
+    eq([done(todayEx(0).id), done(todayEx(1).id), barText()], [0, 0, "Start Set 1"], "Both parts at 0");
+    await tapBar("Start Set 1");
+    await tapBar("Start Back-off Sets");
+    await tap($("#setRpeBtn"), "RPE"); await pickRpe("7.5");
+  });
+  tc("LFT-05", "The fields, and ✕ on a part", async () => {
+    await tap($("#workout .now .tgt-btn"), "the target");
+    const cards = () => $$("#workout .now .exercise.part");
+    const val = (c, f) => c.querySelector(`[data-field="${f}"]`).value;
+    eq(cards().map(c => [val(c, "weight"), val(c, "rpe"), val(c, "notes")]), [["100", "9.5", "Top set; Belt"], ["80", "7.5", "Back-off; Belt"]], "Weight, RPE and full note of each part");
+    eq($$("#workout .now .edit-foot").length, 1, "One row with Add Set Group and Done");
+    const n = today().exercises.length;
+    await tap(cards()[1].querySelector('[data-action="remove-part"]'), "✕ of the back-offs");
+    eq(today().exercises.length, n - 1, "Entries after ✕");
+    await tap($("#msgAction"), "Undo");
+    eq([today().exercises.length, todayEx(1).weight, todayEx(1).rpe], [n, 80, 7.5], "After Undo");
+    if (!cards().length) await tap($("#workout .now .tgt-btn"), "the target");
+    await tapText("Add Set Group", $("#workout .now"));
+    eq([(todayEx(1).extraGroups || []).length, today().exercises.length], [1, n], "A set group goes to the last part");
+    await tap($('#workout .now [data-action="remove-group"]'), "✕ of the set group");
+    await tapText("Done", $("#workout .now"));
+    eq(sqOn("#workout .now-sq"), [2, 4], "Squares");
+  });
+  tc("LFT-06", "⋮ works on the whole lift", async () => {
+    const names = () => today().exercises.map(x => x.name.trim() + " " + x.weight);
+    const before = names();
+    await exMenu(todayEx(0).id); await pick("Move Down");
+    eq(names().slice(0, 3), ["Test Bench 70", "Test Squat 100", "Test Squat 80"], "After Move Down");
+    await exMenu(todayEx(1).id); await pick("Move Up");
+    eq(names(), before, "After Move Up");
+    await exMenu(todayEx(0).id); await pick("Delete");
+    eq(names()[0], "Test Bench 70", "After Delete both parts are gone");
+    await tap($("#msgAction"), "Undo");
+    eq(names(), before, "After Undo");
+  });
+  tc("LFT-07", "History, and nothing changed in the data", async () => {
+    await tapBar("Start Set 3");
+    await tapBar("Start Set 4");
+    await tap($("#finishBtn"), "Finish Workout");
+    expect(/3 exercises are not complete/.test($("body").textContent), "The question counts 3 exercises that are not complete");
+    await confirmDialog("Finish Workout?", "Finish Workout");
+    const h = await waitFor(() => (data("history_v1") || [])[0], "the workout in History");
+    const want = JSON.parse(liftBefore); want[0].rpe = 9.5; want[1].rpe = 7.5;
+    eq(h.exercises, want, "Saved entries: only the two logged RPEs differ");
+    await tap($("#bottomNavHistory"), "History");
+    const row = await waitFor(() => $$("#historyList .list-row").find(r => r.textContent.includes("Lift Day")), "Lift Day in the list");
+    expect(/5 exercises/.test(row.textContent), "The list says 5 exercises (a superset is two)");
+    await tap(row.querySelector(".list-main"), "Lift Day");
+    const entry = (await waitFor(() => { const e = $$("#condensedTable .condensed-entry"); return e.length ? e : null; }, "the table"))[0];
+    const cells = [...entry.querySelectorAll(".condensed-row")].map(r => [...r.children].map(c => c.textContent));
+    eq(cells.map(c => c.slice(0, 4)), [["Test Squat", "1×2", "100", "9.5"], ["", "3×3", "80", "7.5"]], "One name, an RPE for each part");
+    eq([...entry.querySelectorAll(".condensed-note-text")].map(e => e.textContent), ['"Top set; Belt"', '"Back-off"'], "Notes");
+    eq($$("#condensedTable .condensed-entry").length, 5, "Entries in the table");
+  });
+  tc("LFT-08", "Last 3 Sessions, attempts and supersets", async () => {
+    const at = (weight, supersetId = null, name = "Test Squat") => ({ id: id("ex"), name, sets: 1, reps: 1, weight, rpe: 8, rest: 3, notes: "", supersetId });
+    const g = id("grp");
+    const s = seedBackoff([at(100), at(110), at(120), at(60, g), at(20, g, "Test Curl")]);
+    s.history_v1 = [
+      { id: id("w"), label: "Old 1", date: "2026-11-02", exercises: [at(150), at(130)] },
+      { id: id("w"), label: "Old 2", date: "2026-11-09", exercises: [at(155)] }
+    ];
+    await openApp(s);
+    eq([$$("#workout .now .tgt-btn > span:not(.tgt-hint)").length, sqOn("#workout .now-sq")], [3, [0, 3]], "Three attempts in one exercise");
+    expect(/0 of 2 done/.test($("#workout .sec-head").textContent), "A superset with the same lift stays apart: 0 of 2 done");
+    await tap($("#workout .now .hist-btn"), "Last 3 Sessions");
+    eq($$("#workout .recent-panel-row").length, 2, "One entry for each session");
+    expect(/150[\s\S]*130/.test($$("#workout .recent-panel-row")[1].textContent), "The older session has both parts");
+    expect(/All Sessions · 2/.test($("#workout .recent-link").textContent), "All Sessions · 2");
   });
 
   // =====================================================================

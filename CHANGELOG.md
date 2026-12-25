@@ -15,6 +15,45 @@ them to the new folder names.
 **Before changing a feature, read its section(s) here.** The feature index in
 `PROJECT_SUMMARY.md` says which section to look for.
 
+## Same lift as one exercise (Roadmap 2.5, v89, 25 December 2026)
+`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v89`. Why: an import file has
+a top set and its back-off sets as two entries, and GymLog showed two
+exercises. Spec `private docs/GymLog/specs/Feature Spec 2.5 Same Lift as One
+Exercise.md`; mock-up `Same Lift as One Exercise - Mock-up.html`.
+**Built and tested in the browser (self-test 70 / 70 passed); published 25 December 2026, snapshot `2026-12-25 v89 b12`; the iPhone self-test and one real workout are in ROADMAP "Open user tests".**
+
+- **Display only.** Entries next to each other with the same name, none in a
+  superset, show as one "lift" of several "parts" (`workoutLifts`,
+  `liftOfUnit`, `liftTotal`, `liftCount`, `liftDone`). Saved data, backups, the
+  import format, `ref` and the Builder do not change. Units, `startSet()` and
+  `progress` still work per entry. Not chosen: an RPE, rest and note for each
+  set group in the data (a real merge would lose data in all 29 cases of Block 3).
+- **Today** (`todayLiftHTML`, `targetLinesHTML`): one row, one line per set
+  group, squares and set numbers over the whole lift. In the rest after the top
+  set the back-offs are already large (`shownUnit`).
+- **RPE:** one for each part. The button stays on the top set until the
+  back-offs start and names the weight ("200 kg · Target 9").
+- **Notes** (`partNote`): pieces between ";" that an earlier part already has are
+  hidden on Today, in focus mode, History and Last 3 Sessions. The fields show
+  the full note.
+- **⋮** works on the whole lift (change, move, delete, reset). Superset asks
+  which part (`choosePart`). ✕ in the fields removes one part (`removePart`).
+  Back One Set on the first back-off set goes back to the rest before it.
+  `nextUnit` takes an unfinished part of the same lift first.
+- **Focus mode:** "Exercise 2 of 5" and the squares count lifts; the Next box
+  waits for the last set of the lift.
+- **History table, Last 3 Sessions, All Sessions:** the name once, own RPE and
+  rest per part; one entry per workout (`getRecentPerformance` now returns
+  `{ date, entries }`). "n exercises" in lists counts a lift once (`exerciseCount`).
+- **Not changed:** the Queue view and editing a Past Workout keep one row per entry.
+- **Tested:** self-test 70 / 70 (new: LFT-01 to LFT-08, and PLN-01 and PLN-02 for
+  the plan of a workout finished without Start; changed: TOD-01 to TOD-06).
+  Builder self-test 150 / 150. Screens compared with the mock-up at 402 px. Also
+  a scripted run of the real Block 3 at 360 px: imported through the app, all 61
+  workouts done and finished (half in focus mode), a different RPE for each of the
+  429 entries, 29 joined lifts. Saved data, plan, History table, set numbers and
+  RPE button were right in every workout.
+
 ## Today screen, back-off rest, RPE target and logged (Roadmap 2.4, v88, 25 December 2026)
 `CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v88`. Why: a review of the
 app as a powerlifter would use it, with the real Block 3. Spec `private

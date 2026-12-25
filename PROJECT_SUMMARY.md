@@ -12,6 +12,7 @@ Where each feature's details live. "CL" = the section with that heading in
 
 | Feature | Version | Details |
 |---|---|---|
+| Same lift (top set, back-offs) shown as one exercise (2.5) | v89 | CL "Same lift as one exercise" |
 | Today screen, back-off rest, RPE target and logged (2.4) | v88 | CL "Today screen, back-off rest, RPE target and logged" |
 | Automated self-test, test mode (`?selftest`, Roadmap 1.12) | v87 | CL "Automated Self-Test"; `private docs/GymLog/GymLog Test Cases.md` |
 | Restore by paste (backup via Send file to phone) | v85 | CL "Restore by paste" |
@@ -54,7 +55,7 @@ no subscriptions.
   `C:\Projects\GymLog\private\docs\` ("private
   docs/": `GymLog/`, `Program Builder/`, `reference/`; in OneDrive until 19 December 2026).
 - No backend/server — all data lives in the browser's localStorage on the phone
-- Cache version: `gym-app-cache-v88` — **bump this every time `index.html`
+- Cache version: `gym-app-cache-v89` — **bump this every time `index.html`
   changes**, or the phone will keep serving the old cached copy. This is
   the single most common thing to forget when wrapping up a session.
   There's also an `APP_VERSION` constant near the top of `index.html`'s
@@ -284,6 +285,11 @@ header behavior. Sticky header; content scrolls beneath it.
   large at the top, "Up next" with one line per exercise, finished ones
   folded into "n done", then Add Exercise, the comment box and Finish.
   Solid accent colour is only on the set bar's main button.
+- **Same lift** (v89, `workoutLifts()`): neighbouring entries with the same
+  name, not in a superset, show as one exercise on Today, in focus mode, in the
+  condensed History table and in Last 3 Sessions. Screen only: each entry keeps
+  its own data, RPE, rest, note, `ref` and set count. Code that shows or counts
+  exercises uses lifts; code that saves uses entries.
 - **Queue / editing a Past Workout**: the regular,
   editable exercise cards (`renderExercises()` → `#workout`). Superset ⋮
   menu items ("Superset" / "Remove Superset", Move Up/Down) operate on
@@ -415,8 +421,8 @@ feature index at the top and `CHANGELOG.md` cover the newer features
 - Superset pairs get a `(Superset A/B/…)` tag on the Rest Time cell.
 - Read-only; tries to auto-copy to clipboard, textarea shown as fallback.
 
-**Recent Performance** — 📊 button on each exercise card, expands last 3
-logged instances of that exercise name (date, sets×reps@weight, RPE,
+**Recent Performance** — 📊 button on each exercise card, expands the last 3
+workouts with that exercise name, one line per entry (date, sets×reps@weight, RPE,
 rest, notes). Matches by trimmed/lowercased name only, no stable ID.
 
 **Exercise Name Standardization** — dropdown of the standardized list
