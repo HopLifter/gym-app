@@ -56,6 +56,13 @@ docs/GymLog/specs/Feature Spec 2.4 Today Screen, Rest and RPE.md`; mock-up
   fields, a superset, the unfolded list. Found and fixed there: the title
   12 px off, "@ RPE" cut off in focus mode (removed), two supersets in a row
   that looked like one.
+- **First iPhone run (25 December 2026): 52 / 60, FOC-04 red** (FOC-05 to
+  FOC-09 only because they follow it). Not an app fault: the ring was 0.34 px
+  off while the page behind focus mode still scrolled, and the check wanted an
+  exact match. FOC-04 and FOC-06 now allow less than 1 px (`ringStays`); a
+  planted 1 px jump still turns FOC-04 red. Only `selftest.html` changed, so
+  the version stays v88. Published 25 December 2026, without a new snapshot (the
+  app is the same as in `2026-12-25 v88 b8`). New phone run open.
 
 ## Automated Self-Test (Roadmap 1.12, v87, 19 December 2026)
 `CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v87`. Why: each build was

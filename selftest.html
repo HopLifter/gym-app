@@ -906,6 +906,13 @@
       if (n === 1) focNextAfterFirst = $("#focusNext").classList.contains("empty");
     }
   });
+  // The ring may differ by less than 1 px: while the page behind focus mode
+  // still scrolls, iPhone browsers give a part of a pixel (0.34 px, v88).
+  const ringBox = () => { const r = $("#focusRing").getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; };
+  const ringStays = (before, what) => {
+    const now = ringBox();
+    expect(now.every((v, i) => Math.abs(v - before[i]) < 1), `${what}: was ${before.join(", ")}, is ${now.join(", ")}`);
+  };
   const nextBox = () => ({
     shown: !$("#focusNext").classList.contains("empty"),
     head: ($("#focusNext .f-nl") || {}).textContent,
@@ -932,12 +939,12 @@
     eq(squares().length, 12, "Set squares");
     const sq = $("#focusSets .f-sq").getBoundingClientRect();
     expect(sq.left >= 0 && sq.right <= 402, `The 12 squares fit on screen (${Math.round(sq.left)}–${Math.round(sq.right)} px)`);
-    const ring = JSON.stringify($("#focusRing").getBoundingClientRect());
+    const ring = ringBox();
     for (let n = 1; n <= 12; n++) {
       await tapFocus(`Start Set ${n}`);
       eq(squaresOn(), n, `Filled squares after set ${n}`);
     }
-    eq(JSON.stringify($("#focusRing").getBoundingClientRect()), ring, "The ring did not move");
+    ringStays(ring, "The ring did not move");
     const b = nextBox();
     eq([b.names, b.lines], [["Test Bench"], ["3 × 5 · 80 kg", "1 × 3 · 85 kg", "2 × 8 · 70 kg"]], "Next box: Test Bench, one set group per line");
     expect(b.fits, "Everything in the Next box fits");
@@ -961,13 +968,13 @@
     expect(Math.abs(note.clientHeight - 2 * lh) <= 2, `The note shows two lines (box ${note.clientHeight} px, line ${lh} px)`);
     expect(note.scrollHeight > note.clientHeight, "The note is taller than its box");
     expect(note.classList.contains("more"), "The note fades at the bottom");
-    const ring = JSON.stringify($("#focusRing").getBoundingClientRect());
+    const ring = ringBox();
     note.scrollTop = note.scrollHeight;
     note.dispatchEvent(new (W().Event)("scroll"));
     await sleep(100);
     const end = note.scrollTop;
     expect(end > 0 && end + note.clientHeight >= note.scrollHeight - 2, "The note scrolls to its end inside its box");
-    eq(JSON.stringify($("#focusRing").getBoundingClientRect()), ring, "The ring did not move");
+    ringStays(ring, "The ring did not move");
     await tapFocus("Start Set 1");
     await sleep(700); // a few refreshes of the rest timer
     const same = $("#focusNow .f-note");

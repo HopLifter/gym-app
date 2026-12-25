@@ -373,7 +373,7 @@ Built and tested by Claude in the browser (script and screenshots), but **not ye
 1. Send the real link to the phone, and import it there.
 2. After the first workouts: Back Up All Data on the phone, Import GymLog results in the Builder, and compare the numbers with what was really done.
 
-3. **2.4 Today screen (v88):** the self-test in Safari on the iPhone (Run all, 60 lines; REAL is skipped there), and one real workout with a top set and back-off sets.
+3. **2.4 Today screen (v88):** the self-test on the iPhone again (Run all; REAL is skipped there; the first run was red at FOC-04 because the check was too strict, fixed), and one real workout with a top set and back-off sets.
 
 Left for Claude (no test yet): a workout finished without Start gets no wrong `plan`.
 
