@@ -801,6 +801,55 @@
     expect(groups.some(g => g.load === 82.5 && g.loadType === "kg"), "A load typed in kg stays");
     eq(prog("Self-Test Block"), T.block(), "The program itself is not changed");
   });
+  // 4 weeks: a dip with an RPE load, a curl with an RIR load, and an exercise in kg.
+  const effortTest = () => T.PROG("Effort Test", [T.PH(1, "Phase 1", 4, [T.WK(2, [
+    T.E(3, "Test Dip", weeksOf(4, [G({ loadType: "rpe", load: 8 })])),
+    T.E(4, "Test Curl", weeksOf(4, [G({ loadType: "rir", load: 2 })])),
+    T.E(5, "Test Row", weeksOf(4, [G({ load: 50 })]))
+  ])])]);
+  const kgBox = (week, k = 1) => byLabel(`Weight in kg, Week ${week}, set group ${k}`);
+  const typeKg = (week, value) => type(`Weight in kg, Week ${week}, set group 1`, value);
+  async function useEffortTest() {
+    await openBuilder(withAthlete([template(effortTest())]));
+    await select("Effort Test");
+    await click(button("Use for athlete", $("#library")), "Use for athlete");
+    await click("Create program");
+  }
+  tc("ATH-09", "A kg next to an RPE or RIR load", async () => {
+    await openBuilder(withAthlete([template(effortTest())]));
+    await edit("Effort Test");
+    await panel("Test Dip");
+    expect(!kgBox(1), "A template has no kg box");
+    await useEffortTest();
+    await panel("Test Dip");
+    await typeKg(1, "40");
+    eq(values("Test Dip", "kg"), [40, 40, 40, 40], "One number fills the weeks after it");
+    await typeKg(3, "42,5");
+    eq(values("Test Dip", "kg"), [40, 40, 42.5, 42.5], "From week 3 on");
+    await typeKg(1, "35");
+    eq([values("Test Dip", "kg"), edited("Test Dip")], [[35, 35, 42.5, 42.5], Array(4).fill(false)], "Weeks with another kg stay, and no week is marked as edited");
+    eq(grid("Test Dip")[2], "3 × 10 | RPE 8 · 42.5 kg", "Grid");
+    await refused(() => typeKg(1, "heavy"), "The kg must be a number from 0 to 2000, or left blank.");
+    await load(1, "7", "RPE");
+    eq([values("Test Dip", "load"), values("Test Dip", "kg")], [Array(4).fill(7), [35, 35, 42.5, 42.5]], "A changed RPE keeps the kg");
+    await load(4, "9", "RPE");
+    eq([values("Test Dip", "load"), values("Test Dip", "kg")], [[7, 7, 7, 9], [35, 35, 42.5, 42.5]], "Also in one week only");
+    await panel("Test Curl");
+    await typeKg(1, "0");
+    eq(values("Test Curl", "kg"), [0, 0, 0, 0], "0 kg next to an RIR load");
+    await panel("Test Row");
+    expect(!kgBox(1), "A kg load has no second kg box");
+    const before = copy(open());
+    await reload();
+    eq(prog("Effort Test - Test Athlete"), before, "After a reload");
+    await edit("Effort Test - Test Athlete");
+    await panel("Test Dip");
+    await typeKg(3, "");
+    eq(values("Test Dip", "kg"), [35, 35, null, null], "Left blank");
+    await editorMenu("Save as template");
+    const t = prog("Effort Test - Test Athlete (template)");
+    expect(t.phases[0].workouts[0].exercises.every(e => e.weeks.every(w => w.groups[0].kg === null)), "Save as template leaves the typed kg out");
+  });
   tc("ATH-07", "Delete an athlete who has a program", async () => {
     await use("81");
     const remove = async (choice) => { await toLibrary(); await select("Test Athlete"); await menu("More actions for Test Athlete", "Delete"); dialog('Delete "Test Athlete"?'); await radio(choice); await click("Delete"); };
@@ -866,6 +915,33 @@
     await toLibrary();
     await menu("More actions for Self-Test Block", "Duplicate");
     eq(prog("Self-Test Block copy").resultsId, undefined, "A copy does not share it");
+  });
+  tc("EXP-06", "The hint for exercises without a kg load", async () => {
+    await useEffortTest();
+    await startExport();
+    const hint = () => $(".export-hint", dialog("Export for GymLog"));
+    const text = textOf(hint());
+    for (const t of ["2 exercises have no kg load", "Test Dip", "Test Curl", "Week 1–4"]) expect(text.includes(t), `The hint shows "${t}" (${text})`);
+    expect(!text.includes("Test Row"), "An exercise with a kg load is not named");
+    await click("Download file");
+    eq(JSON.parse((await download()).text).workouts[0].exercises.map(e => e.weight), [undefined, undefined, 50], "The export still works, with a blank weight");
+    await panel("Test Dip");
+    await typeKg(1, "40");
+    await typeKg(3, "");
+    await typeKg(4, "45");
+    await panel("Test Curl");
+    await typeKg(1, "0");
+    await startExport();
+    const later = textOf(hint());
+    expect(later.includes("1 exercise has no kg load") && later.includes("Week 3") && !later.includes("Test Curl"), `Only the missing week is left, and 0 kg counts as a weight (${later})`);
+    await click("Cancel");
+    await panel("Test Dip");
+    await typeKg(3, "42.5");
+    await startExport();
+    expect(!hint(), "No hint when every exercise has a kg load");
+    await click("Download file");
+    const file = JSON.parse((await download()).text);
+    eq(file.workouts.map(w => w.exercises.map(e => [e.weight, e.rpe])), [40, 40, 42.5, 45].map(kg => [[kg, 8], [0, undefined], [50, undefined]]), "Weights and RPE in the file");
   });
   tc("EXP-05", "A program name that is not a file name", async () => {
     await edit("Self-Test Block");

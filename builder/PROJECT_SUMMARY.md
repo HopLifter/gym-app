@@ -16,6 +16,8 @@ Spec: `private docs/Program Builder/specs/Feature Spec 2.1 Program Builder Phase
 **Send to phone (18 November 2026):** a QR code carries the GymLog import file to the phone inside a link to `phone.html`. See "Send to phone" at the end of this file.
 
 ## Current status (15 November 2026): read this first
+**A kg next to an RPE or RIR load, and a hint on export (b13, published 26 December 2026, snapshot `2026-12-26 v89 b13`; awaiting the user's test).** See "Kg for RPE and RIR loads (b13)" at the end of this file.
+
 **Compare and Analysis pages (b9 to b12, published 25 December 2026 in b12, snapshot `2026-12-25 v88 b12`).** Volume, intensity and muscles for 2 to 4 programs, or for one program and its workouts; an editable muscle table; planned or done, and a program history per athlete. See "Compare page (b9)", "Muscles (b10)" and "Analysis, muscle table and review (b11, b12)" at the end of this file.
 
 **Week labels are gone (b7, 25 December 2026).** No `weekFlags`, no flag button. See "Week labels removed (b7)" at the end of this file: it wins over anything below about week flags, `lastNormalWeek` or deload scaling.
@@ -462,3 +464,11 @@ Steps 3, 4 and 5 of the same spec, built together at the user's request. The spe
 - **Review:** a program with GymLog results has `Planned | Done` on both pages (`doneRowsOf`: the latest finished workout, swapped exercises under their own name, extra sets, no warm-ups). An average for Done uses only the weeks with a finished workout.
 - **Program history** (`renderProgramHistory`) in the athlete's panel: dates, workouts done, and the estimated 1RM (`estimatedMax`) of each main lift, first against last week (`liftProgress`, one exercise per lift). A click opens the Analysis page on Done. The user has no real results yet: this part was tested with invented ones only.
 - Self-test of b11: 149 / 149 passed (new: MTE-01 to 04, ANA-01 to 07, REV-01 to 05). The test copy has an extra program "EXAMPLE with invented results", to try the review.
+
+## Kg for RPE and RIR loads (b13, published 26 December 2026, snapshot `2026-12-26 v89 b13`; awaiting the user's test)
+Asked by the user: templates hold no kg, so the kg of an accessory must be filled in after the program is made for an athlete. No data model change: a set group always had `kg`, and the export already used it.
+- **The box:** in a program made for an athlete, the week table has a kg box next to an RPE or RIR load (`setWeekKg`, `hasTypedKg`). A template has none, and Save as template clears the values. A % load still shows its calculated kg as text.
+- **One number fills the phase:** the weeks after it follow while they had the same kg as this week, or none. It stops at the first week with another kg. It does not mark a week as edited, because the kg is not part of the prescription.
+- **A typed kg is never lost** when the RPE or RIR changes (before b13 any changed load cleared the kg; for % loads it still does). A week added to the phase gets the kg of the week before.
+- **Hint on export** (`missingWeightHint`, `missingWeightList`, `weekRangeText`): Export for GymLog starts with the exercises that have no kg load and their program weeks. It does not stop the export. 0 kg counts as a weight. A % load without a max still stops the export, as before.
+- Self-test: 152 / 152 passed (new: ATH-09, EXP-06). Checked by screenshot with Block 3 made for a test athlete.

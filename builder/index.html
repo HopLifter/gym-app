@@ -100,6 +100,10 @@
   .dim, .meta-text, .unit { color: var(--text-dim); }
   .hint { color: var(--text-dim); font-size: var(--f-xs); }
   .warn-text { color: var(--warn); font-size: var(--f-xs); }
+  /* The hint in Export for GymLog: exercises without a kg load. */
+  .export-hint { border-left: 3px solid var(--warn); padding: var(--s1) 0 var(--s1) var(--s3); margin-bottom: var(--s3); }
+  .export-hint b { color: var(--warn); }
+  .export-hint ul { margin: var(--s2) 0 0; padding: 0; list-style: none; columns: 2; column-gap: var(--s5); max-height: 200px; overflow-y: auto; font-size: var(--f-xs); }
   .ok-text { color: var(--accent); font-size: var(--f-xs); margin: var(--s2) 0; }
   .danger-text { color: var(--danger); }
   .tag-template {
@@ -296,6 +300,8 @@
   .wk input.w-sets { width: 34px; }
   .wk input.w-reps { width: 46px; }
   .wk input.w-load { width: 58px; }
+  .wk input.w-kg { width: 50px; color: var(--text); }
+  .wk.type-kg input.w-load { width: 44px; }   /* an RPE or RIR is short: room for the kg box */
   .wk input.over { border-color: var(--accent); }   /* a value typed by hand for this week only */
   .wk .sr-btn { min-height: 28px; padding: 0 var(--s1); border-color: transparent; color: var(--text-dim); }
   .wk .sr-btn:hover:not(:disabled) { background: none; border-color: var(--control); color: var(--text); }
@@ -565,7 +571,7 @@
    Pure functions: no drawing code here, so they are easy to test and reuse.
    ========================================================================== */
 
-var BUILDER_VERSION = 'b12';                // the builder's revision: +1 with every change to builder/ (shown at the bottom)
+var BUILDER_VERSION = 'b13';                // the builder's revision: +1 with every change to builder/ (shown at the bottom)
 var DRAFT_KEY = 'builder_draft_v1';        // Phase 1 draft: read once to move it into the library, never written or deleted
 var PROGRAMS_KEY = 'builder_programs_v2';   // the library: array of { id, name, modified, program }
 var OLD_PROGRAMS_KEY = 'builder_programs_v1'; // the library before phases (b3 and older): read once to convert it, then left alone as a safety copy
@@ -1763,13 +1769,17 @@ function nextLoad(load, pattern) {
   return load; // 'same' and 'manual' copy the previous week
 }
 
+// Is the kg of this set group typed by the coach (next to an RPE or RIR load), not calculated?
+function hasTypedKg(g) { return g.loadType === 'rpe' || g.loadType === 'rir'; }
+
 // Builds the full weeks[] array for an exercise from Week 1 and its pattern.
 // - Week 1 is the source and is returned unchanged.
 // - Edited weeks are kept exactly as they are.
 // - Other weeks are regenerated. Each one starts from the previous week's
 //   GENERATED value (not from a hand-edited value).
-// - A blank Week 1 load stays blank. A group's kg value is kept only if its
-//   load type and load did not change.
+// - A blank Week 1 load stays blank. The kg of a % load is kept only if its load did not change.
+//   The kg of an RPE or RIR load is typed by the coach: it always stays, and a week that is new
+//   gets the kg of the week before.
 // Returns a new array of length weekCount; the exercise itself is not changed.
 function generateWeeks(exercise, weekCount) {
   var week1 = exercise.weeks[0];
@@ -1787,6 +1797,11 @@ function generateWeeks(exercise, weekCount) {
       return g;
     });
     var existing = exercise.weeks[i];
+    generated.forEach(function (g, k) {
+      if (!hasTypedKg(g)) return;
+      var old = existing ? existing.groups[k] : previous[k];
+      g.kg = old && old.loadType === g.loadType ? old.kg : null;
+    });
     if (existing && existing.edited) {
       result.push(existing);
     } else {
@@ -1927,7 +1942,7 @@ function replaceEditedGroup(ex, k) {
     if (i === 0 || !w.edited) return;
     var g = w.groups[k];
     var f = fresh[i].groups[k];
-    if (g && f && g.loadType === f.loadType && g.load !== f.load) { g.load = f.load; g.kg = null; }
+    if (g && f && g.loadType === f.loadType && g.load !== f.load) { g.load = f.load; if (!hasTypedKg(g)) g.kg = null; }
     if (samePrescription(w.groups, fresh[i].groups)) w.edited = false;
   });
 }
@@ -3051,7 +3066,7 @@ function coachingNotes(g, exerciseNotes) {
 // The weight in kg GymLog should show for a set group, or null (left out).
 function gymlogWeight(g) {
   if (g.loadType === 'kg') return g.load !== null ? g.load : g.kg;
-  return g.kg;   // a % load (calculated for an athlete), or an RPE / RIR load with a kg value from an older file; may be null
+  return g.kg;   // a % load (calculated for an athlete), or an RPE / RIR load (typed in the week table); may be null
 }
 
 // Exercises with % loads that have no kg value yet, counted in included weeks only:
@@ -3074,6 +3089,53 @@ function missingKgList(prog) {
     });
   });
   return list;
+}
+
+// Exercises that would reach the phone without a weight: [{ name, weeks: [program week numbers] }].
+// 0 kg is a weight (bodyweight only). Two exercises with the same name are one line.
+function missingWeightList(prog) {
+  var list = [];
+  var byName = {};
+  prog.phases.forEach(function (ph, pi) {
+    ph.workouts.forEach(function (w) {
+      w.exercises.forEach(function (ex) {
+        var key = ex.name.trim().toLowerCase();
+        ex.weeks.forEach(function (week, i) {
+          if (!week.included || !week.groups.some(function (g) { return !g.off && gymlogWeight(g) === null; })) return;
+          if (!byName[key]) { byName[key] = { name: ex.name, weeks: [] }; list.push(byName[key]); }
+          var n = phaseStart(prog, pi) + i + 1;
+          if (byName[key].weeks.indexOf(n) < 0) byName[key].weeks.push(n);
+        });
+      });
+    });
+  });
+  list.forEach(function (m) { m.weeks.sort(function (a, b) { return a - b; }); });
+  return list;
+}
+
+// [1, 2, 3, 5] -> "Week 1–3, 5"
+function weekRangeText(weeks) {
+  var parts = [];
+  for (var i = 0; i < weeks.length; i++) {
+    var from = weeks[i];
+    while (i + 1 < weeks.length && weeks[i + 1] === weeks[i] + 1) i++;
+    parts.push(from === weeks[i] ? String(from) : from + '–' + weeks[i]);
+  }
+  return 'Week ' + parts.join(', ');
+}
+
+// The hint at the top of the export. It does not stop the export: the lifter can fill in a weight
+// in GymLog. Returns null when every exercise has a weight.
+function missingWeightHint(prog) {
+  var missing = missingWeightList(prog);
+  if (missing.length === 0) return null;
+  return el('div', { className: 'export-hint' }, [
+    el('b', { text: missing.length === 1 ? '1 exercise has no kg load' : missing.length + ' exercises have no kg load' }),
+    el('div', { className: 'hint', text: 'You can still export: the weight is blank on the phone. To fill it in here, cancel, click the exercise and type the kg in the week table (0 = no added weight).' }),
+    el('ul', null, missing.map(function (m) {
+      return el('li', null, [el('span', { text: m.name }), el('span', { className: 'dim', text: '  ' + weekRangeText(m.weeks) })]);
+    }))
+  ]);
 }
 
 // Shown in place of the export while % loads have no kg value. A program made for an athlete can
@@ -3237,6 +3299,7 @@ function exportForGymLog() {
   var first = file.workouts[0];
 
   var body = el('div', null, [
+    missingWeightHint(program),
     el('p', { text: plural(file.workouts.length, 'workout') + ' and ' + exerciseCount + (exerciseCount === 1 ? ' exercise entry' : ' exercise entries') + ' (a set group with a different load is its own entry). The first workout:' }),
     el('div', { className: 'gl-preview' }, [
       el('div', { className: 'gl-title' }, [el('b', { text: first.label }), el('span', { className: 'dim', text: first.description ? '  ' + first.description : '' })])
@@ -3247,7 +3310,7 @@ function exportForGymLog() {
         o.notes ? el('div', { className: 'gl-notes', text: o.notes }) : null
       ].filter(Boolean));
     })))
-  ]);
+  ].filter(Boolean));
   if (cannot.length > 0) {
     body.appendChild(el('div', { className: 'warn-text', text: (owner ? owner.name : 'The athlete') + " can't do: " + cannot.join(', ') + '.' }));
   }
@@ -4269,9 +4332,25 @@ function setWeekLoad(ex, w, k, text) {
   if (res.error) { showNotice(res.error); render(); return; }
   if (res.value === grp.load) return;
   grp.load = res.value;
-  grp.kg = null;                      // a changed load clears its calculated kg
+  if (!hasTypedKg(grp)) grp.kg = null;   // a changed load clears its calculated kg, never a typed one
   if (w > 0) settleEditedWeek(ex, w);
   ex.weeks = generateWeeks(ex, phase.weeks);
+  changed();
+}
+
+// A kg typed next to an RPE or RIR load (only in a program made for an athlete). The weeks after it
+// follow as long as they had the same kg as this week, or none: one number fills a whole phase.
+// It does not make a week "edited": the kg is not part of the prescription.
+function setWeekKg(ex, w, k, text) {
+  var n = readMax(text, 2000);
+  if (n === undefined) { showNotice('The kg must be a number from 0 to 2000, or left blank.'); render(); return; }
+  var before = ex.weeks[w].groups[k].kg;
+  if (n === before) return;
+  for (var i = w; i < ex.weeks.length; i++) {
+    var g = ex.weeks[i].groups[k];
+    if (!g || !hasTypedKg(g) || g.kg !== before) break;
+    g.kg = n;
+  }
   changed();
 }
 
@@ -4356,7 +4435,10 @@ function renderWeekTable(workout, ex, k) {
   var type = ex.weeks[0].groups[k].loadType;
   var unit = type === 'pct' ? '%' : LOAD_LABELS[type];
   // The kg column is for loads that are not typed in kg, once an athlete's maxes gave them a kg value.
-  var showKg = type !== 'kg' && ex.weeks.some(function (w) { return w.included && !!w.groups[k] && w.groups[k].kg !== null; });
+  // Next to an RPE or RIR load it is a box to type in. A template has no athlete, so no kg.
+  var openEntry = findEntry(currentId);
+  var typeKg = !!openEntry && openEntry.kind !== 'template' && hasTypedKg(ex.weeks[0].groups[k]);
+  var showKg = typeKg || (type !== 'kg' && ex.weeks.some(function (w) { return w.included && !!w.groups[k] && w.groups[k].kg !== null; }));
   var head = [el('th', { text: 'Week' }), el('th', { text: 'Sets × reps' }), el('th', { text: 'Load' })];
   if (showKg) head.push(el('th', { className: 'kg', text: 'kg' }));
   head.push(el('th'), el('th'));   // "+ Note" and the reset arrow
@@ -4378,7 +4460,13 @@ function renderWeekTable(workout, ex, k) {
       function (input) { setWeekLoad(ex, w, k, input.value); });
     load.placeholder = planned || '–';
     row.appendChild(el('td', null, [load, el('span', { className: 'unit', text: unit })]));
-    if (showKg) row.appendChild(el('td', { className: 'kg', text: grp.kg === null ? '' : formatNum(grp.kg) }));
+    if (typeKg && hasTypedKg(grp)) {
+      var kgBox = weekInput(grp.kg === null ? '' : formatNum(grp.kg), 'w-kg', 'kg:' + k + ':' + w,
+        'Weight in kg, Week ' + weekNo(w) + ', set group ' + (k + 1), function (input) { setWeekKg(ex, w, k, input.value); });
+      kgBox.placeholder = '–';
+      kgBox.title = 'The weight for GymLog. The next weeks with the same kg, or none, follow. 0 = no added weight';
+      row.appendChild(el('td', { className: 'kg' }, [kgBox]));
+    } else if (showKg) row.appendChild(el('td', { className: 'kg', text: grp.kg === null ? '' : formatNum(grp.kg) }));
     var last = el('td');
     if (entry.edited && w > 0) {
       var reset = iconButton('reset', 'Use the Week ' + weekNo(0) + ' and progression values again for Week ' + weekNo(w), function () {
@@ -4402,7 +4490,7 @@ function renderWeekTable(workout, ex, k) {
     body.appendChild(row);
     if (hasNote) body.appendChild(weekNoteRow(ex, k, w, grp, head.length));
   });
-  return el('table', { className: 'wk' }, [el('thead', null, [el('tr', null, head)]), body]);
+  return el('table', { className: typeKg ? 'wk type-kg' : 'wk' }, [el('thead', null, [el('tr', null, head)]), body]);
 }
 
 // One line that says what a folded set group holds, such as "4 × 5 · 70% · +2.5% per week".

@@ -20,7 +20,7 @@ them to the new folder names.
 a top set and its back-off sets as two entries, and GymLog showed two
 exercises. Spec `private docs/GymLog/specs/Feature Spec 2.5 Same Lift as One
 Exercise.md`; mock-up `Same Lift as One Exercise - Mock-up.html`.
-**Built and tested in the browser (self-test 70 / 70 passed); published 25 December 2026, snapshot `2026-12-25 v89 b12`; the iPhone self-test and one real workout are in ROADMAP "Open user tests".**
+**Built and tested in the browser (self-test 70 / 70 passed); published 25 December 2026, snapshot `2026-12-25 v89 b12`; iPhone self-test passed 26 December 2026 (68 / 70, 2 skipped as expected); one real workout is in ROADMAP "Open user tests".**
 
 - **Display only.** Entries next to each other with the same name, none in a
   superset, show as one "lift" of several "parts" (`workoutLifts`,
