@@ -1798,11 +1798,62 @@
     expect(before.length > 0, "There was data");
   });
 
-  tc("ANA-08", "The order: main lifts, muscles by workout, body and exercises", async () => {
+  tc("ANA-08", "The order: main lifts, main lifts by workout, muscles by workout, body and exercises", async () => {
     await analyse("Two Days");
-    eq($$("#compare .ana-title").map(textOf), ["Main lifts", "Muscles by workout", "Body and exercises"], "Titles");
-    const tops = [".ana-lifts", ".ana-days", ".ana-top"].map(s => $("#compare " + s).getBoundingClientRect().top);
-    expect(tops[0] < tops[1] && tops[1] < tops[2], `Their place on the page (${tops.map(Math.round).join(", ")})`);
+    eq($$("#compare .ana-title").map(textOf), ["Main lifts", "Main lifts by workout", "Muscles by workout", "Body and exercises"], "Titles");
+    const tops = [".ana-lifts", ".lift-week", ".ana-days", ".ana-top"].map(s => $("#compare " + s).getBoundingClientRect().top);
+    expect(tops.every((t, i) => i === 0 || t > tops[i - 1]), `Their place on the page (${tops.map(Math.round).join(", ")})`);
+  });
+  // One phase of two weeks, a workout for each list of [exercise, set groups].
+  const liftPlan = (...days) => T.PROG("Lift Week", [T.PH(1, "Base", 2, days.map((list, i) => T.WK(10 + i, list.map(([name, groups], k) => T.E(100 + i * 10 + k, name, weeksOf(2, groups))), "")))]);
+  const pc = (sets, reps, load, more = {}) => G({ sets, reps, loadType: "pct", load, ...more });
+  const dayTypes = (prog, lift, o = {}) => W().liftDays(prog, lift, { phase: 0, snap: null, ...o }).map(d => d && d.type);
+  const squatDays = (...groups) => dayTypes(liftPlan(...groups.map(g => [["Squats", [g]]])), "Squat");
+  tc("ANA-09", "Main lifts by workout: the name of each day", async () => {
+    eq(squatDays(pc(5, 5, 80), pc(4, 8, 65), pc(3, 5, 68), pc(3, 3, 60)), ["Heavy", "Volume", "Moderate", "Light"], "The four names");
+    eq(squatDays(pc(3, 3, 80), pc(3, 3, 75), pc(3, 3, 74.9), pc(3, 3, 65.1), pc(3, 3, 65)), ["Heavy", "Heavy", "Moderate", "Moderate", "Light"], "5 points and 15 points below the heaviest day");
+    eq(squatDays(pc(3, 5, 70), pc(3, 5, 69)), ["Heavy", "Moderate"], "Heavy starts at 70%");
+    eq(squatDays(pc(5, 5, 60), pc(3, 5, 65), pc(3, 5, 59)), ["Volume", "Moderate", "Light"], "No heavy day");
+    eq(squatDays(pc(3, 5, 80, { rpe: 6 }), pc(3, 5, 72, { rpe: 6.5 })), ["Light", "Heavy"], "RPE 6 is Light, and is not the heaviest day");
+    eq(squatDays(pc(3, 3, 80), G({ sets: 3, reps: 8, loadType: "rpe", load: 9 }), G({ sets: 1, reps: 3, loadType: "rir", load: 1 })), ["Heavy", "Volume", "Moderate"], "Without a % never Heavy");
+    eq(squatDays(pc(5, 4, 80), pc(5, 4, 65), pc(5, 5, 65)), ["Heavy", "Light", "Volume"], "Volume needs 5 reps per set and more reps than the heaviest day");
+    const p = liftPlan([["Squats", [pc(1, 5, 95, { setType: "warmup" }), pc(2, 5, 65)]]], [], [["Squats", [pc(1, 1, 85, { setType: "top" }), pc(3, 3, 75)]]]);
+    p.phases[0].workouts[2].exercises[0].weeks[1].groups[0].load = 89;
+    eq([dayTypes(p, "Squat"), W().liftDays(p, "Squat", { phase: 0, snap: null })[2].top], [["Light", null, "Heavy"], 87], "A warm-up does not count (its reps would make it Volume), the top set is the average of the weeks");
+  });
+  tc("ANA-10", "Main lifts by workout: variations", async () => {
+    const p = liftPlan([["Front Squats", [pc(3, 5, 90)]], ["Close-Grip Bench", [pc(3, 8, 70)]], ["Romanian Deadlifts", [pc(3, 8, 70)]]], [["Squats", [pc(3, 5, 75)]], ["Front Squats", [pc(3, 5, 95)]], ["Bench", [pc(3, 5, 75)]], ["Sumo Deadlift", [pc(3, 5, 75)]]]);
+    for (const lift of ["Squat", "Bench", "Deadlift"]) eq(dayTypes(p, lift), ["Variation", "Heavy"], lift);
+    eq(W().liftDays(p, "Squat", { phase: 0, snap: null })[1].top, 75, "On a day with both, only the main exercise counts");
+    const main = ["Squats", "back squat", "Low-bar Squat", "Bench Press", "Paused Bench", "Deadlift", "Conv. Deadlift", "Sumo Deadlift "];
+    const other = ["High-bar Squats", "Front Squat", "Paused Squat", "Incline Bench", "Paused Deadlift", "Deficit Deadlift", "Romanian Deadlift"];
+    eq([main.filter(n => !W().isMainExercise(n)), other.filter(W().isMainExercise)], [[], []], "Other names");
+    await openBuilder(seed([template(twoDays())], { [MUSCLE_KEY]: { "box squat": { name: "Box Squat", lift: "Squat", load: "", m: { glutes: 100 } } } }));
+    eq(dayTypes(liftPlan([["Box Squat", [pc(3, 5, 80)]]]), "Squat"), ["Variation"], "An exercise that the user added to a lift");
+  });
+  const weekCells = (n = 0) => $$("tbody tr", $$("#compare .day-table")[n]).map(tr => $$("td", tr).slice(1).map(td => $(".day-cell", td) ? [...$(".day-cell", td).children].map(textOf).join(" / ") : textOf(td)));
+  tc("ANA-11", "Main lifts by workout: the table", async () => {
+    const p = liftPlan([["Squats", [pc(1, 1, 85, { setType: "top" }), pc(3, 5, 72.5)]]], [["Bench", [pc(3, 8, 70)]], ["Close-Grip Bench", [G({ sets: 3, reps: 8, loadType: "rpe", load: 8 })]]]);
+    const [w1, w2] = p.phases[0].workouts[0].exercises[0].weeks;
+    w1.groups[0].off = true;
+    Object.assign(w2.groups[1], { sets: 2, load: 77.5 });
+    p.phases[0].workouts[1].exercises[1].weeks[0].included = false;
+    await openBuilder(seed([template(twoDays()), T.ENTRY("m1", "template", p)]));
+    await analyse("Two Days");
+    eq($$("#compare .day-phase > div").map(textOf), ["Build 2 weeks", "Peak 1 week"], "All phases: a table for each");
+    eq([weekCells(0)[0], weekCells(1)[0]], [["Moderate / 100 kg", "–", "–"], ["Moderate / 180 kg"]], "kg when there is no %");
+    expect(textOf($("#compare .lift-week")).includes("Some days have no %1RM"), "The page says that a % is missing");
+    await choose("Phase", "0");
+    await click(button("Workout 2", $("#compare")), "Workout 2");
+    eq([$$("#compare .day-table").length, textOf($("#compare .day-table .cur")), weekCells()[2]], [1, "Workout 2", ["–", "–", "Moderate / RPE 8"]], "One phase; the whole week stays, workout 2 is marked");
+    const before = JSON.stringify([...store]);
+    await choose("Program", "lib_m1");
+    eq(weekCells().slice(0, 2), [
+      ["Heavy / 72.5% → 85%", "–"],
+      ["–", "Heavy / 70%"]
+    ], "The heaviest set, from the first to the last week; the main exercise counts, no exercise names");
+    eq($$("#compare .day-table tbody td[title]").map(td => td.title), ["Week 1: Squats 3×5 · 72.5%\nWeek 2: Squats 1×1 · 85%, Squats 2×5 · 77.5%", "Week 1: Bench 3×8 · 70%\nWeek 2: Bench 3×8 · 70%, Close-Grip Bench 3×8 · RPE 8"], "The sets are in the tooltip");
+    eq(JSON.stringify([...store]), before, "Nothing is saved");
   });
   // =====================================================================
   // REV: review what was done
@@ -1856,6 +1907,16 @@
     expect(main("Squat")[0].startsWith("2,050 kg"), `Done (${main("Squat")[0]})`);
     expect(textOf($$("#compare .cmp-head")[1]).includes("3 of 4 workouts done"), "How much of it is done");
     eq(main("Deadlift")[0], "Not done", "A lift that was not done");
+  });
+  tc("ANA-12", "Main lifts by workout: what was done", async () => {
+    const at = (o) => W().liftDays(planOf(), "Squat", { phase: 0, snap: null, ...o })[0];
+    eq([at({}).top, at({ done: true }).top], [50, 72.5], "Squat: 100 kg planned; 140 and 150 kg done, of 200");
+    eq(W().liftDays(planOf(), "Bench", { phase: 0, snap: null, done: true }).map(d => d && d.type), [null, "Variation"], "A swapped exercise counts as what was done");
+    await select("Review Plan");
+    await menu("More actions for Review Plan", "Analysis");
+    eq(textOf($("#compare .day-table .day-chip")), "Light", "Planned");
+    await click(button("Done", $("#compare")), "Done");
+    eq(textOf($("#compare .day-table .day-chip")), "Heavy", "Done");
   });
   tc("REV-05", "Program history of an athlete", async () => {
     await select("Test Athlete");

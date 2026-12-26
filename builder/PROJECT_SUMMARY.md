@@ -16,6 +16,8 @@ Spec: `private docs/Program Builder/specs/Feature Spec 2.1 Program Builder Phase
 **Send to phone (18 November 2026):** a QR code carries the GymLog import file to the phone inside a link to `phone.html`. See "Send to phone" at the end of this file.
 
 ## Current status (15 November 2026): read this first
+**Main lifts by workout (b14 and b15, published 26 December 2026 in b15, snapshot `2026-12-26 v90 b15`).** The Analysis page names each lift day Heavy, Volume, Moderate, Light or Variation. See "Main lifts by workout (b14, b15)" at the end of this file.
+
 **A kg next to an RPE or RIR load, and a hint on export (b13, published 26 December 2026, snapshot `2026-12-26 v89 b13`; awaiting the user's test).** See "Kg for RPE and RIR loads (b13)" at the end of this file.
 
 **Compare and Analysis pages (b9 to b12, published 25 December 2026 in b12, snapshot `2026-12-25 v88 b12`).** Volume, intensity and muscles for 2 to 4 programs, or for one program and its workouts; an editable muscle table; planned or done, and a program history per athlete. See "Compare page (b9)", "Muscles (b10)" and "Analysis, muscle table and review (b11, b12)" at the end of this file.
@@ -472,3 +474,10 @@ Asked by the user: templates hold no kg, so the kg of an accessory must be fille
 - **A typed kg is never lost** when the RPE or RIR changes (before b13 any changed load cleared the kg; for % loads it still does). A week added to the phase gets the kg of the week before.
 - **Hint on export** (`missingWeightHint`, `missingWeightList`, `weekRangeText`): Export for GymLog starts with the exercises that have no kg load and their program weeks. It does not stop the export. 0 kg counts as a weight. A % load without a max still stops the export, as before.
 - Self-test: 152 / 152 passed (new: ATH-09, EXP-06). Checked by screenshot with Block 3 made for a test athlete.
+
+## Main lifts by workout (b14 and b15, published 26 December 2026 in b15, snapshot `2026-12-26 v90 b15`)
+Spec: `private docs/Program Builder/specs/Feature Spec 2.1 Program Builder Lift Week.md`. Mock-up: `private docs/Program Builder/mockups/Program Builder Lift Week - Options.html`, option A. No data model change: the names are calculated, never saved, and cannot be changed by hand (user's decision).
+- **Page** (`liftWeekSection`, in `renderAnalysis`): below "Main lifts", one table for each phase, a row for each lift and a column for each workout. A cell (`liftDayCell`) has only the name of the day and its heaviest set, from the first to the last week (`topLoad`). The exercises and sets are in the tooltip. b14 had them in the cell, with a switch `Show each week`; the user wants a quick look, so b15 removed both. A chosen workout is only marked: the week stays complete. Works for Planned and Done.
+- **Names** (`liftDays`, no drawing): Variation when the day has no main exercise (`isMainExercise`: Squats, Bench, Conv. and Sumo Deadlift, and their other names except paused and deficit ones). Otherwise only the main exercises count, with the average of the phase. First rule that is true: average RPE 6 or lower = Light; top set 70% or more and at most 5 points below the heaviest day = Heavy; 5 or more reps per set and more reps than the heaviest day (or 20, with no heavy day) = Volume; 15 points or more below the heaviest day, or below 60% = Light; else Moderate. A day without a %1RM is never Heavy, and the page says so.
+- The name of the exercise decides, not its note: "Squats" with the note "2 s pause" is not a variation. The user keeps it that way for now, and wants the paused squat as its own exercise later (roadmap, section 6).
+- Self-test: 156 / 156 passed (new: ANA-09 to ANA-12; changed: ANA-08, the order of the page). Checked by screenshot with the real Blocks 2 and 3.

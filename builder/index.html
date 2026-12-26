@@ -477,6 +477,25 @@
   .heat i { position: absolute; right: 0; top: 0; bottom: 0; background: var(--control); border-radius: 2px; }
   .heat em { position: relative; font-style: normal; }
   #compare-body > .mus-for { margin-top: var(--s5); }
+  /* Main lifts by workout: the name of each day. The text always says it too, not only the colour. */
+  .day-phase { margin-top: var(--s4); }
+  .day-table { table-layout: fixed; }
+  .day-cell { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+  .day-table th:first-child { width: 96px; }
+  .ana-table.day-table th { white-space: normal; vertical-align: top; }
+  .ana-table.day-table td { padding: var(--s2); }
+  .day-w { color: var(--text); }
+  .day-desc { font-weight: 400; }
+  .day-chip { display: inline-block; min-width: 76px; padding: 1px var(--s2); border: 1px solid transparent; border-radius: var(--r1); color: var(--bg); font-size: var(--f-xs); font-weight: 600; text-align: center; }
+  .day-chip.heavy { background: var(--accent); }
+  .day-chip.volume { background: var(--info); }
+  .day-chip.moderate { background: var(--m2); }
+  .day-chip.light { background: var(--m0); color: var(--text); }
+  .day-chip.variation { border-color: var(--control); color: var(--text); }
+  .day-rules { margin-top: var(--s3); }
+  .day-rules summary { width: max-content; color: var(--text-dim); font-size: var(--f-sm); cursor: pointer; }
+  .day-rules > div > div { display: flex; align-items: baseline; gap: var(--s3); margin-top: var(--s2); }
+  .day-rules .day-chip { flex: none; }
   .hist td { white-space: nowrap; }
   .hist td:nth-child(-n+2), .hist .cmp-info { white-space: normal; }
   /* Muscle table dialog */
@@ -571,7 +590,7 @@
    Pure functions: no drawing code here, so they are easy to test and reuse.
    ========================================================================== */
 
-var BUILDER_VERSION = 'b13';                // the builder's revision: +1 with every change to builder/ (shown at the bottom)
+var BUILDER_VERSION = 'b15';                // the builder's revision: +1 with every change to builder/ (shown at the bottom)
 var DRAFT_KEY = 'builder_draft_v1';        // Phase 1 draft: read once to move it into the library, never written or deleted
 var PROGRAMS_KEY = 'builder_programs_v2';   // the library: array of { id, name, modified, program }
 var OLD_PROGRAMS_KEY = 'builder_programs_v1'; // the library before phases (b3 and older): read once to convert it, then left alone as a safety copy
@@ -1495,6 +1514,66 @@ function countedGroup(g, name, snap) {
   var rir = g.loadType === 'rir' ? g.load : g.rir;
   if (rpe === null && rir !== null) rpe = 10 - rir;
   return { name: name, sets: g.sets, reps: g.reps, kg: kg, zero: zero, pct: pct, rpe: rpe };
+}
+
+/* ---- The kind of day of a main lift: Heavy, Volume, Moderate, Light or Variation (Feature Spec 2.1 Lift Week) ---- */
+
+// The main exercises of the three lifts. Every other exercise of a lift is a variation, also these
+// other names of a main exercise.
+var MAIN_EXERCISES = ['squats', 'bench', 'conv. deadlift', 'sumo deadlift'];
+var VARIATION_NAMES = ['paused squat', 'paused squats', 'paused deadlift', 'deficit deadlift'];
+
+function isMainExercise(name) {
+  var key = name.trim().toLowerCase();
+  if (VARIATION_NAMES.indexOf(key) >= 0) return false;
+  if (Object.prototype.hasOwnProperty.call(EXERCISE_ALIASES, key)) key = EXERCISE_ALIASES[key];
+  return MAIN_EXERCISES.indexOf(key) >= 0;
+}
+
+// The days of one lift in one phase: for each workout null (no such lift), or { type, weeks: [{ week
+// (program week number), rows }], top, reps, repsPerSet, rpe }. The numbers are averages of the weeks
+// that have a main exercise, and null when not known. `options` as in countedWeeks, with a phase.
+function liftDays(prog, lift, options) {
+  var weeks = countedWeeks(prog, Object.assign({}, options, { workout: null })).weeks;
+  var days = prog.phases[options.phase].workouts.map(function (workout, wi) {
+    var day = { type: 'Variation', weeks: [], top: null, reps: null, repsPerSet: null, rpe: null };
+    var main = [], tops = [], mainWeeks = 0;
+    weeks.forEach(function (w) {
+      var rows = w.workouts[wi].filter(function (r) { return liftOf(r.name) === lift; });
+      if (rows.length === 0) return;
+      day.weeks.push({ week: w.week, rows: rows });
+      var mine = rows.filter(function (r) { return isMainExercise(r.name); });
+      if (mine.length === 0) return;
+      mainWeeks++;
+      main = main.concat(mine);
+      var pcts = mine.filter(function (r) { return r.pct !== null; }).map(function (r) { return r.pct; });
+      if (pcts.length > 0) tops.push(Math.max.apply(null, pcts));
+    });
+    if (day.weeks.length === 0) return null;
+    if (main.length > 0) {
+      var sum = sumSets(main);
+      day.type = null;   // named below, when the heaviest day is known
+      day.top = tops.length === 0 ? null : cleanNum(tops.reduce(function (a, b) { return a + b; }, 0) / tops.length);
+      day.reps = sum.reps / mainWeeks;
+      day.repsPerSet = sum.reps / sum.sets;
+      day.rpe = sum.rpe;
+    }
+    return day;
+  });
+  function easy(d) { return d.rpe !== null && d.rpe <= 6; }
+  var best = null;
+  days.forEach(function (d) {
+    if (d && d.type === null && !easy(d) && d.top !== null && d.top >= 70 && (!best || d.top > best.top)) best = d;
+  });
+  days.forEach(function (d) {
+    if (!d || d.type !== null) return;
+    if (easy(d)) d.type = 'Light';
+    else if (best && d.top !== null && d.top >= 70 && cleanNum(best.top - d.top) <= 5) d.type = 'Heavy';
+    else if (d.repsPerSet >= 5 && (best ? d.reps > best.reps : d.reps >= 20)) d.type = 'Volume';
+    else if (d.top !== null && (d.top < 60 || (best && cleanNum(best.top - d.top) >= 15))) d.type = 'Light';
+    else d.type = 'Moderate';
+  });
+  return days;
 }
 
 // The kg that one rep of an exercise counts for the muscles, or null when it is not known.
@@ -6227,14 +6306,14 @@ window.addEventListener('resize', function () { if (libraryOpen && measurePage()
    ========================================================================== */
 
 // null, or { id, phase (index or null), workout (index or null for the whole week), done, unit, more,
-// athlete, muscle, fromEditor (where the back button goes) }
+// athlete, muscle, rulesOpen (main lifts by workout), fromEditor (where the back button goes) }
 var analysis = null;
 
 function openAnalysis(id, options) {
   var old = analysis || compare;
   analysis = {
     id: id, phase: null, workout: null, done: !!(options && options.done), unit: old ? old.unit : null, more: !!old && old.more,
-    athlete: old ? old.athlete : null, muscle: old ? old.muscle : 'lowerback', fromEditor: !!(options && options.fromEditor)
+    athlete: old ? old.athlete : null, muscle: old ? old.muscle : 'lowerback', rulesOpen: false, fromEditor: !!(options && options.fromEditor)
   };
   compare = null;
   libraryOpen = true;
@@ -6329,6 +6408,80 @@ function musclesByWorkout(days, whole, unit) {
   return el('div', { className: 'ana-wrap' }, [el('table', { className: 'ana-table ana-days' }, [el('thead', null, [el('tr', null, head)]), body])]);
 }
 
+/* ---- Main lifts by workout: a table for each phase ---- */
+
+var DAY_RULES = [
+  ['Heavy', 'The top set is 70% or more, and it is the highest of the week or at most 5 points below it.'],
+  ['Volume', '5 or more reps per set, and more reps than the heaviest day. With no heavy day: 20 reps or more.'],
+  ['Moderate', 'Not one of the other names.'],
+  ['Light', 'The average RPE is 6 or lower. Or the top set is 15 points or more below the heaviest day, or below 60%.'],
+  ['Variation', 'Only variations of the lift, for example Front Squats, Close-Grip Bench or Romanian Deadlifts.']
+];
+function dayChip(type) { return el('span', { className: 'day-chip ' + type.toLowerCase(), text: type }); }
+
+function rowLoad(r) {
+  if (r.pct !== null) return oneDecimal(r.pct) + '%';
+  if (r.kg !== null) return oneDecimal(r.kg) + ' kg';
+  return r.rpe !== null ? 'RPE ' + oneDecimal(r.rpe) : 'no load';
+}
+function rowSets(r) { return r.sets + '×' + r.reps; }
+
+// The heaviest set of a day in one week, as text. Only the main exercises count, when there are any.
+function topLoad(day, week) {
+  var main = week.rows.filter(function (r) { return isMainExercise(r.name); });
+  var rows = day.type === 'Variation' ? week.rows : main;
+  if (rows.length === 0) return null;
+  function value(r) { return r.pct !== null ? 100000 + r.pct : r.kg !== null ? 100 + r.kg : r.rpe || 0; }   // first by %, then by kg, then by RPE
+  return rowLoad(rows.reduce(function (a, b) { return value(b) > value(a) ? b : a; }));
+}
+
+// The name of the day and its heaviest set, from the first to the last week. The exercises and the
+// sets are only in the tooltip: the table is for a quick look (user, 26 December 2026).
+function liftDayCell(day) {
+  if (!day) return el('td', { className: 'dim', text: '–' });
+  var loads = day.weeks.map(function (w) { return topLoad(day, w); }).filter(function (x) { return x !== null; });
+  var first = loads[0], last = loads[loads.length - 1];
+  var details = day.weeks.map(function (w) {
+    return 'Week ' + w.week + ': ' + w.rows.map(function (r) { return r.name.trim() + ' ' + rowSets(r) + ' · ' + rowLoad(r); }).join(', ');
+  }).join('\n');
+  return el('td', { title: details }, [el('div', { className: 'day-cell' }, [dayChip(day.type), el('span', { className: 'dim', text: first === last ? first : first + ' → ' + last })])]);
+}
+
+// `phaseNo`: the chosen phase, or null for all. `options` as in countedWeeks.
+function liftWeekSection(p, phaseNo, options) {
+  var parts = [
+    el('b', { className: 'cmp-title ana-title', text: 'Main lifts by workout' }),
+    el('span', { className: 'cmp-info', text: 'The kind of day of each lift' + (options.done ? ', from the finished workouts,' : '') + ' and its heaviest set, from the first to the last week of the phase. Point at a day to see its sets.' })
+  ];
+  var noPct = false;
+  p.phases.forEach(function (ph, i) {
+    if (phaseNo !== null && i !== phaseNo) return;
+    var head = [el('th')];
+    ph.workouts.forEach(function (w, wi) {
+      head.push(el('th', null, [el('div', { className: analysis.workout === wi ? 'cur' : 'day-w', text: 'Workout ' + (wi + 1) }), el('div', { className: 'day-desc', text: w.description })]));
+    });
+    var body = el('tbody');
+    MAIN_LIFTS.forEach(function (lift) {
+      var days = liftDays(p, lift, Object.assign({}, options, { phase: i }));
+      if (days.some(function (d) { return d && d.type !== 'Variation' && d.top === null; })) noPct = true;
+      body.appendChild(el('tr', null, [el('td', { className: 'lift', text: lift })].concat(days.map(liftDayCell))));
+    });
+    parts.push(el('div', { className: 'ana-wrap day-phase' }, [
+      p.phases.length > 1 ? el('div', null, [el('b', { text: ph.name }), el('span', { className: 'dim', text: ' ' + plural(ph.weeks, 'week') })]) : null,
+      el('table', { className: 'ana-table day-table', style: 'min-width:' + (96 + 176 * ph.workouts.length) + 'px' }, [el('thead', null, [el('tr', null, head)]), body])
+    ].filter(Boolean)));
+  });
+  if (noPct) parts.push(el('p', { className: 'ana-note', text: 'Some days have no %1RM, so they cannot be Heavy. A max for the exercise, or an athlete for a template, gives them a %.' }));
+  var rules = el('details', { className: 'day-rules' }, [
+    el('summary', { text: 'How a day gets its name' }),
+    el('div', null, DAY_RULES.map(function (r) { return el('div', null, [dayChip(r[0]), el('span', { text: r[1] })]); }))
+  ]);
+  rules.open = analysis.rulesOpen;
+  rules.addEventListener('toggle', function () { if (analysis) analysis.rulesOpen = rules.open; });
+  parts.push(rules);
+  return el('div', { className: 'lift-week' }, parts);
+}
+
 function renderAnalysis() {
   var kept = startMeasurePage();
   var box = kept.box;
@@ -6360,7 +6513,8 @@ function renderAnalysis() {
   body.appendChild(analysisPicker(entry, workoutCount));
   if (!analysis.unit && few) body.appendChild(el('p', { className: 'ana-note', text: 'The page shows sets, because most main lift sets have no kg.' }));
 
-  // First the main lifts, as on the Compare page, but next to each other. Then the muscles (order chosen by the user).
+  // First the main lifts, as on the Compare page, but next to each other. Then the kind of day of each lift,
+  // and then the muscles (order chosen by the user).
   body.appendChild(el('b', { className: 'cmp-title ana-title', text: 'Main lifts' }));
   var row = el('div', { className: 'ana-lifts' }, MAIN_LIFTS.map(function (lift) { return el('div', null, [el('b', { text: lift })]); }));
   body.appendChild(row);
@@ -6373,6 +6527,8 @@ function renderAnalysis() {
       cell.appendChild(el('div', { className: 'ana-more' }, [el('span', { className: 'dim', text: x[0] }), el('span', { text: oneDecimal(x[1](m)) })]));
     });
   });
+
+  body.appendChild(liftWeekSection(p, phaseNo, options(null)));
 
   body.appendChild(el('b', { className: 'cmp-title ana-title', text: 'Muscles by workout' }));
   body.appendChild(el('span', { className: 'cmp-info', text: 'On which days a muscle works, and how much per week. The bars in a row compare the workouts. Click a muscle to see its exercises. The splits are estimates.' }));
