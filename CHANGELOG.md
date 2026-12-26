@@ -15,6 +15,42 @@ them to the new folder names.
 **Before changing a feature, read its section(s) here.** The feature index in
 `PROJECT_SUMMARY.md` says which section to look for.
 
+## Quiet list on Today (Roadmap 2.6, v90, 26 December 2026)
+`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v90`. Why: the user found the
+normal mode of Today too busy; it had 10 text sizes and 22 controls. Spec
+`private docs/GymLog/specs/Feature Spec 2.6 Quiet List.md`; approved mock-up
+`Normal Mode Rethink - Round 3.html` (option A1 with superset marker S1).
+**Built and tested in the browser (self-test 78 / 78 passed); published 26 December 2026, snapshot `2026-12-26 v90 b13`; the iPhone self-test and one real workout are in ROADMAP "Open user tests".**
+
+- **List** (`renderTodayExercises`, `quietRowHTML`): the whole workout in its own
+  order, one row for each exercise, two text sizes (`--q-1` 17, `--q-2` 14).
+  Finished rows are grey with a check mark. Replaces the large active exercise,
+  "Up next", "n done", the set squares and "Tap to edit" of v88.
+- **Active exercise:** highlighted only after the start, as a lighter band
+  (`.q-now`): the line of the next set in white, the target RPE, 2 lines of the
+  note, "2 of 4 sets started" and "Log RPE" (then "RPE 9, target 8"). It scrolls
+  into view when it changes (`showActiveBand`, `bandSeenId`).
+- **Superset:** one row (`data-id` first, `data-with` second exercise) with the
+  word and a line at the left. It cannot be chosen for a new superset any more
+  (before, that left the third exercise with half a superset).
+- **Panel** (`#exPanel`, `renderExercisePanel`): a tap on a row opens the fields in
+  a bottom sheet. `openExerciseId` says which one. Its cards are
+  `.exercise.open` like the rows of the Queue view, so `onExerciseClick` and
+  `onExerciseInput` serve both. The empty RPE field shows the target as its
+  placeholder. A superset with two rest times in old data shows the one that the
+  timer uses. Most ⋮ actions close the panel.
+- **Bar on Today:** the rest time (a tap opens Pause Rest and Undo Last Set) and
+  the green button. Undo Last Set is Back One Set. The other tabs keep the old
+  top line.
+- **Header:** title, and under it the description or "19:20 · 3 of 5 done".
+- **Workout ⋮:** new there: Add Exercise, Workout Comment, Finish Workout. The
+  Finish Workout question has a comment field.
+- **Not changed:** saved data, focus mode, the Queue view, editing a Past Workout.
+- **Tested:** self-test 78 / 78 (new: QLT-01 to QLT-08; changed with the screen:
+  SAF-04, NRM, PLN, COR, TOD, LFT, REL-01). Screens looked at with the real
+  Block 3 Wk9 D1 at 390 and 360 px, also the Queue view, a Past Workout with
+  Edit, and the empty screen.
+
 ## Same lift as one exercise (Roadmap 2.5, v89, 25 December 2026)
 `CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v89`. Why: an import file has
 a top set and its back-off sets as two entries, and GymLog showed two

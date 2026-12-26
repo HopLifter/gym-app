@@ -131,6 +131,7 @@
   const barBtn = () => $("#setDoneBtn");
   const barText = () => barBtn().textContent.trim();
   async function tapBar(expectedText) {
+    await closePanel(); // it covers the bar
     if (expectedText) eq(barText(), expectedText, "Set bar button");
     await tap(barBtn(), "set bar button");
   }
@@ -255,21 +256,38 @@
   }
 
   // ---------- App controls ----------
-  const exRow = (exId) => $(`#workout .exercise[data-id="${exId}"]`);
+  // Today (v90): a row of the list, and the panel that a tap on it opens.
+  // A superset is one row: data-id is its first exercise, data-with its second.
+  const exRow = (exId) => $(`#workout .exercise[data-id="${exId}"], #workout .exercise[data-with="${exId}"]`);
+  const openCard = (exId) => $(`#exPanel .exercise.open[data-id="${exId}"]`) || $(`#workout .exercise.open[data-id="${exId}"]`);
+  const panelOpen = () => visible($("#exPanelOverlay"));
+  async function closePanel() {
+    if (panelOpen()) await tap($('#exPanel [data-panel="done"]'), "Done");
+    eq(panelOpen(), false, "The panel after Done");
+  }
   async function openRow(exId) {
-    if ($(`#workout .exercise.open[data-id="${exId}"]`)) return;
-    const fold = $('#workout [data-action="toggle-done"]'); // finished exercises are folded away (v88)
-    if (!exRow(exId) && fold) await tap(fold, "the done exercises");
+    if (openCard(exId)) return;
+    await closePanel();
     const row = await waitFor(() => exRow(exId), "the exercise row");
     await tap(row.querySelector('[data-action="toggle-open"]'), "the exercise row");
-    await waitFor(() => $(`#workout .exercise.open[data-id="${exId}"]`), "the row to open");
+    await waitFor(() => openCard(exId), "the exercise to open");
+  }
+  const panelField = (exId, field, line = 0) => openCard(exId).querySelector(line === null || field === "notes" ? `[data-field="${field}"]` : `.ex-grid[data-group="${line}"] input[data-field="${field}"]`);
+  async function headerMenu(label) {
+    await tap($("#headerMenuBtn"), "workout ⋮");
+    await pick(label);
+  }
+  const restShown = () => visible($("#restBtn"));
+  async function restMenu(label) {
+    await tap($("#restBtn"), "the rest time");
+    await pick(label);
   }
   const sheetOpen = () => visible($("#sheetOverlay"));
   const sheetLabels = () => $$("#sheet .sheet-opt").filter(visible).map(b => b.textContent.trim());
   // The ⋮ is on an open row, so the row is opened first.
   async function exMenu(exId) {
     await openRow(exId);
-    const row = $(`#workout .exercise.open[data-id="${exId}"]`);
+    const row = openCard(exId);
     await tap(row.querySelector('[data-action="menu"]'), "the exercise ⋮");
     await waitFor(sheetOpen, "the exercise menu");
   }
@@ -395,7 +413,7 @@
     const mark = $("#testMark");
     expect(mark && visible(mark.querySelector("span")), "The TEST label shows");
     expect(/255, 138, 0/.test(W().getComputedStyle(mark).boxShadow), "The orange frame shows");
-    const targets = ["#setDoneBtn", "#headerMenuBtn", "#bottomNavHistory", "#bottomNavToday", "#bottomNavQueue", "#bottomNavSettings", "#dayTitle", "#workout .ex-row"];
+    const targets = ["#setDoneBtn", "#headerMenuBtn", "#bottomNavHistory", "#bottomNavToday", "#bottomNavQueue", "#bottomNavSettings", "#dayTitle", "#workout .q-row"];
     const rects = () => targets.map(s => { const el = $(s); expect(el, `Not found: ${s}`); const r = el.getBoundingClientRect(); return [s, Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; });
     const withMark = rects();
     mark.style.display = "none";
@@ -488,7 +506,7 @@
       await tapBar(`Start Set ${n}`);
       if (n < 12) {
         eq(barText(), `Start Set ${n + 1}`, `Set bar button after set ${n}`);
-        expect(visible($("#setBarTime")), `The rest shows after set ${n}`);
+        expect(restShown(), `The rest shows after set ${n}`);
       }
       if (n === 3) await nrm04();
     }
@@ -502,7 +520,7 @@
     try {
       await sleep(3600);
       await waitFor(() => $("#setBar").classList.contains("over"), "the rest to run out");
-      expect(/^\+/.test($("#setBarTime").textContent.trim()), `Rest time shows "${$("#setBarTime").textContent.trim()}" (expected +0:0x)`);
+      expect(/^\+/.test($("#restTime").textContent.trim()), `Rest time shows "${$("#restTime").textContent.trim()}" (expected +0:0x)`);
       eq(barText(), "Start Set 4", "Set bar button after the rest ran out");
       eq(today().timer.status, "running", "Workout clock");
     } catch (e) { nrm04Error = e; }
@@ -514,20 +532,26 @@
     await tapBar("Next Exercise");
     const w0 = today(), bench = exByName(w0, "Test Bench");
     await openRow(bench.id);
-    const card = $(`#workout .exercise.open[data-id="${bench.id}"]`);
-    await type(card.querySelector('.ex-grid[data-group="0"] input[data-field="weight"]'), "82.5", "Test Bench weight");
+    await type(panelField(bench.id, "weight"), "82.5", "Test Bench weight");
+    await closePanel();
+    expect(/82\.5 kg/.test(exRow(bench.id).textContent), "The row shows the new weight after Done");
     const w = today(), b = exByName(w, "Test Bench");
     eq(b.weight, 82.5, "Saved weight");
     eq(w.plan.exercises.find(x => x.id === b.id).weight, 80, "Weight in the plan");
   });
   tc("NRM-06", "Set groups", async () => {
     const benchId = exByName(today(), "Test Bench").id;
-    const marks = () => $$(`#workout .exercise.open[data-id="${benchId}"] .ex-grid`).map(r => r.classList.contains("done") ? "done" : r.classList.contains("next") ? "next" : "");
-    eq(marks(), ["next", "", ""], "Line marks before set 1");
+    const marks = async () => {
+      await openRow(benchId);
+      const m = [...openCard(benchId).querySelectorAll(".ex-grid")].map(r => r.classList.contains("done") ? "done" : r.classList.contains("next") ? "next" : "");
+      await closePanel();
+      return [m, $("#workout .q-now .q-line.at").textContent];
+    };
+    eq(await marks(), [["next", "", ""], "3 × 5 · 82.5 kg"], "Lines of the panel, and the white line, before set 1");
     for (let n = 1; n <= 6; n++) {
       await tapBar(`Start Set ${n}`);
-      if (n === 3) eq(marks(), ["done", "next", ""], "Line marks after set 3");
-      if (n === 4) eq(marks(), ["done", "done", "next"], "Line marks after set 4");
+      if (n === 3) eq(await marks(), [["done", "next", ""], "1 × 3 · 85 kg"], "After set 3");
+      if (n === 4) eq(await marks(), [["done", "done", "next"], "2 × 8 · 70 kg"], "After set 4");
     }
     eq(today().progress.done[benchId], 6, "Test Bench sets done (3 + 1 + 2)");
     eq(barText(), "Next Exercise", "Set bar button");
@@ -557,15 +581,24 @@
     const plank = exByName(today(), "Test Plank");
     for (let n = 1; n <= 3; n++) await tapBar(n === 1 ? "Start Set 1" : `Start Set ${n}`);
     eq(barText(), "Finish Workout", "Set bar button after the last set of the workout");
-    const rowEl = await waitFor(() => $(`#workout .now .exercise:not(.open)[data-id="${plank.id}"]`), "Test Plank as the exercise of now");
-    eq(rowEl.querySelector(".tgt").textContent, "3 × –", "Target");
-    const note = rowEl.querySelector(".now-note");
-    expect(note && note.textContent === plank.notes.trim(), "The long note shows in full");
+    const rowEl = await waitFor(() => $(`#workout .q-now .exercise[data-id="${plank.id}"]`), "Test Plank as the active exercise");
+    eq(rowEl.querySelector(".q-line.at").textContent, "3 × –", "Target");
+    const note = rowEl.querySelector(".q-note"), lh = parseFloat(W().getComputedStyle(note).lineHeight);
+    expect(note.scrollHeight > note.clientHeight && Math.abs(note.clientHeight - 2 * lh) <= 2, `The row shows two lines of the long note (${note.clientHeight} px)`);
+    await openRow(plank.id);
+    const field = panelField(plank.id, "notes");
+    eq(field.value.trim(), plank.notes.trim(), "The panel has the full note");
+    expect(field.clientHeight >= field.scrollHeight - 2, "The note field shows all lines");
+    await closePanel();
   });
   tc("NRM-10", "Finish", async () => {
-    await type($("#workoutComment"), "Self-test comment", "the workout comment");
+    await headerMenu("Workout Comment");
+    await type($("#sheetComment"), "Self-test comm", "the workout comment");
+    await cancelSheet();
     await tapBar("Finish Workout");
     await waitFor(() => visible($("#confirmOverlay")), "the Finish Workout? dialog");
+    eq($("#finishComment").value, "Self-test comm", "The question has the comment");
+    await type($("#finishComment"), "Self-test comment", "the comment in the question");
     eq($("#confirmTitle").textContent, "Finish Workout?", "Dialog title");
     await tap($("#confirmDangerBtn"), "Finish Workout (dialog)");
     await waitFor(() => (data("history_v1") || []).length === 1, "the workout to be in History");
@@ -593,16 +626,17 @@
   // PLN: planned vs. actual (1.9) of a workout finished without a start
   // =====================================================================
   group("PLN", "A workout finished without Start", () => openApp(seedFromProgram()));
-  // Finish Workout at the end of the list; the clock was never started.
+  // Finish Workout in the workout ⋮; the clock was never started.
   async function finishWithoutStart() {
     const w = today(), n = data("history_v1").length;
     eq(["timer" in w, "progress" in w, barText()], [false, false, "Start Workout"], "Clock, set progress and set bar button before Finish");
-    await tap($("#finishBtn"), "Finish Workout (end of the list)");
+    await closePanel();
+    await headerMenu("Finish Workout");
     await confirmDialog("Finish Workout?", "Finish Workout");
     await waitFor(() => data("history_v1").length === n + 1, "the workout to be in History");
     return data("history_v1").find(h => h.id === w.id);
   }
-  const typeIn = (exId, line, field, value) => type($(`#workout .exercise.open[data-id="${exId}"] .ex-grid[data-group="${line}"] input[data-field="${field}"]`), value, `${field} of line ${line + 1}`);
+  const typeIn = (exId, line, field, value) => type(panelField(exId, field, line), value, `${field} of line ${line + 1}`);
   tc("PLN-01", "Values changed, then finished: the plan has the values from before", async () => {
     const before = today().exercises, bench = exByName(today(), "Test Bench").id, squat = exByName(today(), "Test Squat").id;
     eq("plan" in today(), false, "Plan before the first change");
@@ -665,6 +699,7 @@
     await exMenu(ids["Test Calf Raise"]);
     expect(!sheetLabels().includes("Back One Set"), "⋮ no longer offers Back One Set");
     await cancelSheet();
+    await closePanel();
   });
   tc("COR-02", "Undo after Back One Set", async () => {
     // The menu above replaced nothing: the message and its Undo still show.
@@ -748,8 +783,9 @@
   });
   tc("COR-09", "Reset Workout", async () => {
     await openRow(ids["Test Calf Raise"]);
-    await type($(`#workout .exercise.open[data-id="${ids["Test Calf Raise"]}"] .ex-grid[data-group="0"] input[data-field="weight"]`), "42.5", "Test Calf Raise weight");
+    await type(panelField(ids["Test Calf Raise"], "weight"), "42.5", "Test Calf Raise weight");
     eq(exByName(today(), "Test Calf Raise").weight, 42.5, "Changed weight");
+    await closePanel();
     await tap($("#headerMenuBtn"), "workout ⋮");
     await pick("Reset Workout");
     await confirmDialog("Reset workout?", "Reset Workout");
@@ -757,7 +793,7 @@
     eq(["timer" in w, "progress" in w, "plan" in w], [false, false, false], "Clock, set progress and plan after Reset Workout");
     eq(exByName(w, "Test Calf Raise").weight, 42.5, "The changed weight stays");
     eq(barText(), "Start Workout", "Set bar button");
-    expect(!visible($("#setBarTime")), "No rest shows");
+    expect(!restShown(), "No rest shows");
     await tapBar("Start Workout");
     await waitFor(() => visible($("#focusScreen")), "focus mode to open");
     const p = today().plan;
@@ -782,7 +818,19 @@
     return s;
   }
   const todayEx = (i) => today().exercises[i];
-  const rpeBtn = (sel = "#setRpeBtn") => [...$(sel).children].map(c => c.textContent);
+  const rpeBtn = (sel = "#focusRpeBtn") => [...$(sel).children].map(c => c.textContent);
+  // "Log RPE" under the active exercise (v90), and whether it is red.
+  const rpeText = () => $("#workout .q-rpe").textContent;
+  const rpeRed = () => $("#workout .q-rpe").classList.contains("over");
+  const tapRpe = () => tap($("#workout .q-rpe"), "Log RPE");
+  const headSub = () => $("#timerControls").textContent.replace(/\s+/g, " ").trim();
+  // The rows of the list: name(s), lines ("*" = white) and state.
+  const listRows = () => $$("#workout .exercise").map(r => [
+    [...r.querySelectorAll(".q-name")].map(e => e.textContent.trim()).join(" + "),
+    [...r.querySelectorAll(".q-line")].map(e => (e.classList.contains("at") ? "*" : "") + e.textContent),
+    r.querySelector(".q-state svg") ? "done" : (r.querySelector(".q-state") || { textContent: "" }).textContent
+  ]);
+  const progressNoBack = () => { const p = { ...today().progress }; delete p.back; return JSON.stringify(p); };
   async function pickRpe(value, exId) {
     await waitFor(sheetOpen, "the RPE picker");
     await tap($(`#sheet .rpe-pick[data-rpe="${value}"]${exId ? `[data-ex="${exId}"]` : ""}`), `RPE ${value || "Clear"}`);
@@ -793,12 +841,11 @@
   }
   group("TOD", "The Today screen, back-off rest and RPE", () => openApp(seedBackoff()));
   tc("TOD-01", "Before the start", async () => {
-    eq($("#workout .now .tgt").textContent, "1 × 2 · 100 kg@ RPE 9", "Target of the first exercise");
-    eq($$("#workout .exercise.open").length, 0, "Open rows");
-    eq($$("#workout .ex-row.compact .ex-val").map(e => e.textContent), ["1 × 5 · 70", "1 × 10 · 50", "1 × 12 · 12.5"], "Up next, one line each");
-    expect(/0 of 3 done/.test($("#workout .sec-head").textContent), "The count says 0 of 3 done");
-    eq([visible($("#setRpeBtn")), visible($("#setBarTop")), barText()], [false, false, "Start Workout"], "Bar: RPE button, top row, main button");
-    expect($("#commentBox").getBoundingClientRect().top > $("#workout").getBoundingClientRect().bottom - 1, "The comment box is after the exercises");
+    eq(listRows(), [
+      ["Test Squat", ["1 × 2 · 100 kg", "3 × 3 · 80 kg"], ""], ["Test Bench", ["1 × 5 · 70 kg"], ""],
+      ["Test Row + Test Curl", ["1 × 10 · 50 kg", "1 × 12 · 12.5 kg"], ""]
+    ], "The whole workout, in its own order");
+    eq([$$("#workout .q-now").length, panelOpen(), restShown(), barText()], [0, false, false, "Start Workout"], "Highlighted exercises, panel, rest, main button");
     // Solid accent colour: the main button only.
     const green = $$("body *").filter(visible).filter(el => !el.closest("#testMark") && W().getComputedStyle(el).backgroundColor === "rgb(198, 255, 61)").map(el => el.id || el.className);
     eq(green, ["setDoneBtn"], "Elements in solid green");
@@ -806,41 +853,42 @@
   tc("TOD-02", "Rest between a top set and its back-off sets", async () => {
     await tapBar("Start Workout");
     await leaveFocus();
-    eq(rpeBtn(), ["RPE", "Target 9"], "RPE button");
+    eq([rpeText(), headSub().replace(/^\S+/, "")], ["Log RPE", " · 0 of 3 done"], "RPE button; clock and lifts done in the header");
     await tapBar("Start Set 1");
     expect(today().progress.rest && today().progress.rest.duration === 3, "The rest of the top set runs");
-    expect(visible($("#setBarTime")), "The rest shows");
+    expect(restShown(), "The rest shows");
     eq(barText(), "Start Back-off Sets", "Set bar button");
-    const before = JSON.stringify(today().progress);
+    const before = progressNoBack();
     await tapBar("Start Back-off Sets");
     eq([today().progress.activeId, done(todayEx(1).id)], [todayEx(1).id, 1], "One tap: the back-off sets are active, set 1 started");
-    await tap($('#setBar [data-bar="undo"]'), "Undo");
-    eq(JSON.stringify(today().progress), before, "Set progress after Undo");
+    await restMenu("Undo Last Set");
+    eq(progressNoBack(), before, "Set progress after Undo Last Set");
     await tapBar("Start Back-off Sets");
     eq(barText(), "Start Set 3", "Set bar button (sets count over the whole lift)");
     eq([todayEx(0).rpe, "rpe" in today().progress], [9, false], "No RPE logged: the target counts");
   });
   tc("TOD-03", "Log an RPE over the target", async () => {
-    await tap($("#setRpeBtn"), "RPE");
+    await tapRpe();
     const on = () => $$("#sheet .rpe-pick.on").map(b => b.dataset.rpe);
     await waitFor(sheetOpen, "the RPE picker");
     eq([$$("#sheet .rpe-pick.target").map(b => b.dataset.rpe), on()], [["8"], []], "Picker: the target is marked, nothing is chosen");
+    expect(/3 × 3 · 80 kg/.test($("#sheet .sheet-sub").textContent), "The picker says which sets");
     await pickRpe("8.5");
-    eq([rpeBtn(), $("#setRpeBtn").classList.contains("over")], [["RPE 8.5", "80 kg · Target 8"], false], "Half a step over is not red");
-    await tap($("#setRpeBtn"), "RPE"); await pickRpe("9.5");
-    eq([rpeBtn(), $("#setRpeBtn").classList.contains("over")], [["RPE 9.5", "80 kg · Target 8"], true], "1.5 over is red");
+    eq([rpeText(), rpeRed()], ["RPE 8.5, target 8", false], "Half a step over is not red");
+    await tapRpe(); await pickRpe("9.5");
+    eq([rpeText(), rpeRed()], ["RPE 9.5, target 8", true], "1.5 over is red");
     eq([todayEx(1).rpe, today().plan.exercises[1].rpe], [9.5, 8], "Saved RPE and the plan");
-    eq($("#workout .now .tgt small").textContent, "@ RPE 8", "The target stays on the screen");
-    await tap($("#setRpeBtn"), "RPE"); await pickRpe("8");
-    eq(rpeBtn(), ["RPE 8", "80 kg · Target 8"], "Logged exactly on target");
-    await tap($("#setRpeBtn"), "RPE"); await pickRpe("");
-    eq([rpeBtn(), todayEx(1).rpe], [["RPE", "80 kg · Target 8"], 8], "After Clear");
-    await tap($("#setRpeBtn"), "RPE"); await pickRpe("9.5");
+    eq($("#workout .q-now .q-line.at").textContent, "3 × 3 · 80 kg · RPE 8", "The target stays on the screen");
+    await tapRpe(); await pickRpe("8");
+    eq(rpeText(), "RPE 8, target 8", "Logged exactly on target");
+    await tapRpe(); await pickRpe("");
+    eq([rpeText(), todayEx(1).rpe], ["Log RPE", 8], "After Clear");
+    await tapRpe(); await pickRpe("9.5");
     await tapBar("Start Set 3");
-    await tap($('#setBar [data-bar="undo"]'), "Undo");
-    eq([rpeBtn()[0], done(todayEx(1).id)], ["RPE 9.5", 1], "Undo of a set keeps the RPE");
+    await restMenu("Undo Last Set");
+    eq([rpeText(), done(todayEx(1).id)], ["RPE 9.5, target 8", 1], "Undo of a set keeps the RPE");
     await reloadApp();
-    eq(rpeBtn(), ["RPE 9.5", "80 kg · Target 8"], "After a reload");
+    eq(rpeText(), "RPE 9.5, target 8", "After a reload");
   });
   tc("TOD-04", "The same in focus mode", async () => {
     await tap($("#focusOpenBtn"), "the Focus button");
@@ -850,31 +898,30 @@
     await tap($("#focusCloseBtn"), "✕");
   });
   tc("TOD-05", "Edit the values", async () => {
-    await tap($("#workout .now .tgt-btn"), "the target");
-    const part = () => $(`#workout .now .exercise[data-id="${todayEx(1).id}"]`); // the back-off part
-    const field = () => part().querySelector('input[data-field="rpe"]');
-    expect(/Target 8/.test(part().querySelector(".ex-minor").textContent), "The RPE label has the target");
+    await openRow(todayEx(0).id);
+    const field = () => panelField(todayEx(1).id, "rpe"); // the back-off part
     eq(field().value, "9.5", "RPE field");
     await type(field(), "7,5", "RPE");
-    eq([todayEx(1).rpe, rpeBtn()[0]], [7.5, "RPE 7.5"], "A comma and a half step");
+    eq([todayEx(1).rpe, field().value], [7.5, "7,5"], "A comma and a half step");
     await type(field(), "7.3", "RPE");
     eq([todayEx(1).rpe, field().value], [7.5, "7.5"], "7.3 is refused");
     await type(field(), "", "RPE");
-    eq([todayEx(1).rpe, rpeBtn()], [8, ["RPE", "80 kg · Target 8"]], "An empty field goes back to the target");
+    eq(todayEx(1).rpe, 8, "An empty field goes back to the target");
+    await closePanel();
+    eq(rpeText(), "Log RPE", "Nothing logged any more");
+    await openRow(todayEx(0).id);
+    eq([field().value, field().placeholder], ["", "8"], "The empty field shows the target in grey");
     await type(field(), "9.5", "RPE");
-    await tapText("Done", $("#workout .now"));
-    expect(visible($("#workout .now .tgt")), "Done shows the target again");
+    await closePanel();
+    eq([rpeText(), rpeRed()], ["RPE 9.5, target 8", true], "After Done the list shows the RPE");
   });
   tc("TOD-06", "Finished exercises and the workout clock", async () => {
     await tapBar("Start Set 3");
     await tapBar("Start Set 4");
     eq([today().progress.rest, barText()], [null, "Next Exercise"], "No rest before a different exercise");
     await tapBar("Next Exercise");
-    const fold = () => $('#workout [data-action="toggle-done"]');
-    eq(fold().textContent.trim(), "1 done", "The finished exercises");
-    eq($$("#workout .exercise.finished").length, 0, "They are folded away");
-    await tap(fold(), "1 done");
-    eq($$("#workout .exercise.finished .ex-val span").map(e => e.textContent), ["1 × 2 · 100 @ 9", "3 × 3 · 80 @ 9.5"], "Unfolded, with the RPE");
+    eq(listRows().map(r => [r[0], r[2]]), [["Test Squat", "done"], ["Test Bench", ""], ["Test Row + Test Curl", ""]], "The order stays; the finished exercise has a check mark");
+    eq([$("#workout .q-now .q-name").textContent, headSub().replace(/^\S+/, "")], ["Test Bench", " · 1 of 3 done"], "Active exercise, header");
     await tap($("#headerMenuBtn"), "workout ⋮");
     await pick("Pause Workout Clock");
     eq([today().timer.status, /Paused/.test($("#timerClock").textContent)], ["paused", true], "Paused clock");
@@ -885,14 +932,12 @@
   tc("TOD-07", "RPE of a superset, and Finish", async () => {
     await tapBar("Start Set 1");
     await tapBar("Next Exercise");
-    eq(rpeBtn(), ["RPE", "Target 8 · –"], "RPE button of the pair");
-    await tap($("#setRpeBtn"), "RPE");
+    eq(rpeText(), "Log RPE", "RPE button of the pair");
+    await tapRpe();
     await pickRpe("7", todayEx(4).id);
     expect(sheetOpen(), "The picker stays open for the other exercise");
     await cancelSheet();
-    eq(rpeBtn(), ["RPE – · 7", "Target 8 · –"], "After RPE 7 for Test Curl");
-    const b = $("#setBar .set-bar-actions").getBoundingClientRect();
-    expect(b.right <= 402, `The bar fits (${Math.round(b.right)} px)`);
+    eq(rpeText(), "RPE – · 7, target 8 · –", "After RPE 7 for Test Curl");
     await tapBar("Start Set 1");
     await tapBar("Finish Workout");
     await confirmDialog("Finish Workout?", "Finish Workout");
@@ -907,7 +952,7 @@
     await tapBar("Start Workout");
     await leaveFocus();
     await tapBar("Start Set 1");
-    await tap($("#setRpeBtn"), "RPE"); await pickRpe("9.5");
+    await tapRpe(); await pickRpe("9.5");
     expect(today().progress.rest, "A rest runs between attempts");
     await tapBar("Start Next Set");
     await tapBar("Start Next Set");
@@ -929,27 +974,30 @@
     x.push({ id: id("ex"), name: "test squat ", sets: 1, reps: 10, weight: 40, rpe: 6, rest: 3, notes: "", supersetId: null });
     return s;
   }
-  const nowLines = () => $$("#workout .now .tgt, #workout .now .tgt-line").map(e => e.textContent.trim() + (e.classList.contains("tgt") ? " (large)" : e.classList.contains("done") ? " (done)" : ""));
+  const nowLines = () => listRows().find((r, i) => $$("#workout .exercise")[i].classList.contains("active"))[1];
+  const setsText = () => $("#workout .q-foot span").textContent;
   const sqOn = (sel) => [$$(`${sel} i.on`).length, $$(`${sel} i`).length];
   let liftBefore = null;
   group("LFT", "The same lift as one exercise", () => openApp(seedLift()));
   tc("LFT-01", "One exercise before the start", async () => {
     liftBefore = JSON.stringify(today().exercises);
-    eq($$("#workout .now .ex-name").map(e => e.textContent), ["Test Squat"], "The name shows once");
-    eq(nowLines(), ["1 × 2 · 100 kg@ RPE 9 (large)", "3 × 3 · 80 kg @ RPE 8"], "Lines");
-    eq(sqOn("#workout .now-sq"), [0, 4], "Squares for the whole lift");
-    eq($("#workout .now-note").textContent, "Top set; Belt", "Note");
-    expect(/0 of 4 done/.test($("#workout .sec-head").textContent), "Test Squat at the end of the list is not joined: 0 of 4 done");
+    eq(listRows().map(r => r.slice(0, 2)), [
+      ["Test Squat", ["1 × 2 · 100 kg", "3 × 3 · 80 kg"]], ["Test Bench", ["1 × 5 · 70 kg"]],
+      ["Test Row + Test Curl", ["1 × 10 · 50 kg", "1 × 12 · 12.5 kg"]], ["test squat", ["1 × 10 · 40 kg"]]
+    ], "The name shows once; Test Squat at the end of the list is not joined");
+    eq($$("#workout .q-note").length, 0, "No notes before the start");
   });
   tc("LFT-02", "The rest after the top set", async () => {
     await tapBar("Start Workout"); await leaveFocus();
     await tapBar("Start Set 1");
-    eq(nowLines(), ["1 × 2 · 100 kg @ 9 (done)", "3 × 3 · 80 kg@ RPE 8 (large)"], "The back-offs are large");
-    eq($("#workout .now-note").textContent, "Back-off", "Note without the part of the top set");
-    eq([rpeBtn(), sqOn("#workout .now-sq")], [["RPE", "100 kg · Target 9"], [1, 4]], "RPE button of the top set, squares");
-    await tap($("#setRpeBtn"), "RPE"); await pickRpe("9.5");
+    eq(nowLines(), ["1 × 2 · 100 kg · RPE 9", "*3 × 3 · 80 kg · RPE 8"], "The back-offs are the white line");
+    eq($("#workout .q-now .q-note").textContent, "Back-off", "Note without the part of the top set");
+    eq([rpeText(), setsText(), /0 of 4 done/.test(headSub())], ["Log RPE", "1 of 4 sets started", true], "RPE button, sets, header");
+    await tapRpe();
+    expect(/100 kg · Target RPE 9/.test($("#sheet .sheet-sub").textContent), "The RPE is for the top set");
+    await pickRpe("9.5");
     eq([todayEx(0).rpe, todayEx(1).rpe], [9.5, 8], "The RPE goes to the top set only");
-    eq(nowLines()[0], "1 × 2 · 100 kg @ 9.5 (done)", "Top set line");
+    eq(nowLines()[0], "1 × 2 · 100 kg · RPE 9.5", "Top set line");
   });
   tc("LFT-03", "Focus mode", async () => {
     await tap($("#focusOpenBtn"), "the Focus button");
@@ -964,32 +1012,33 @@
   tc("LFT-04", "Back One Set and Reset over the lift", async () => {
     await exMenu(todayEx(0).id); await pick("Back One Set");
     eq([today().progress.activeId, done(todayEx(0).id), done(todayEx(1).id)], [todayEx(0).id, 1, 0], "Back in the rest after the top set");
-    eq([barText(), rpeBtn()], ["Start Back-off Sets", ["RPE 9.5", "100 kg · Target 9"]], "Bar");
+    eq([barText(), rpeText()], ["Start Back-off Sets", "RPE 9.5, target 9"], "Bar and RPE");
     await tapBar("Start Back-off Sets");
     await exMenu(todayEx(0).id); await pick("Reset This Exercise");
     await confirmDialog("Reset Test Squat?", "Reset");
     eq([done(todayEx(0).id), done(todayEx(1).id), barText()], [0, 0, "Start Set 1"], "Both parts at 0");
     await tapBar("Start Set 1");
     await tapBar("Start Back-off Sets");
-    await tap($("#setRpeBtn"), "RPE"); await pickRpe("7.5");
+    await tapRpe(); await pickRpe("7.5");
   });
   tc("LFT-05", "The fields, and ✕ on a part", async () => {
-    await tap($("#workout .now .tgt-btn"), "the target");
-    const cards = () => $$("#workout .now .exercise.part");
+    await openRow(todayEx(0).id);
+    const cards = () => $$("#exPanel .exercise.part");
     const val = (c, f) => c.querySelector(`[data-field="${f}"]`).value;
     eq(cards().map(c => [val(c, "weight"), val(c, "rpe"), val(c, "notes")]), [["100", "9.5", "Top set; Belt"], ["80", "7.5", "Back-off; Belt"]], "Weight, RPE and full note of each part");
-    eq($$("#workout .now .edit-foot").length, 1, "One row with Add Set Group and Done");
+    eq([$$("#exPanel .ex-name").length, $$("#exPanel .hist-btn").length], [1, 1], "One name and one clock icon");
     const n = today().exercises.length;
     await tap(cards()[1].querySelector('[data-action="remove-part"]'), "✕ of the back-offs");
     eq(today().exercises.length, n - 1, "Entries after ✕");
     await tap($("#msgAction"), "Undo");
     eq([today().exercises.length, todayEx(1).weight, todayEx(1).rpe], [n, 80, 7.5], "After Undo");
-    if (!cards().length) await tap($("#workout .now .tgt-btn"), "the target");
-    await tapText("Add Set Group", $("#workout .now"));
+    expect(panelOpen(), "The panel stays open");
+    await tap($('#exPanel [data-action="menu"]'), "the exercise ⋮");
+    await pick("Add New Set Group");
     eq([(todayEx(1).extraGroups || []).length, today().exercises.length], [1, n], "A set group goes to the last part");
-    await tap($('#workout .now [data-action="remove-group"]'), "✕ of the set group");
-    await tapText("Done", $("#workout .now"));
-    eq(sqOn("#workout .now-sq"), [2, 4], "Squares");
+    await tap($('#exPanel [data-action="remove-group"]'), "✕ of the set group");
+    await closePanel();
+    eq(setsText(), "2 of 4 sets started", "Sets");
   });
   tc("LFT-06", "⋮ works on the whole lift", async () => {
     const names = () => today().exercises.map(x => x.name.trim() + " " + x.weight);
@@ -1006,7 +1055,7 @@
   tc("LFT-07", "History, and nothing changed in the data", async () => {
     await tapBar("Start Set 3");
     await tapBar("Start Set 4");
-    await tap($("#finishBtn"), "Finish Workout");
+    await headerMenu("Finish Workout");
     expect(/3 exercises are not complete/.test($("body").textContent), "The question counts 3 exercises that are not complete");
     await confirmDialog("Finish Workout?", "Finish Workout");
     const h = await waitFor(() => (data("history_v1") || [])[0], "the workout in History");
@@ -1031,13 +1080,141 @@
       { id: id("w"), label: "Old 2", date: "2026-11-09", exercises: [at(155)] }
     ];
     await openApp(s);
-    eq([$$("#workout .now .tgt-btn > span:not(.tgt-hint)").length, sqOn("#workout .now-sq")], [3, [0, 3]], "Three attempts in one exercise");
-    expect(/0 of 2 done/.test($("#workout .sec-head").textContent), "A superset with the same lift stays apart: 0 of 2 done");
-    await tap($("#workout .now .hist-btn"), "Last 3 Sessions");
-    eq($$("#workout .recent-panel-row").length, 2, "One entry for each session");
-    expect(/150[\s\S]*130/.test($$("#workout .recent-panel-row")[1].textContent), "The older session has both parts");
-    expect(/All Sessions · 2/.test($("#workout .recent-link").textContent), "All Sessions · 2");
+    eq(listRows().map(r => [r[0], r[1].length]), [["Test Squat", 3], ["Test Squat + Test Curl", 2]], "Three attempts in one exercise; a superset with the same lift stays apart");
+    await openRow(todayEx(0).id);
+    await tap($("#exPanel .hist-btn"), "the clock icon");
+    eq($$("#exPanel .recent-panel-row").length, 2, "One entry for each session");
+    expect(/150[\s\S]*130/.test($$("#exPanel .recent-panel-row")[1].textContent), "The older session has both parts");
+    expect(/All Sessions · 2/.test($("#exPanel .recent-link").textContent), "All Sessions · 2");
+    await closePanel();
   });
+
+  // =====================================================================
+  // QLT: the quiet list (2.6, v90)
+  // =====================================================================
+  // Six exercises before the pair, so the list is longer than the screen.
+  function seedQuiet() {
+    const s = seedBackoff();
+    const g = id("grp"), w = s.queue_v1[0];
+    const ex = (name, rest, supersetId = null, notes = "") => ({ id: id("ex"), name, sets: 2, reps: 5, weight: 40, rpe: 8, rest, notes, supersetId });
+    w.label = "Quiet Day"; w.description = "Heavy day";
+    w.exercises = ["Test Squat", "Test Bench", "Test Row", "Test Plank", "Test Calf Raise", "Test Dip"].map(n => ex(n, 60))
+      .concat([ex("Test Curl", 90, g, "Slow"), ex("Test Face Pull", 120, g)]); // an old backup can have two rest times
+    return s;
+  }
+  const inView = (el) => {
+    const r = el.getBoundingClientRect();
+    return r.top >= $("#workoutStickyHeader").getBoundingClientRect().bottom - 1 && r.bottom <= $("#setBar").getBoundingClientRect().top + 1;
+  };
+  const nowName = () => ($("#workout .q-now .q-name") || { textContent: null }).textContent;
+  group("QLT", "The quiet list on Today", () => openApp(seedQuiet()));
+  tc("QLT-01", "Before the start", async () => {
+    eq([$$("#workout .q-now").length, $$("#workout .q-rpe").length, visible($("#focusOpenBtn")), visible($("#timerControls"))], [0, 0, false, false], "Highlight, Log RPE, Focus button, clock line");
+    expect(visible($("#workoutDesc")) && $("#workoutDesc").textContent === "Heavy day", "The description is under the title");
+    eq([visible($("#commentBox")), visible($("#addBtn"))], [false, false], "Comment box and Add Exercise under the list");
+    const sizes = new Set($$("#workoutScreen *, #setBar *").filter(e => visible(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).concat($("#dayTitle")).map(e => W().getComputedStyle(e).fontSize));
+    eq([...sizes].sort(), ["14px", "17px"], "Text sizes");
+    expect(D().documentElement.scrollWidth <= 402, "No sideways scroll");
+  });
+  tc("QLT-02", "The active exercise, and a fixed order", async () => {
+    const order = listRows().map(r => r[0]);
+    await tapBar("Start Workout"); await leaveFocus();
+    eq([nowName(), $$("#workout .q-now").length, setsTextQ()], ["Test Squat", 1, "0 of 2 sets started"], "The first exercise is highlighted after the start");
+    const band = $("#workout .q-now").getBoundingClientRect();
+    eq([Math.round(band.left), Math.round(band.width)], [0, D().documentElement.clientWidth], "The band has the full width");
+    await exMenu(ids2("Test Dip")); await pick("Start This Exercise");
+    eq([nowName(), panelOpen(), listRows().map(r => r[0])], ["Test Dip", false, order], "Active exercise; the panel closes; the order stays");
+    await waitFor(() => inView($("#workout .q-now")), "the active exercise to scroll into view");
+    await tapBar("Start Set 2"); await tapBar("Next Exercise");
+    eq(nowName(), "Test Curl", "Next Exercise goes on in the list");
+    await waitFor(() => inView($("#workout .q-now")), "the superset to scroll into view");
+    eq(listRows()[5][2], "done", "Test Dip has a check mark in its place");
+  });
+  const ids2 = (name) => exByName(today(), name).id;
+  const setsTextQ = () => $("#workout .q-foot span").textContent;
+  tc("QLT-03", "A superset is one row with its marker", async () => {
+    const row = exRow(ids2("Test Face Pull"));
+    eq([row.dataset.id, row.querySelector(".q-tag").textContent, [...row.querySelectorAll(".q-name")].map(e => e.textContent)], [ids2("Test Curl"), "Superset", ["Test Curl", "Test Face Pull"]], "The word and both names in one row");
+    const line = W().getComputedStyle(row.querySelector(".q-ss"));
+    eq([line.borderLeftWidth, line.borderLeftColor], ["2px", "rgb(237, 238, 234)"], "The line at the left is white in the active row");
+    eq([...row.querySelectorAll(".q-line.at")].map(e => e.textContent), ["2 × 5 · 40 kg · RPE 8", "2 × 5 · 40 kg · RPE 8"], "Both targets are white");
+    eq(row.querySelector(".q-note").textContent, "Slow", "Note");
+  });
+  tc("QLT-04", "One rest time for a superset", async () => {
+    const a = ids2("Test Curl"), b = ids2("Test Face Pull");
+    const both = () => [panelField(a, "rest").value, panelField(b, "rest").value];
+    await openRow(b);
+    expect(/same rest time for both/.test($("#exPanel").textContent), "The panel says so");
+    eq(both(), ["2", "2"], "Old data with 1.5 and 2 min: both show the time that the timer uses");
+    await type(panelField(a, "rest"), "3", "rest of the first");
+    eq([both(), exByName(today(), "Test Curl").rest, exByName(today(), "Test Face Pull").rest], [["3", "3"], 180, 180], "The first one changed");
+    await type(panelField(b, "rest"), "1,5", "rest of the second");
+    eq([Number(both()[0].replace(",", ".")), exByName(today(), "Test Curl").rest, exByName(today(), "Test Face Pull").rest], [1.5, 90, 90], "The second one changed");
+    await closePanel();
+    await tapBar("Start Set 1");
+    eq(today().progress.rest.duration, 90, "The timer uses it");
+  });
+  tc("QLT-05", "The rest menu", async () => {
+    eq($("#restWhat").textContent, "Rest", "Label");
+    await restMenu("Pause Rest");
+    eq([$("#restWhat").textContent, today().progress.rest.pausedLeft > 0], ["Paused", true], "Paused");
+    await tap($("#restBtn"), "the rest time");
+    eq(sheetLabels(), ["Resume Rest", "Undo Last Set", "Cancel"], "Menu of a paused rest");
+    await pick("Resume Rest");
+    eq([$("#restWhat").textContent, today().progress.rest.endAt > Date.now()], ["Rest", true], "Running again");
+    await restMenu("Undo Last Set");
+    eq([done(ids2("Test Curl")), done(ids2("Test Face Pull")), restShown(), barText()], [0, 0, false, "Start Set 1"], "After Undo Last Set");
+    await waitMessage("No set started");
+    await tap($("#msgAction"), "Undo");
+    eq([done(ids2("Test Curl")), restShown()], [1, true], "Undo in the message puts the set back");
+  });
+  tc("QLT-06", "The panel: note, clock icon, close", async () => {
+    const sq = ids2("Test Squat");
+    await openRow(sq);
+    const note = () => panelField(sq, "notes");
+    eq([note().value, note().placeholder, /Last 3 Sessions/i.test($("#exPanel").textContent)], ["", "Add a note", false], "Empty note field; no \"Last 3 Sessions\" text");
+    await type(note(), "Belt <b>on</b>", "Note");
+    const icon = () => $("#exPanel .hist-btn");
+    await tap(icon(), "the clock icon");
+    eq([icon().getAttribute("aria-pressed"), visible($("#exPanel .recent-panel")), /Last 3 Sessions/i.test($("#exPanel .recent-panel").textContent)], ["true", true, false], "The sessions show without a heading");
+    await tap(icon(), "the clock icon");
+    eq([icon().getAttribute("aria-pressed"), $$("#exPanel .recent-panel").length, note().value], ["false", 0, "Belt <b>on</b>"], "They are hidden again; the note stays");
+    $("#exPanelOverlay").click(); // the dark area
+    await waitFor(() => !panelOpen(), "a tap outside to close the panel");
+    eq([exByName(today(), "Test Squat").notes, D().body.classList.contains("panel-open")], ["Belt <b>on</b>", false], "Saved note; the page scrolls again");
+    await exMenu(sq); await pick("Start This Exercise"); await confirmDialog("Replace set timer?", "Confirm");
+    eq([$("#workout .q-now .q-note").textContent, $$("#workout .q-now .q-note b").length], ["Belt <b>on</b>", 0], "The note shows as plain text in the active row");
+  });
+  tc("QLT-07", "The workout ⋮", async () => {
+    await tap($("#headerMenuBtn"), "workout ⋮");
+    eq(sheetLabels(), ["Add Exercise", "Workout Comment", "Pause Workout Clock", "Reset Workout", "Repeat Workout", "Finish Workout", "Delete from Queue", "Cancel"], "Options (no Focus Mode)");
+    await pick("Add Exercise");
+    await waitFor(() => visible($("#pickerScreen")), "the exercise picker");
+    const n = today().exercises.length;
+    await tap($("#pickerList .picker-row"), "the first exercise");
+    eq([today().exercises.length, panelOpen()], [n + 1, true], "The exercise is added and its panel opens");
+    const m = $("#msgBar").getBoundingClientRect(), p = $("#exPanel").getBoundingClientRect();
+    expect(m.top >= 0 && m.bottom <= p.top + 1 && $("#msgBar").contains(D().elementFromPoint(m.left + 40, m.top + m.height / 2)), "The message is above the panel and not covered");
+    await tap($("#msgAction"), "Undo");
+    eq([today().exercises.length, panelOpen()], [n, false], "After Undo");
+  });
+  tc("QLT-08", "Superset, and the other screens", async () => {
+    await exMenu(ids2("Test Bench")); await pick("Superset");
+    eq([panelOpen(), exRow(ids2("Test Curl")).classList.contains("selectable"), exRow(ids2("Test Row")).classList.contains("selectable")], [false, false, true], "The panel closes; a superset cannot be chosen, an exercise can");
+    await tap(exRow(ids2("Test Curl")).querySelector(".q-row"), "the superset");
+    eq([panelOpen(), exByName(today(), "Test Bench").supersetId], [false, null], "Nothing happens");
+    await tap(exRow(ids2("Test Row")).querySelector(".q-row"), "Test Row");
+    eq(listRows()[1][0], "Test Bench + Test Row", "The new superset is one row");
+    await exMenu(ids2("Test Bench")); await pick("Remove Superset");
+    eq(listRows().slice(1, 3).map(r => r[0]), ["Test Bench", "Test Row"], "Two rows again");
+    await tap($("#bottomNavQueue"), "Queue");
+    expect(visible($("#setBarWhat")) && /Test Squat/.test($("#setBarWhat").textContent) && !restShown(), "On another tab the bar shows the exercise");
+    await tap($("#setBarWhat"), "the bar");
+    await waitFor(() => nowName() === "Test Squat" && inView($("#workout .q-now")), "a tap on the bar to show the active exercise");
+  });
+
+  // =====================================================================
+  // FOC:  });
 
   // =====================================================================
   // FOC: a full workout in focus mode (1.3), Focus Day
@@ -1212,7 +1389,7 @@
     eq(done(ids["Test Calf Raise"]), 2, "Test Calf Raise sets done");
     eq(barText(), "Start Set 3", "Set bar button");
     const r = today().progress.rest;
-    expect(visible($("#setBarTime")) && (r.endAt > Date.now() ? !$("#setBar").classList.contains("over") : $("#setBar").classList.contains("over")),
+    expect(restShown() && (r.endAt > Date.now() ? !$("#setBar").classList.contains("over") : $("#setBar").classList.contains("over")),
       "The rest continues, or shows overtime when it has run out");
     eq(visible($("#focusScreen")), false, "Focus mode (was closed)");
   });

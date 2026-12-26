@@ -12,6 +12,7 @@ Where each feature's details live. "CL" = the section with that heading in
 
 | Feature | Version | Details |
 |---|---|---|
+| Quiet list on Today, panel for the fields, rest menu (2.6) | v90 | CL "Quiet list on Today" |
 | Same lift (top set, back-offs) shown as one exercise (2.5) | v89 | CL "Same lift as one exercise" |
 | Today screen, back-off rest, RPE target and logged (2.4) | v88 | CL "Today screen, back-off rest, RPE target and logged" |
 | Automated self-test, test mode (`?selftest`, Roadmap 1.12) | v87 | CL "Automated Self-Test"; `private docs/GymLog/GymLog Test Cases.md` |
@@ -55,7 +56,7 @@ no subscriptions.
   `C:\Projects\GymLog\private\docs\` ("private
   docs/": `GymLog/`, `Program Builder/`, `reference/`; in OneDrive until 19 December 2026).
 - No backend/server — all data lives in the browser's localStorage on the phone
-- Cache version: `gym-app-cache-v89` — **bump this every time `index.html`
+- Cache version: `gym-app-cache-v90` — **bump this every time `index.html`
   changes**, or the phone will keep serving the old cached copy. This is
   the single most common thing to forget when wrapping up a session.
   There's also an `APP_VERSION` constant near the top of `index.html`'s
@@ -225,9 +226,11 @@ fixed in place while the content below it scrolls.
 Queue/History tabs handle returning to those screens. Header layout for
 the two "peek" states (a non-next Queued Workout, or a Past Workout):
 - **Today's Workout / empty state** (`backNavTarget === null`):
-  one row (`#eyebrowRow`, v88): Focus button, clock, editable title
-  (`positionTitle()`), save indicator, ⋮. The title is large until the
-  workout starts. The empty state keeps an eyebrow label and a title row.
+  one row (`#eyebrowRow`): at the left (`#todayHead`, v90) the editable title
+  with the description under it, or after the start the clock and "3 of 5
+  done"; at the right the save indicator, Focus button (after the start) and
+  ⋮. `positionTitle()` moves the title and description. The empty state has
+  an eyebrow label.
 - **Peeked Queued Workout / Past Workout** (`backNavTarget` set): the
   eyebrow row is hidden entirely, and the title moves up into a single
   row alongside the ⋮ menu: `[title (flex, fills space)]
@@ -281,10 +284,13 @@ Does **not** get the bottom tab bar or a sticky header.
 **Workout screen** (Today's Workout / peeked Queued Workout / Past
 Workout / empty state) — see "Navigation & screen structure" above for
 header behavior. Sticky header; content scrolls beneath it.
-- **Today's Workout** (v88, `renderTodayExercises()`): the active exercise
-  large at the top, "Up next" with one line per exercise, finished ones
-  folded into "n done", then Add Exercise, the comment box and Finish.
-  Solid accent colour is only on the set bar's main button.
+- **Today's Workout** (v90, `renderTodayExercises()`): a quiet list of the whole
+  workout in its own order, two text sizes (17 and 14). After the start the
+  active exercise is a lighter band with the next set in white, the note and
+  "Log RPE". A superset is one row with a line at the left. A tap on a row opens
+  the panel (`#exPanel`) with the fields, the note, the last 3 sessions (clock
+  icon) and the exercise ⋮. Add Exercise, Workout Comment and Finish Workout are
+  in the workout ⋮. Solid accent colour is only on the bar's button.
 - **Same lift** (v89, `workoutLifts()`): neighbouring entries with the same
   name, not in a superset, show as one exercise on Today, in focus mode, in the
   condensed History table and in Last 3 Sessions. Screen only: each entry keeps
@@ -345,10 +351,12 @@ feature index at the top and `CHANGELOG.md` cover the newer features
   Workout).
 - Each workout can carry a read-only `description` (from the import file,
   shown under the title and on the Queue list) and an auto-saving
-  `comment` box written by the user (read-only on Past Workouts). See
+  `comment` written by the user (Today: workout ⋮ and the Finish Workout
+  question, v90; read-only on Past Workouts). See
   "Workout Description and Comment" in `CHANGELOG.md`.
 - Set bar (v69, replaced the set squares of v58): one button above the tab
-  bar runs the workout: Start Workout, Start Set n, rest countdown (see
+  bar runs the workout: Start Workout, Start Set n, rest countdown. On Today a
+  tap on the rest time opens Pause Rest and Undo Last Set (v90). (See
   "UI/UX overhaul, stop 4: set bar" in `CHANGELOG.md`).
 - Global workout timer on Today's Workout (Start; Pause, Resume and
   Reset from the ⋮ menu; duration saved on Finish, shown in Past Workouts
