@@ -15,6 +15,32 @@ them to the new folder names.
 **Before changing a feature, read its section(s) here.** The feature index in
 `PROJECT_SUMMARY.md` says which section to look for.
 
+## Sheets, press feedback and sizes (Roadmap 2.7, v91, 27 December 2026)
+`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v91`. Why: a review of v90
+against two public sets of interface rules found seven small weak points. Spec
+`private docs/GymLog/specs/Feature Spec 2.7 Sheets, Press Feedback and Sizes.md`;
+approved mock-up `UI Polish v91 - Before and After.html`.
+**Built and tested in the browser (self-test 85 / 85 passed); published 27 December 2026, snapshot `2026-12-27 v91 b15`; the iPhone self-test and a try of the swipe are in ROADMAP "Open user tests".**
+
+- **Press feedback:** one CSS block at the end of the styles (`:active`). A new
+  kind of button must be added there (SHT-06 finds a missing one). iOS needs
+  the empty `touchstart` listener next to `swipeToClose()`.
+- **Slide:** in CSS only. `.hidden` on `.sheet-overlay` / `.modal-overlay` still
+  means closed, at once, but these two are never `display: none`: they turn
+  invisible after the slide. The closed exercise panel keeps its fields for
+  0.25 s, without their `data-id` (`panelClearTimer`). Reduce Motion: a fade.
+- **Swipe down** (`swipeToClose()`, `SWIPE_ZONE`): menus and the exercise panel,
+  from the handle or the title. Questions (`.modal-box`, `.sheet.ask`) have no
+  handle and no swipe.
+- **Scroll lock:** `body:has(> .sheet-overlay:not(.hidden))`.
+- **Sizes:** fields of an open row 44 px (Queue view and editing a Past Workout);
+  Past Workout headings 11 px and notes 13 px; the focus mode target line has
+  room for the "g" of "kg", the ring does not move.
+- **Not changed:** saved data, the import format, the Builder.
+- **Tested:** self-test 85 / 85 (new: SHT-01 to SHT-07). Queue view, Past Workout,
+  a question and Restore looked at with the baseline at 390 px. Not tested on
+  the iPhone.
+
 ## Quiet list on Today (Roadmap 2.6, v90, 26 December 2026)
 `CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v90`. Why: the user found the
 normal mode of Today too busy; it had 10 text sizes and 22 controls. Spec

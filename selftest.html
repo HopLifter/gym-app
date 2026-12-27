@@ -1365,6 +1365,119 @@
   });
 
   // =====================================================================
+  // SHT: sheets, press feedback and sizes (2.7, v91)
+  // =====================================================================
+  group("SHT", "Sheets, press feedback and sizes", () => openApp(seedAfterA()));
+  // A finger on `el`: moves dist px in `steps` steps of `ms`, then lets go.
+  async function swipe(el, dist, steps, ms) {
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const ev = (type, yy) => el.dispatchEvent(new (W().PointerEvent)(type, { pointerId: 9, pointerType: "touch", clientX: x, clientY: yy, button: 0, bubbles: true, cancelable: true }));
+    ev("pointerdown", y);
+    for (let i = 1; i <= steps; i++) { await sleep(ms); ev("pointermove", y + dist * i / steps); }
+    ev("pointerup", y + dist);
+    await sleep(60);
+  }
+  // The sheet is at rest: its bottom is the bottom of the screen.
+  const atRest = (sel) => Math.abs($(sel).getBoundingClientRect().bottom - W().innerHeight) < 1;
+  // Ends the slide at once: a browser pane that is not on screen draws no
+  // frames, so a slide would never end there.
+  const endSlide = () => D().getAnimations().forEach(a => a.finish());
+  const settled = (sel) => waitFor(() => { endSlide(); return atRest(sel); }, `${sel} to come to rest at the bottom`);
+  const locked = () => W().getComputedStyle(D().body).overflowY === "hidden";
+  const handleOf = (sel) => W().getComputedStyle($(sel), "::before").display !== "none" && W().getComputedStyle($(sel), "::before").content !== "none";
+  tc("SHT-01", "Swipe a menu down", async () => {
+    await tap($("#headerMenuBtn"), "workout ⋮"); await settled("#sheet");
+    eq([handleOf("#sheet"), !!$("#sheet .grab")], [true, true], "Handle and its touch area");
+    await swipe($("#sheet .sheet-title"), 60, 8, 40);
+    await settled("#sheet");
+    eq(sheetOpen(), true, "A short, slow swipe: the menu stays");
+    await swipe($("#sheet .sheet-title"), -60, 8, 20);
+    await settled("#sheet");
+    eq(sheetOpen(), true, "A swipe up: the menu stays");
+    await swipe($("#sheet .sheet-opt"), 300, 8, 20);
+    eq(sheetOpen(), true, "A swipe that starts on an option does nothing");
+    await swipe($("#sheet .sheet-title"), 330, 10, 20);
+    eq(sheetOpen(), false, "A long swipe closes it");
+    await tap($("#headerMenuBtn"), "workout ⋮"); await settled("#sheet");
+    await swipe($("#sheet .grab"), 110, 4, 10);
+    eq(sheetOpen(), false, "A flick closes it");
+  });
+  tc("SHT-02", "Swipe the exercise panel down", async () => {
+    const x = today().exercises[0], before = JSON.stringify(today().exercises.slice(1));
+    await openRow(x.id); await settled("#exPanel");
+    await type(panelField(x.id, "notes"), "Swiped", "Note");
+    await swipe($("#exPanel .ex-name"), 110, 4, 10);
+    eq([panelOpen(), D().body.classList.contains("panel-open"), openCard(x.id)], [false, false, null], "The panel is closed");
+    eq([today().exercises[0].notes, JSON.stringify(today().exercises.slice(1)) === before], ["Swiped", true], "The note is saved, the rest is unchanged");
+    await openRow(x.id); await sleep(300); await settled("#exPanel");
+    eq(panelField(x.id, "notes").value, "Swiped", "Opened again while it was still leaving: the fields are there");
+    await closePanel();
+    await waitFor(() => $("#exPanel").innerHTML === "", "the closed panel to be emptied");
+  });
+  tc("SHT-03", "A question has no handle and no swipe", async () => {
+    await headerMenu("Delete from Queue");
+    await waitFor(() => visible($("#confirmOverlay")), "the question"); await settled("#confirmOverlay .modal-box");
+    eq(handleOf("#confirmOverlay .modal-box"), false, "Handle");
+    await swipe($("#confirmTitle"), 200, 5, 10);
+    eq([visible($("#confirmOverlay")), data("queue_v1").length], [true, queueSorted().length], "It stays open, nothing is deleted");
+    const n = data("queue_v1").length;
+    await tap($("#confirmCancelBtn"), "Cancel");
+    eq([visible($("#confirmOverlay")), data("queue_v1").length], [false, n], "After Cancel");
+  });
+  tc("SHT-04", "The page behind stays still", async () => {
+    eq(locked(), false, "No sheet: the page can scroll");
+    await tap($("#headerMenuBtn"), "workout ⋮"); eq(locked(), true, "Menu"); await cancelSheet(); eq(locked(), false, "After Cancel");
+    await openRow(today().exercises[0].id); eq(locked(), true, "Panel"); await closePanel(); eq(locked(), false, "After Done");
+    await headerMenu("Delete from Queue"); await waitFor(() => visible($("#confirmOverlay")), "the question");
+    eq(locked(), true, "Question"); await tap($("#confirmCancelBtn"), "Cancel"); eq(locked(), false, "After Cancel");
+  });
+  tc("SHT-05", "A closed sheet does not catch taps", async () => {
+    await tap($("#headerMenuBtn"), "workout ⋮"); await settled("#sheet");
+    $("#sheet .sheet-opt.cancel").click();
+    const b = $("#bottomNavToday").getBoundingClientRect();
+    const hit = D().elementFromPoint(b.left + b.width / 2, b.top + 20);
+    expect($("#bottomNavToday").contains(hit), "Straight after Cancel a tap reaches the tab bar");
+    endSlide();
+    eq($$(".sheet-overlay, .modal-overlay").filter(o => W().getComputedStyle(o).visibility !== "hidden").length, 0, "Visible overlays after the slide");
+  });
+  // :active cannot be forced from a script, so this checks that every
+  // visible button is named in a :active rule.
+  tc("SHT-06", "Every button has press feedback", async () => {
+    const rules = [];
+    const collect = (list) => { for (const r of list) { if (r.selectorText && r.selectorText.includes(":active")) rules.push(r.selectorText.replace(/:active/g, "").replace(/:not\(:disabled\)/g, "").replace(/::before/g, "")); } };
+    [...D().styleSheets].forEach(s => collect(s.cssRules));
+    const without = (where) => $$("button").filter(visible).filter(b => !rules.some(r => b.matches(r))).map(b => `${where}: ${b.id || b.className || b.textContent.trim()}`);
+    const missing = [...without("Today")];
+    await openRow(today().exercises[0].id); missing.push(...without("Panel")); await closePanel();
+    await tap($("#headerMenuBtn"), "workout ⋮"); missing.push(...without("Menu")); await cancelSheet();
+    await headerMenu("Add Exercise"); await waitFor(() => visible($("#pickerScreen")), "the picker"); missing.push(...without("Picker")); await tap($("#pickerCloseBtn"), "Close");
+    for (const t of ["Queue", "Settings", "History"]) { await tap($(`#bottomNav${t}`), t); missing.push(...without(t)); }
+    eq([...new Set(missing)], [], "Buttons without press feedback");
+  });
+  tc("SHT-07", "Sizes: past workout, edit fields, focus mode", async () => {
+    const px = (el, p) => W().getComputedStyle(el)[p];
+    await tap($("#historyList .list-main"), "the finished workout");
+    eq([px($(".condensed-thead span"), "fontSize"), px($(".condensed-note-text"), "fontSize")], ["11px", "13px"], "Column headings and notes");
+    const cut = $$(".condensed-thead span").filter(s => s.scrollWidth > s.clientWidth).map(s => s.textContent);
+    eq(cut, [], "Column headings that do not fit");
+    await tap($("#editToggleBtn"), "Edit");
+    const low = $$("#workout .ex-grid input, #workout .ex-minor input").filter(visible).map(i => Math.round(i.getBoundingClientRect().height));
+    expect(low.length >= 5 && low.every(h => h === 44), `Fields are 44 px high (found ${low.join(", ")})`);
+    await tap($("#editToggleBtn"), "Save");
+    await tap($("#bottomNavToday"), "Today");
+    await tapBar("Start Workout");
+    const w = today().exercises.findIndex(x => x.name === "Test Calf Raise");
+    await tap($("#focusCloseBtn"), "✕");
+    await exMenu(today().exercises[w].id); await pick("Start This Exercise");
+    await tap($("#focusOpenBtn"), "Focus");
+    const t = $("#focusNow .f-target");
+    expect(/kg$/.test(t.textContent), `The target ends with kg (${t.textContent})`);
+    const f = parseFloat(px(t, "fontSize"));
+    expect(t.clientHeight >= f * 1.24, `The line has room for the "g" (${t.clientHeight} px for ${f} px text)`);
+    expect(t.getBoundingClientRect().bottom <= $("#focusNow").getBoundingClientRect().bottom + 0.5, "The line is inside its zone");
+  });
+
+  // =====================================================================
   // REL: reload in the middle of a workout
   // =====================================================================
   group("REL", "Reload in the middle of a workout", async () => {

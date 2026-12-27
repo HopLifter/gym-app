@@ -176,7 +176,6 @@
     white-space: nowrap;
     flex-shrink: 0;
   }
-  .header-action-btn:active { border-color: var(--accent); }
   input:disabled, textarea:disabled { opacity: 0.7; cursor: default; }
 
   /* ---- Bottom sheet (stop 5): one component for menus (openSheet) and
@@ -193,10 +192,34 @@
     border-radius: var(--r-sheet) var(--r-sheet) 0 0;
     padding: var(--s2) var(--s4) calc(var(--s4) + var(--safe-bottom));
   }
-  .sheet::before, .modal-box::before {
+  /* The handle shows only where a swipe down works (v91): menus and the
+     exercise panel. A question (.modal-box, .sheet.ask) needs an answer. */
+  .sheet::before {
     content: ""; display: block; width: 36px; height: 4px; border-radius: 2px;
     background: var(--control); margin: 0 auto var(--s3);
   }
+  .modal-box, .sheet.ask { padding-top: var(--s5); }
+  .sheet.ask::before { display: none; }
+  .sheet { position: relative; overscroll-behavior: contain; }
+  .grab { position: absolute; left: 0; right: 0; top: 0; height: 24px; cursor: grab; }
+  /* Where a swipe can start; the same list is SWIPE_ZONE in the script. */
+  .grab, .grab + .sheet-head, .grab + .sheet-sub, .grab + .exercise .ex-head, .grab + .sheet-sub + .exercise .ex-head { touch-action: none; }
+  /* Slide (v91). .hidden still means closed, at once: only the picture
+     leaves later. So these overlays are never display: none. */
+  .sheet-overlay, .modal-overlay { transition: background-color .22s ease-out; }
+  .sheet, .modal-box { transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+  .sheet-overlay.hidden, .modal-overlay.hidden {
+    display: flex !important; visibility: hidden; pointer-events: none;
+    background: rgba(0,0,0,0); transition: background-color .2s ease-out, visibility 0s .2s;
+  }
+  .hidden > .sheet, .hidden > .modal-box { transform: translateY(100%); transition: transform .2s cubic-bezier(.4,0,1,1); }
+  .sheet.dragging { transition: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .sheet, .modal-box, .hidden > .sheet, .hidden > .modal-box { transition: opacity .15s; }
+    .hidden > .sheet, .hidden > .modal-box { transform: none; opacity: 0; }
+  }
+  /* The page behind an open sheet or question does not scroll (v91). */
+  body:has(> .sheet-overlay:not(.hidden)), body:has(> .modal-overlay:not(.hidden)) { overflow: hidden; }
   .sheet-title, .modal-title { font-size: var(--f-name); font-weight: 700; overflow-wrap: anywhere; }
   /* pre-line: an exercise summary has one line per set group (1.8). */
   .sheet-sub { font-size: 14px; color: var(--text-2); margin-top: 2px; white-space: pre-line; }
@@ -436,7 +459,7 @@
     margin-bottom: 2px; white-space: nowrap;
   }
   .ex-grid input, .ex-minor input {
-    width: 100%; min-width: 0; height: 40px;
+    width: 100%; min-width: 0; height: 44px;
     background: none; border: none; border-radius: 0;
     border-bottom: 2px solid var(--control);
     color: var(--text); text-align: center;
@@ -450,7 +473,7 @@
   .ex-grid.done input { color: var(--text-2); border-bottom-color: var(--line); }
   .ex-grid.next input:not(:focus) { border-bottom-color: var(--text); }
   .grp-x {
-    width: 32px; height: 40px; padding: 0;
+    width: 32px; height: 44px; padding: 0;
     display: flex; align-items: center; justify-content: center;
     background: none; border: none; color: var(--text-2); cursor: pointer;
   }
@@ -458,7 +481,7 @@
   .ex-minor { display: flex; align-items: center; gap: var(--s5); margin-top: var(--s2); }
   .ex-minor .ex-pair { display: flex; align-items: center; gap: var(--s2); }
   .ex-minor label { margin-bottom: 0; }
-  .ex-minor input { width: 52px; height: 32px; font-size: 16px; }
+  .ex-minor input { width: 64px; font-size: var(--q-1); }
   .exercise textarea[data-field="notes"] { margin-top: var(--s2); min-height: 36px; padding: 7px 0; font-size: 15px; }
 
   .btn {
@@ -469,7 +492,6 @@
     background: none; cursor: pointer;
   }
   .btn.secondary { border: 1.5px solid var(--control); color: var(--text); }
-  .btn.secondary:active { border-color: var(--accent); }
   .btn.primary { border: none; background: var(--accent); color: #0B0D0C; }
   .text-btn { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 56px; font-weight: 600; }
 
@@ -807,9 +829,8 @@
     align-items: end;
   }
   .condensed-thead span {
-    font-size: 9px;
+    font-size: 11px;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
     color: var(--text-2);
     font-weight: 700;
     line-height: 1.25;
@@ -845,7 +866,7 @@
   .condensed-note-row + .condensed-row { margin-top: 8px; } /* the next part of the same lift (v89) */
   .condensed-note-text {
     display: block;
-    font-size: 11px;
+    font-size: 13px;
     color: var(--text-2);
     font-style: italic;
     text-align: left;
@@ -925,7 +946,8 @@
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
     mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
   }
-  .f-now .f-target { margin-top: 10px; }
+  /* The line has room for the "g" of "kg"; the zone keeps its height (v91). */
+  .f-now .f-target { margin-top: 5px; line-height: 1.25; }
   /* Set squares sit under the ring (v84). */
   .f-sets { margin-top: 14px; min-height: 20px; display: flex; align-items: center; }
   .f-sq { display: flex; gap: 6px; justify-content: center; }
@@ -997,6 +1019,24 @@
   .rpe-pick.clear { font-size: 14px; color: var(--text-2); }
   .rpe-pick.on small { color: inherit; }
   .rpe-pick.on { background: var(--accent); border-color: var(--accent); color: #0B0D0C; }
+
+  /* ---- Press feedback (v91): at once on the press, soft on the release.
+     Buttons with a shape shrink; rows get lighter over the full width;
+     icons get a round spot; text buttons fade. iOS needs the touchstart
+     listener in the script for :active. */
+  .btn, .modal-actions button, .header-action-btn, .rpe-pick, .bar-pause, .f-close, .import-file-label { transition: transform .16s ease-out, filter .16s ease-out; }
+  .btn:active, .modal-actions button:active, .header-action-btn:active, .rpe-pick:active, .bar-pause:active, .f-close:active, .import-file-label:active { transform: scale(.97); transition-duration: 0s; }
+  .btn.primary:active, .modal-btn-primary:active, .modal-btn-danger:active, .rpe-pick.on:active { filter: brightness(.82); }
+  .btn.secondary:active, .modal-btn-cancel:active, .header-action-btn:active, .rpe-pick:not(.on):active, .bar-pause:active, .f-close:active, .import-file-label:active { background: rgba(255,255,255,.12); }
+  .q-row:active, .bottom-nav-btn:active { background: rgba(255,255,255,.08); }
+  .sheet-opt, .ex-row, .text-btn, .picker-row, button.list-main { position: relative; isolation: isolate; }
+  :is(.sheet > .sheet-opt, .ex-row, .text-btn, .picker-row, button.list-main):active:not(:disabled)::before {
+    content: ""; position: absolute; inset: 0 0 0 calc(var(--s4) * -1); z-index: -1; background: rgba(255,255,255,.08);
+  }
+  :is(.sheet > .sheet-opt, .picker-row):active:not(:disabled)::before { right: calc(var(--s4) * -1); }
+  :is(.menu-btn, .header-menu-btn, .focus-open-btn, .grp-x, .msg-close):active { background: rgba(255,255,255,.12); border-radius: 50%; }
+  :is(.panel-done, .rest-btn, .q-rpe, .bar-undo, .msg-action, .back-btn, .recent-link, .f-undo button, .select-banner button):active { opacity: .55; }
+  @media (prefers-reduced-motion: reduce) { button:active, .import-file-label:active { transform: none !important; } }
 </style>
 </head>
 <body>
@@ -1302,7 +1342,7 @@
 
 <script>
   // Keep this in sync with CACHE_NAME in sw.js when bumping versions.
-  const APP_VERSION = "gym-app-cache-v90";
+  const APP_VERSION = "gym-app-cache-v91";
 
   const PROGRAM_KEY = "gymapp_program_v1"; // legacy single program (pre-v59), migrated then removed
   const PROGRAMS_KEY = "gymapp_programs_v1";
@@ -2062,18 +2102,27 @@
         <textarea id="note-${id}" placeholder="Add a note" rows="1" data-field="notes">${escapeHtml(ex.notes)}</textarea>
       </div>`;
   }
+  let panelClearTimer = null;
   function renderExercisePanel() {
     const overlay = document.getElementById("exPanelOverlay"), panel = document.getElementById("exPanel");
     const lift = panelLift(), wasOpen = !overlay.classList.contains("hidden");
     overlay.classList.toggle("hidden", !lift);
     document.body.classList.toggle("panel-open", !!lift);
-    if (!lift) { panel.innerHTML = ""; if (wasOpen) positionMessageBar(); return; }
+    clearTimeout(panelClearTimer);
+    if (!lift) {
+      if (wasOpen) { // the fields stay for the slide out, without their ids
+        panel.querySelectorAll(".exercise").forEach(el => el.removeAttribute("data-id"));
+        positionMessageBar();
+      }
+      panelClearTimer = setTimeout(() => { panel.innerHTML = ""; }, 250);
+      return;
+    }
     const tw = todaysWorkout(), active = workoutStarted(tw) ? activeUnit(tw) : null;
     const y = wasOpen ? panel.scrollTop : 0;
     const pair = lift[0].length > 1;
     // A pair has one rest time; show the one that the timer uses.
     const pairRest = pair ? unitRestSeconds(lift[0]) : 0;
-    panel.innerHTML = (pair ? `<div class="sheet-sub">Superset · same rest time for both</div>` : "")
+    panel.innerHTML = `<div class="grab"></div>` + (pair ? `<div class="sheet-sub">Superset · same rest time for both</div>` : "")
       + lift.flat().map((x, k) => panelCardHTML(tw, x, {
         head: pair || k === 0, isActive: !!active && active.includes(x), part: lift.length > 1, rest: pairRest || x.rest
       })).join("")
@@ -4267,6 +4316,7 @@
   let sheetOptions = [];
   function openSheet({ title, sub, options = [], bodyHTML = "", confirm = null, cancelLabel = "Cancel" }) {
     sheetOptions = confirm ? [{ ...confirm }] : options;
+    document.getElementById("sheet").classList.toggle("ask", !!confirm);
     document.getElementById("sheet").innerHTML = confirm ? `
       <div class="sheet-title">${escapeHtml(title)}</div>
       ${sub ? `<div class="sheet-sub">${escapeHtml(sub)}</div>` : ""}
@@ -4275,7 +4325,7 @@
         <button type="button" class="sheet-opt modal-btn-cancel" data-index="-1">Cancel</button>
         <button type="button" class="sheet-opt modal-btn-danger" data-index="0">${escapeHtml(confirm.label)}</button>
       </div>` : `
-      <div class="sheet-head">
+      <div class="grab"></div><div class="sheet-head">
         <div class="sheet-title">${escapeHtml(title)}</div>
         ${sub ? `<div class="sheet-sub">${escapeHtml(sub)}</div>` : ""}
       </div>
@@ -4297,6 +4347,58 @@
     closeSheet();
     if (opt && !opt.disabled) opt.onSelect();
   });
+
+  // ---- Swipe down to close (v91) ----
+  // Menus and the exercise panel. A swipe starts on the handle or the
+  // title, so fields and long lists keep their own touch. It closes after a
+  // flick, or when the sheet is on its way past 40% of its height; else the
+  // sheet goes back. Questions have no handle: a swipe must not answer them.
+  const SWIPE_ZONE = ".grab, .grab + .sheet-head, .grab + .sheet-sub, .grab + .exercise .ex-head, .grab + .sheet-sub + .exercise .ex-head";
+  function swipeToClose(sheet, close) {
+    let drag = null, swipedAt = -1000;
+    sheet.addEventListener("pointerdown", (e) => {
+      if (drag || e.button || !e.target.closest(SWIPE_ZONE)) return;
+      drag = { id: e.pointerId, y0: e.clientY, dy: 0, on: false, points: [[e.timeStamp, e.clientY]] };
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      let dy = e.clientY - drag.y0;
+      if (!drag.on) {
+        if (Math.abs(dy) < 8) return; // still a tap
+        drag.on = true;
+        drag.y0 += Math.sign(dy) * 8; // no jump at the start
+        dy = e.clientY - drag.y0;
+        sheet.classList.add("dragging");
+        try { sheet.setPointerCapture(drag.id); } catch (err) {} // only keeps the pointer on the sheet
+      }
+      drag.dy = dy;
+      drag.points.push([e.timeStamp, e.clientY]);
+      drag.points = drag.points.filter(p => e.timeStamp - p[0] < 100);
+      sheet.style.transform = `translateY(${dy > 0 ? dy : 24 * dy / (80 - dy)}px)`; // up: it resists
+    });
+    const end = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag;
+      drag = null;
+      if (!d.on) return;
+      swipedAt = e.timeStamp;
+      const a = d.points[0], b = d.points[d.points.length - 1];
+      const speed = b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) * 1000 : 0; // px per second
+      sheet.classList.remove("dragging");
+      sheet.style.transform = "";
+      if (e.type === "pointerup" && d.dy > 0 && speed > -100
+        && (speed > 500 || d.dy + speed * 0.1 > sheet.offsetHeight * 0.4)) close();
+    };
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    // The end of a swipe is not a tap on the button where it began.
+    sheet.addEventListener("click", (e) => {
+      if (e.timeStamp - swipedAt < 80) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+  }
+  swipeToClose(document.getElementById("sheet"), closeSheet);
+  swipeToClose(document.getElementById("exPanel"), closeExercisePanel);
+  document.addEventListener("touchstart", () => {}, { passive: true }); // iOS: :active shows on touch
 
   // ---- Message bar (stop 5) ----
   // showMessage(text, actionLabel, onAction, { close }): one message at a

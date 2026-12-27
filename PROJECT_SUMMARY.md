@@ -12,6 +12,7 @@ Where each feature's details live. "CL" = the section with that heading in
 
 | Feature | Version | Details |
 |---|---|---|
+| Sheets that slide and swipe, press feedback, sizes (2.7) | v91 | CL "Sheets, press feedback and sizes" |
 | Quiet list on Today, panel for the fields, rest menu (2.6) | v90 | CL "Quiet list on Today" |
 | Same lift (top set, back-offs) shown as one exercise (2.5) | v89 | CL "Same lift as one exercise" |
 | Today screen, back-off rest, RPE target and logged (2.4) | v88 | CL "Today screen, back-off rest, RPE target and logged" |
@@ -56,7 +57,7 @@ no subscriptions.
   `C:\Projects\GymLog\private\docs\` ("private
   docs/": `GymLog/`, `Program Builder/`, `reference/`; in OneDrive until 19 December 2026).
 - No backend/server — all data lives in the browser's localStorage on the phone
-- Cache version: `gym-app-cache-v90` — **bump this every time `index.html`
+- Cache version: `gym-app-cache-v91` — **bump this every time `index.html`
   changes**, or the phone will keep serving the old cached copy. This is
   the single most common thing to forget when wrapping up a session.
   There's also an `APP_VERSION` constant near the top of `index.html`'s
@@ -279,6 +280,12 @@ title and the first section box below it.
 **Exercise List** — a Settings sub-page (`#exerciseListScreen`), reached
 only via Settings, with its own hardcoded "Back to Settings" button.
 Does **not** get the bottom tab bar or a sticky header.
+
+**Bottom sheets** (v91): menus (`openSheet`) and the exercise panel slide in,
+and close with a swipe down on the handle or the title. Questions
+(`openConfirm`, a sheet with `confirm`, the Import/Export forms) have no handle
+and no swipe. The page behind does not scroll. Every button has press feedback
+(the `:active` block at the end of the styles).
 
 ## Screen-by-screen summary
 **Workout screen** (Today's Workout / peeked Queued Workout / Past
