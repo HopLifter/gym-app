@@ -12,6 +12,9 @@ Where each feature's details live. "CL" = the section with that heading in
 
 | Feature | Version | Details |
 |---|---|---|
+| History by program and week; RPE, rest and note before the start (2.10) | v92 | CL "Plan before the start" |
+| One exercise panel and one bar on every screen (2.9) | v92 | CL "One panel and one bar" |
+| Number checks in the fields and the import, focus mode at the first set (2.8) | v92 | CL "Number checks and focus start" |
 | Sheets that slide and swipe, press feedback, sizes (2.7) | v91 | CL "Sheets, press feedback and sizes" |
 | Quiet list on Today, panel for the fields, rest menu (2.6) | v90 | CL "Quiet list on Today" |
 | Same lift (top set, back-offs) shown as one exercise (2.5) | v89 | CL "Same lift as one exercise" |
@@ -57,7 +60,7 @@ no subscriptions.
   `C:\Projects\GymLog\private\docs\` ("private
   docs/": `GymLog/`, `Program Builder/`, `reference/`; in OneDrive until 19 December 2026).
 - No backend/server — all data lives in the browser's localStorage on the phone
-- Cache version: `gym-app-cache-v91` — **bump this every time `index.html`
+- Cache version: `gym-app-cache-v92` — **bump this every time `index.html`
   changes**, or the phone will keep serving the old cached copy. This is
   the single most common thing to forget when wrapping up a session.
   There's also an `APP_VERSION` constant near the top of `index.html`'s
@@ -292,7 +295,8 @@ and no swipe. The page behind does not scroll. Every button has press feedback
 Workout / empty state) — see "Navigation & screen structure" above for
 header behavior. Sticky header; content scrolls beneath it.
 - **Today's Workout** (v90, `renderTodayExercises()`): a quiet list of the whole
-  workout in its own order, two text sizes (17 and 14). After the start the
+  workout in its own order, two text sizes (17 and 14). Before the start each row
+  has the target RPE, the rest and the note (v92). After the start the
   active exercise is a lighter band with the next set in white, the note and
   "Log RPE". A superset is one row with a line at the left. A tap on a row opens
   the panel (`#exPanel`) with the fields, the note, the last 3 sessions (clock
@@ -320,6 +324,8 @@ header behavior. Sticky header; content scrolls beneath it.
 
 **History screen** — review completed workouts.
 - Sticky: `<h1>History</h1>` only, with a small gap before the list.
+- Program > week > workout, newest first (`historyTree()`, v92). Only the newest
+  week is open at first; what is open is not saved.
 - Tapping an item opens it as a read-only Past Workout, now shown in the
   condensed table presentation by default.
 - List item ⋮ menu: Restore to Queue, Delete from History.
@@ -362,7 +368,7 @@ feature index at the top and `CHANGELOG.md` cover the newer features
   question, v90; read-only on Past Workouts). See
   "Workout Description and Comment" in `CHANGELOG.md`.
 - Set bar (v69, replaced the set squares of v58): one button above the tab
-  bar runs the workout: Start Workout, Start Set n, rest countdown. On Today a
+  bar runs the workout: Start Workout, Start Set n, rest countdown. On every tab a
   tap on the rest time opens Pause Rest and Undo Last Set (v90). (See
   "UI/UX overhaul, stop 4: set bar" in `CHANGELOG.md`).
 - Global workout timer on Today's Workout (Start; Pause, Resume and

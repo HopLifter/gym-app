@@ -1277,6 +1277,7 @@
     const before = gym("history_v1").length;
     await click($("#bottomNavToday"), "Today");
     await click($("#setDoneBtn"), "Start Workout");
+    await click($("#setDoneBtn"), "Start Set 1"); // the first set opens focus mode (GymLog v92)
     await waitFor(() => visible($("#focusScreen")), "focus mode");
     for (let i = 0; i < 200 && textOf($("#focusBtn")) !== "Finish Workout"; i++) { await click($("#focusBtn"), "the set button"); await sleep(10); }
     await click($("#focusBtn"), "Finish Workout");

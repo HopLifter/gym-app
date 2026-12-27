@@ -15,6 +15,61 @@ them to the new folder names.
 **Before changing a feature, read its section(s) here.** The feature index in
 `PROJECT_SUMMARY.md` says which section to look for.
 
+## Plan before the start, and History by program and week (Roadmap 2.10, v92, 27 December 2026)
+In the same build as 2.8 and 2.9. Why: before the start the athlete could not see
+the target RPE, the rest or the note without opening each exercise, and History
+was one long list. Spec
+`private docs/GymLog/specs/Feature Spec 2.10 Plan Before the Start and History by Program.md`.
+**Built and tested in the browser (self-test 94 / 94 passed); published 27 December 2026, snapshot `2026-12-27 v92 b15`; the iPhone test is in ROADMAP "Open user tests".**
+
+- **Today:** `quietLinesHTML()` adds the RPE and the rest to the last line of each
+  entry until the workout starts (a pair: `unitRestSeconds()` on its second
+  exercise). Notes show on one line (`.q-note.one`).
+- **History:** `historyTree()` makes program > week > workout from the saved
+  workouts at each drawing; nothing new is saved. `historyWeek()` reads the title
+  first, because `ref.week` counts within a phase. Programs that are gone get
+  their name from the note of `endProgram()`; workouts without a program go to the
+  program that was current on their day. `historyTitle()` leaves out the program
+  and the week. `historyFold` keeps what is open (not saved). The month headings
+  (`monthHeading()`) are gone.
+- **Tested:** new cases HIS-01 and HIS-02; also looked at with a real phone backup.
+
+## One panel and one bar (Roadmap 2.9, v92, 27 December 2026)
+In the same build as 2.8. Why: the exercise form and the bottom bar had a second
+design on Queue and History. Spec
+`private docs/GymLog/specs/Feature Spec 2.9 One Panel and One Bar.md`; approved
+mock-up `Points 3, 4 and 6 - Now and Ideas.html` (point 3).
+**Built and tested in the browser (self-test 94 / 94 passed); published 27 December 2026, snapshot `2026-12-27 v92 b15`; the iPhone test is in ROADMAP "Open user tests".**
+
+- **Panel:** `panelLift()` works for the workout on the screen (Today, Queue view,
+  Past Workout in edit mode). `renderExercisePanel()` gets `tw` = null outside
+  Today, so there are no targets or set marks. `rowHTML()` replaces `cardHTML()`;
+  `fieldsHTML()`, `groupRowHTML()` and `scrollExerciseToTop()` are gone. No
+  exercise is open when a workout opens.
+- **Bar:** one design; `#setBarWhat` is the line with the exercise on the other
+  tabs. The pause button, the progress line and the Undo text are gone; Pause
+  Rest and Undo Last Set are in the rest menu.
+- **Tested:** new cases ONE-01 to ONE-04. Run the self-test at a normal zoom: at
+  a zoom such as 152 % two size checks are off by less than 1 px.
+
+## Number checks and focus start (Roadmap 2.8, v92, 27 December 2026)
+`CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v92`. Why: the fields took
+-5 kg, 300 sets and "8-10" (and saved 8 without saying so), and focus mode
+before set 1 had little to show. Spec
+`private docs/GymLog/specs/Feature Spec 2.8 Number Checks and Focus Start.md`.
+**Built and tested in the browser (self-test 94 / 94 passed); published 27 December 2026, snapshot `2026-12-27 v92 b15`; the iPhone test is in ROADMAP "Open user tests".**
+
+- **One check for all fields:** `parseExerciseValue()`; the limits in words are
+  `VALUE_HINTS`. A refused key puts the saved value back and shows a message.
+- **Import:** `cleanImportExercise()` uses the same check. An impossible value is
+  never saved: of a range the first number is saved, else the field stays empty;
+  the text from the file goes into the note. Values already saved and Restore
+  are not touched.
+- **Focus mode** opens in `startSet()` at the first set of the workout, no longer
+  in `startWorkoutFromBar()`. Start Workout stays on Today.
+- **Tested:** new cases VAL-01, VAL-02, IMP-03; the cases that start a workout
+  follow the new focus start, also in the Builder's self-test (XGL, RNP).
+
 ## Sheets, press feedback and sizes (Roadmap 2.7, v91, 27 December 2026)
 `CACHE_NAME` and `APP_VERSION` are `gym-app-cache-v91`. Why: a review of v90
 against two public sets of interface rules found seven small weak points. Spec

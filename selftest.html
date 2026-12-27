@@ -477,6 +477,28 @@
     eq(data("exercise_list_v1").length, 8, "Exercise List (no duplicates)");
   });
 
+  tc("IMP-03", "Impossible values in a file", async () => {
+    await openApp({});
+    const x = (o) => ({ name: "Test Squat", sets: 3, reps: 5, weight: 60, rpe: 8, rest: 90, notes: "", ...o });
+    const file = { program: { name: "Bad Values" }, workouts: [{ label: "Bad Day", exercises: [
+      x({ reps: "8-10", notes: "Slow" }), x({ name: "Test Bench", weight: -5, sets: 0 }), x({ name: "Test Row", reps: "AMRAP", rpe: "7 to 8", rest: -60 }), x({ name: "Test Dip", weight: 0, reps: "12", rpe: 7.5 })
+    ] }] };
+    await tap($("#bottomNavSettings"), "Settings");
+    await tapText("Start New Program", $("#settingsList"));
+    await waitFor(() => visible($("#importOverlay")), "the Import Program box");
+    await type($("#importTextarea"), JSON.stringify(file), "the paste box");
+    await tap($("#importConfirmBtn"), "Check File");
+    await waitFor(() => visible($("#importCheckScreen")), "the Check Import screen");
+    const text = $("#importCheckBody").textContent;
+    expect(/Values to Check\s*6/.test(text) && text.includes('Reps 8-10: saved as 8. "8-10" goes into the note.') && text.includes('Weight -5: left empty.'), "The screen lists the 6 values and what is saved");
+    await tap($("#importCheckConfirmBtn"), "Start New Program");
+    await waitFor(() => (data("queue_v1") || []).some(w => w.label === "Bad Day"), "the workout to be saved");
+    eq(data("queue_v1").find(w => w.label === "Bad Day").exercises.map(e => [e.sets, e.reps, e.weight, e.rpe, e.rest, e.notes]), [
+      [3, 8, 60, 8, 90, "Reps: 8-10 · Slow"], ["", 5, "", 8, 90, "Sets: 0 · Weight: -5"],
+      [3, "", 60, 7, "", "Reps: AMRAP · RPE: 7 to 8 · Rest (seconds): -60"], [3, 12, 0, 7.5, 90, ""]
+    ], "Saved values: sets, reps, weight, RPE, rest, note");
+  });
+
   // =====================================================================
   // NRM: a full workout in normal mode (Workout A, Variety Day)
   // =====================================================================
@@ -484,9 +506,7 @@
   tc("NRM-01", "Start the workout", async () => {
     eq($("#dayTitle").value, "Variety Day", "Today's title");
     await tapBar("Start Workout");
-    await waitFor(() => visible($("#focusScreen")), "focus mode to open (Start Workout opens it)");
-    await tap($("#focusCloseBtn"), "✕ (leave focus mode)");
-    await waitFor(() => !visible($("#focusScreen")), "focus mode to close");
+    eq([visible($("#focusScreen")), visible($("#focusOpenBtn"))], [false, true], "Focus mode stays closed (v92); the Focus button shows");
     const w = today();
     eq(w.timer && w.timer.status, "running", "Workout clock");
     eq(w.plan && w.plan.when, "start", "Plan taken at the start");
@@ -495,6 +515,8 @@
   });
   tc("NRM-02", "A single set", async () => {
     await tapBar("Start Set 1");
+    await leaveFocus(); // the first set opens it (v92)
+    await waitFor(() => !visible($("#focusScreen")), "focus mode to close");
     const w = today();
     eq(w.progress.done[exByName(w, "Test Squat").id], 1, "Test Squat sets done");
     eq(w.progress.rest, null, "Rest after the last set of an exercise");
@@ -674,13 +696,11 @@
     await openApp(seedFromProgram());
     rememberIds();
     await tapBar("Start Workout");
-    await waitFor(() => visible($("#focusScreen")), "focus mode to open");
-    await tap($("#focusCloseBtn"), "✕ (leave focus mode)");
-    await waitFor(() => !visible($("#focusScreen")), "focus mode to close");
   });
   let corBefore = null;
   tc("COR-01", "Back One Set during the rest", async () => {
     await tapBar("Start Set 1");      // Test Squat, its only set
+    await leaveFocus();
     await tapBar("Next Exercise");    // Test Calf Raise
     await tapBar("Start Set 1");
     const restBefore = today().progress.rest;
@@ -795,11 +815,9 @@
     eq(barText(), "Start Workout", "Set bar button");
     expect(!restShown(), "No rest shows");
     await tapBar("Start Workout");
-    await waitFor(() => visible($("#focusScreen")), "focus mode to open");
     const p = today().plan;
     eq(p && p.when, "start", "A new plan at the new start");
     eq(p.exercises.find(x => x.name === "Test Calf Raise").weight, 42.5, "The new plan holds the changed weight");
-    await tap($("#focusCloseBtn"), "✕");
   });
 
   // =====================================================================
@@ -842,9 +860,9 @@
   group("TOD", "The Today screen, back-off rest and RPE", () => openApp(seedBackoff()));
   tc("TOD-01", "Before the start", async () => {
     eq(listRows(), [
-      ["Test Squat", ["1 × 2 · 100 kg", "3 × 3 · 80 kg"], ""], ["Test Bench", ["1 × 5 · 70 kg"], ""],
-      ["Test Row + Test Curl", ["1 × 10 · 50 kg", "1 × 12 · 12.5 kg"], ""]
-    ], "The whole workout, in its own order");
+      ["Test Squat", ["1 × 2 · 100 kg · RPE 9 · 0.05 min", "3 × 3 · 80 kg · RPE 8 · 0.05 min"], ""], ["Test Bench", ["1 × 5 · 70 kg · RPE 7 · 0.05 min"], ""],
+      ["Test Row + Test Curl", ["1 × 10 · 50 kg · RPE 8", "1 × 12 · 12.5 kg · 0.05 min"], ""]
+    ], "The whole workout, in its own order, with target RPE and rest (v92; a pair has one rest)");
     eq([$$("#workout .q-now").length, panelOpen(), restShown(), barText()], [0, false, false, "Start Workout"], "Highlighted exercises, panel, rest, main button");
     // Solid accent colour: the main button only.
     const green = $$("body *").filter(visible).filter(el => !el.closest("#testMark") && W().getComputedStyle(el).backgroundColor === "rgb(198, 255, 61)").map(el => el.id || el.className);
@@ -852,9 +870,8 @@
   });
   tc("TOD-02", "Rest between a top set and its back-off sets", async () => {
     await tapBar("Start Workout");
-    await leaveFocus();
     eq([rpeText(), headSub().replace(/^\S+/, "")], ["Log RPE", " · 0 of 3 done"], "RPE button; clock and lifts done in the header");
-    await tapBar("Start Set 1");
+    await tapBar("Start Set 1"); await leaveFocus();
     expect(today().progress.rest && today().progress.rest.duration === 3, "The rest of the top set runs");
     expect(restShown(), "The rest shows");
     eq(barText(), "Start Back-off Sets", "Set bar button");
@@ -950,8 +967,7 @@
     const at = (weight) => ({ id: id("ex"), name: "Test Squat", sets: 1, reps: 1, weight, rpe: 8, rest: 3, notes: "", supersetId: null });
     await openApp(seedBackoff([at(100), at(110), at(120)]));
     await tapBar("Start Workout");
-    await leaveFocus();
-    await tapBar("Start Set 1");
+    await tapBar("Start Set 1"); await leaveFocus();
     await tapRpe(); await pickRpe("9.5");
     expect(today().progress.rest, "A rest runs between attempts");
     await tapBar("Start Next Set");
@@ -961,6 +977,187 @@
     await pick("Reset Workout");
     await confirmDialog("Reset workout?", "Reset Workout");
     eq(today().exercises.map(x => x.rpe), [8, 8, 8], "The logged RPE goes back to its target");
+  });
+
+  // =====================================================================
+  // VAL: impossible values are refused (2.8, v92)
+  // =====================================================================
+  // Types a value; gives [what the field shows, the saved value].
+  const tryValue = async (field, saved, value) => { await type(field(), value, `"${value}"`); return [field().value, saved()]; };
+  group("VAL", "Impossible values are refused", () => openApp(seedBackoff()));
+  tc("VAL-01", "Sets, reps, weight and rest on Today", async () => {
+    const x = () => todayEx(2); // Test Bench 1 x 5 x 70 kg
+    await openRow(x().id);
+    const f = (name) => () => panelField(x().id, name), v = (name) => () => x()[name];
+    const t = (name, value) => tryValue(f(name), v(name), value);
+    const start = x().reps;
+    for (const bad of ["-5", "8-10", "2.5", "0", "101", "abc"]) {
+      eq(await t("reps", bad), [String(start), start], `Reps ${bad}`);
+      eq(await t("sets", bad), [String(x().sets), x().sets], `Sets ${bad}`);
+    }
+    await waitMessage("Sets: a whole number from 1 to 100");
+    await t("reps", "8-10");
+    await waitMessage("Reps: a whole number from 1 to 100. Put a range in the note");
+    eq([await t("reps", "12"), await t("sets", "100"), await t("reps", "")], [["12", 12], ["100", 100], ["", ""]], "Good values, and an empty field");
+    eq(await t("weight", "72,5"), ["72,5", 72.5], "Weight with a comma");
+    for (const bad of ["-5", "60-80", "7000", "1e2"]) eq(await t("weight", bad), ["72.5", 72.5], `Weight ${bad}`);
+    eq([await t("weight", "0"), await t("weight", ".5")], [["0", 0], [".5", 0.5]], "Weight 0 (body weight) and .5");
+    eq(await t("rest", "1,5"), ["1,5", 90], "Rest 1,5 min");
+    for (const bad of ["-1", "2-3", "90"]) eq(await t("rest", bad), ["1.5", 90], `Rest ${bad}`);
+    eq(await t("rpe", "7-8"), [String(x().rpe), x().rpe], "RPE 7-8");
+    await closePanel();
+  });
+  tc("VAL-02", "Set groups, and a workout in the Queue view", async () => {
+    const x = () => todayEx(2);
+    await exMenu(x().id); await pick("Add New Set Group");
+    if (!panelOpen()) await openRow(x().id);
+    const g = (name) => () => $(`#exPanel .ex-grid[data-group="1"] input[data-field="${name}"]`);
+    const gv = (name) => () => x().extraGroups[0][name];
+    await type(g("sets")(), "2", "Sets"); await type(g("reps")(), "6", "Reps"); await type(g("weight")(), "50", "Weight");
+    eq([await tryValue(g("sets"), gv("sets"), "-2"), await tryValue(g("reps"), gv("reps"), "8-10"), await tryValue(g("weight"), gv("weight"), "-50")], [["2", 2], ["6", 6], ["50", 50]], "Set group 2 keeps its values");
+    await closePanel();
+    await tap($("#bottomNavQueue"), "Queue");
+    await tap($$("#queueList .list-main")[1], "the second workout");
+    await tap($("#workout .ex-row"), "the first exercise");
+    const q = () => $('#exPanel .exercise.open input[data-field="reps"]');
+    const openId = $("#exPanel .exercise.open").dataset.id;
+    const w = () => queueSorted().flatMap(x => x.exercises).find(x => x.id === openId);
+    const reps = w().reps;
+    eq(await tryValue(q, () => w().reps, "8-10"), [String(reps), reps], "Reps 8-10 in the Queue view");
+    await closePanel();
+  });
+
+  // =====================================================================
+  // ONE: the same panel and bar on every screen (2.9, v92)
+  // =====================================================================
+  group("ONE", "The same panel and bar on every screen", () => openApp(seedFromProgram()));
+  const focusDay = () => queueSorted().find(w => w.label === "Focus Day");
+  tc("ONE-01", "The panel in the Queue view", async () => {
+    await tap($("#bottomNavQueue"), "Queue");
+    await tap($$("#queueList .list-main")[1], "the second workout");
+    eq([$("#dayTitle").value, panelOpen(), $$("#workout input[data-field], #workout textarea").length], ["Focus Day", false, 0], "Title; nothing is open and no field is in the list");
+    const calf = () => exByName(focusDay(), "Test Calf Raise"), x = calf().id;
+    await openRow(x);
+    eq([panelOpen(), $$("#exPanel .ex-grid label").map(l => l.textContent)], [true, ["Sets", "Reps", "kg", "RPE", "Rest min"]], "The panel and its fields");
+    await type(panelField(x, "weight"), "77,5", "Weight");
+    await type(panelField(x, "notes"), "From the Queue", "Note");
+    await closePanel();
+    eq([calf().weight, calf().notes], [77.5, "From the Queue"], "Saved weight and note");
+    expect(/77\.5 kg/.test(exRow(x).textContent) && /From the Queue/.test(exRow(x).textContent), "The row in the list shows the new values");
+  });
+  tc("ONE-02", "Superset, set group, move and delete in the Queue view", async () => {
+    const get = (name) => exByName(focusDay(), name);
+    const a = get("Test Dip").id, b = get("Test Face Pull").id, c = get("Test Calf Raise").id;
+    await openRow(b);
+    eq([$$("#exPanel .ex-name").map(e => e.textContent), /same rest time for both/.test($("#exPanel").textContent)], [["Test Dip", "Test Face Pull"], true], "Both exercises of the pair, in their order");
+    await type(panelField(a, "rest"), "2", "Rest");
+    eq([get("Test Dip").rest, get("Test Face Pull").rest], [120, 120], "One rest time");
+    await openRow(c);
+    await tap(openCard(c).querySelector('[data-action="menu"]'), "⋮");
+    expect(!sheetLabels().includes("Start This Exercise"), "No Start This Exercise outside Today");
+    await pick("Add New Set Group");
+    eq([panelOpen(), openCard(c).querySelectorAll(".ex-grid").length], [true, 2], "The new line is in the panel");
+    await tap(openCard(c).querySelector('[data-action="remove-group"]'), "✕ of the set group");
+    eq([panelOpen(), openCard(c).querySelectorAll(".ex-grid").length], [true, 1], "The line is gone");
+    const at = () => focusDay().exercises.findIndex(x => x.id === c), i = at();
+    await exMenu(c); await pick("Move Down");
+    eq([panelOpen(), at()], [false, i + 1], "Move Down closes the panel and moves it");
+    await exMenu(c); await pick("Delete");
+    eq([panelOpen(), at()], [false, -1], "Deleted");
+    await tap($("#msgAction"), "Undo");
+    eq(at(), i + 1, "After Undo");
+  });
+  tc("ONE-03", "The panel when a Past Workout is edited", async () => {
+    await openApp(seedAfterA());
+    await tap($("#bottomNavHistory"), "History");
+    await tap($("#historyList .list-main"), "the finished workout");
+    const saved = () => data("history_v1")[0].exercises[0], before = saved().weight;
+    await tap($("#editToggleBtn"), "Edit");
+    eq(panelOpen(), false, "No panel opens by itself");
+    await openRow(saved().id);
+    await type(panelField(saved().id, "weight"), "61", "Weight");
+    await closePanel();
+    eq(saved().weight, before, "Nothing is saved before Save");
+    await tap($("#editToggleBtn"), "Save");
+    eq([saved().weight, panelOpen(), visible($("#condensedTable"))], [61, false, true], "After Save");
+  });
+  tc("ONE-04", "One bar on every tab", async () => {
+    await openApp(seedFromProgram());
+    await exMenu(exByName(today(), "Test Calf Raise").id); await pick("Start This Exercise"); await leaveFocus();
+    const h = () => Math.round($("#setBar").getBoundingClientRect().height), onToday = h();
+    eq(visible($("#setBarWhat")), false, "No name on Today");
+    for (const t of ["Queue", "History", "Settings"]) {
+      await tap($(`#bottomNav${t}`), t);
+      eq([restShown(), barText(), $("#setBarWhat").textContent], [true, "Start Set 2", "Test Calf Raise · set 1 of 12 started"], `${t}: rest, button, name`);
+      expect(h() > onToday && h() <= onToday + 30, `${t}: one line higher than on Today (${h()} and ${onToday} px)`);
+    }
+    await tap($("#restBtn"), "the rest time");
+    eq(sheetLabels().includes("Undo Last Set"), true, "The rest menu works on another tab");
+    await cancelSheet();
+    await tap($("#setBarWhat"), "the name");
+    await waitFor(() => exRow(exByName(today(), "Test Calf Raise").id) && visible($("#workout .q-now")), "Today to show");
+  });
+
+  // =====================================================================
+  // HIS: History by program and week (2.10, v92)
+  // =====================================================================
+  const Y = new Date().getFullYear();
+  function seedHistory() {
+    const s = JSON.parse(JSON.stringify(EMPTY));
+    s.programs_v1 = [
+      { id: "p1", name: "Block 1 – <b>Rehab</b>", importedAt: `${Y - 1}-10-11`, status: "ended", endedAt: `${Y - 1}-11-22` },
+      { id: "p2", name: "Block 2 - Power", importedAt: `${Y - 1}-11-18`, status: "current" }
+    ];
+    const w = (programId, label, date, more = {}) => s.history_v1.push({ id: id("wk"), programId, label, date, status: "completed", note: "", exercises: [{ id: id("ex"), name: "Test Squat", sets: 1, reps: 5, weight: 60, rpe: 8, rest: 60, notes: "", supersetId: null }], ...more });
+    w("old1", "Week 3 - Day D", `${Y - 1}-07-31`, { note: 'Program "Old Cycle" ended here.' });
+    w("old2", "Week 4 - Day A", `${Y - 1}-08-02`);
+    w("old2", "Week 4 - Day B", `${Y - 1}-08-03`, { note: 'Program "Old Cycle" ended here.' });
+    w(null, "Holiday", `${Y - 1}-08-10`);
+    w("old3", "Ramp-In - Session R1", `${Y - 1}-08-29`);
+    w("p1", "Wk1 D2 · Deadlift + Back", `${Y - 1}-10-12`);
+    w(null, "Block 1 Wk4 D1", `${Y - 1}-11-20`, { durationSec: 4331 });
+    w(null, "Hotel Workout", `${Y - 1}-11-29`);
+    w("p2", "Block 2 - Power - Wk1 D1", `${Y - 1}-12-01`, { description: "Bench (heavy)" });
+    w("p2", "Block 2 - Power - Wk2 D1", `${Y}-01-02`, { description: "Bench (heavy)", durationSec: 3420 });
+    w("p2", "Bench test Wk2 D2", `${Y}-01-03`);
+    const next = { ...s.history_v1.pop(), id: id("wk"), label: "Block 2 - Power - Wk2 D3", date: null, status: "queued", order: 0 };
+    w("p2", "Bench test Wk2 D2", `${Y}-01-03`);
+    s.queue_v1.push(next); // a program without queued workouts ends by itself
+    return s;
+  }
+  const folds = (cls) => $$(`#historyList .h-fold${cls}`);
+  const foldNamed = (text) => $$("#historyList .h-fold").find(b => b.textContent.includes(text));
+  const seen = () => $$("#historyList .list-main").filter(visible).map(b => [...b.children].map(c => c.textContent));
+  group("HIS", "History by program and week", () => openApp(seedHistory()));
+  tc("HIS-01", "Programs, weeks and short titles", async () => {
+    await tap($("#bottomNavHistory"), "History");
+    const y = Y - 1;
+    eq(folds(".prog").map(b => [b.querySelector("span").firstChild.textContent, b.querySelector("small").textContent]), [
+      ["Block 2 - Power", "Current · 4 workouts"],
+      ["Block 1 – <b>Rehab</b>", `12 Oct ${y} to 20 Nov ${y} · 2 workouts`],
+      ["Earlier Program", `29 Aug ${y} · 1 workout`],
+      ["No Program", `10 Aug ${y} · 1 workout`],
+      ["Old Cycle", `31 Jul ${y} to 3 Aug ${y} · 3 workouts`]
+    ], "Programs, newest first; a repeat and the hotel workout are in the program of that day; the old program has its name from the note");
+    eq($$("#historyList .list-row").length, 11, "Every workout is in the list once");
+    const day = (d) => app(`formatDayShort("${d}")`);
+    eq(seen(), [["Bench test · D2", `${day(`${Y}-01-03`)} · 1 exercise`], ["D1 · Bench", `${day(`${Y}-01-02`)} · 57 min`]], "Only the newest week is open; titles without program and week");
+    eq(folds(":not(.prog)").filter(visible).map(b => b.textContent), ["Week 22", "Week 11", "Other Workouts1"], "Weeks of the open program, with their number of workouts");
+  });
+  tc("HIS-02", "Open, close, and come back", async () => {
+    await tap(foldNamed("Week 1"), "Week 1");
+    eq([foldNamed("Week 1").getAttribute("aria-expanded"), seen().length], ["true", 3], "Week 1 is open");
+    await tap(foldNamed("Rehab"), "Block 1");
+    expect(seen().some(r => r[0] === "D1" && r[1] === `${app(`formatDayShort("${Y - 1}-11-20")`)} ${Y - 1} · 72 min · Ad-hoc`), "The repeat: short title, year, time and Ad-hoc");
+    const n = seen().length;
+    await tap($$("#historyList .list-main").filter(visible)[0], "the first workout");
+    await waitFor(() => visible($("#condensedTable")), "the Past Workout");
+    eq($("#dayTitle").value, "Bench test Wk2 D2", "The full title in the workout");
+    await tap($("#bottomNavHistory"), "History");
+    eq(seen().length, n, "The same parts are open after coming back");
+    await tap(foldNamed("Block 2"), "Block 2");
+    eq(seen().every(r => r[0] === "D1"), true, "Block 2 is closed");
+    expect(D().documentElement.scrollWidth <= 402, "No sideways scroll");
   });
 
   // =====================================================================
@@ -982,14 +1179,16 @@
   tc("LFT-01", "One exercise before the start", async () => {
     liftBefore = JSON.stringify(today().exercises);
     eq(listRows().map(r => r.slice(0, 2)), [
-      ["Test Squat", ["1 × 2 · 100 kg", "3 × 3 · 80 kg"]], ["Test Bench", ["1 × 5 · 70 kg"]],
-      ["Test Row + Test Curl", ["1 × 10 · 50 kg", "1 × 12 · 12.5 kg"]], ["test squat", ["1 × 10 · 40 kg"]]
+      ["Test Squat", ["1 × 2 · 100 kg · RPE 9 · 0.05 min", "3 × 3 · 80 kg · RPE 8 · 0.03 min"]], ["Test Bench", ["1 × 5 · 70 kg · RPE 7 · 0.05 min"]],
+      ["Test Row + Test Curl", ["1 × 10 · 50 kg · RPE 8", "1 × 12 · 12.5 kg · 0.05 min"]], ["test squat", ["1 × 10 · 40 kg · RPE 6 · 0.05 min"]]
     ], "The name shows once; Test Squat at the end of the list is not joined");
-    eq($$("#workout .q-note").length, 0, "No notes before the start");
+    eq($$("#workout .q-note").map(e => e.textContent), ["Top set; Belt", "Back-off"], "The note of each part (v92)");
+    const n = $("#workout .q-note"), lh = n.getBoundingClientRect().height;
+    expect(lh > 10 && lh < 24, `A note is one line high (${lh} px)`);
   });
   tc("LFT-02", "The rest after the top set", async () => {
-    await tapBar("Start Workout"); await leaveFocus();
-    await tapBar("Start Set 1");
+    await tapBar("Start Workout");
+    await tapBar("Start Set 1"); await leaveFocus();
     eq(nowLines(), ["1 × 2 · 100 kg · RPE 9", "*3 × 3 · 80 kg · RPE 8"], "The back-offs are the white line");
     eq($("#workout .q-now .q-note").textContent, "Back-off", "Note without the part of the top set");
     eq([rpeText(), setsText(), /0 of 4 done/.test(headSub())], ["Log RPE", "1 of 4 sets started", true], "RPE button, sets, header");
@@ -1118,11 +1317,11 @@
   });
   tc("QLT-02", "The active exercise, and a fixed order", async () => {
     const order = listRows().map(r => r[0]);
-    await tapBar("Start Workout"); await leaveFocus();
+    await tapBar("Start Workout");
     eq([nowName(), $$("#workout .q-now").length, setsTextQ()], ["Test Squat", 1, "0 of 2 sets started"], "The first exercise is highlighted after the start");
     const band = $("#workout .q-now").getBoundingClientRect();
     eq([Math.round(band.left), Math.round(band.width)], [0, D().documentElement.clientWidth], "The band has the full width");
-    await exMenu(ids2("Test Dip")); await pick("Start This Exercise");
+    await exMenu(ids2("Test Dip")); await pick("Start This Exercise"); await leaveFocus();
     eq([nowName(), panelOpen(), listRows().map(r => r[0])], ["Test Dip", false, order], "Active exercise; the panel closes; the order stays");
     await waitFor(() => inView($("#workout .q-now")), "the active exercise to scroll into view");
     await tapBar("Start Set 2"); await tapBar("Next Exercise");
@@ -1208,7 +1407,7 @@
     await exMenu(ids2("Test Bench")); await pick("Remove Superset");
     eq(listRows().slice(1, 3).map(r => r[0]), ["Test Bench", "Test Row"], "Two rows again");
     await tap($("#bottomNavQueue"), "Queue");
-    expect(visible($("#setBarWhat")) && /Test Squat/.test($("#setBarWhat").textContent) && !restShown(), "On another tab the bar shows the exercise");
+    expect(visible($("#setBarWhat")) && /Test Squat/.test($("#setBarWhat").textContent) && restShown() === !!today().progress.rest, "On another tab the bar shows the exercise, and the rest while one runs (v92)");
     await tap($("#setBarWhat"), "the bar");
     await waitFor(() => nowName() === "Test Squat" && inView($("#workout .q-now")), "a tap on the bar to show the active exercise");
   });
@@ -1224,9 +1423,11 @@
     rememberIds();
   });
   let focNextAfterFirst = null;
-  tc("FOC-01", "Start Workout opens focus mode", async () => {
+  tc("FOC-01", "Focus mode before the first set", async () => {
     eq($("#dayTitle").value, "Focus Day", "Today's title");
     await tapBar("Start Workout");
+    eq(visible($("#focusScreen")), false, "Start Workout does not open focus mode (v92)");
+    await tap($("#focusOpenBtn"), "the Focus button");
     await waitFor(() => visible($("#focusScreen")), "focus mode to open");
     expect(visible($("#focusRing")), "The ring shows");
     eq($("#focusNow .f-name").textContent, "Superset", "Heading");
@@ -1461,15 +1662,16 @@
     const cut = $$(".condensed-thead span").filter(s => s.scrollWidth > s.clientWidth).map(s => s.textContent);
     eq(cut, [], "Column headings that do not fit");
     await tap($("#editToggleBtn"), "Edit");
-    const low = $$("#workout .ex-grid input, #workout .ex-minor input").filter(visible).map(i => Math.round(i.getBoundingClientRect().height));
+    await tap($("#workout .ex-row"), "the first exercise");
+    const low = $$("#exPanel .ex-grid input").filter(visible).map(i => Math.round(i.getBoundingClientRect().height));
     expect(low.length >= 5 && low.every(h => h === 44), `Fields are 44 px high (found ${low.join(", ")})`);
+    await closePanel();
     await tap($("#editToggleBtn"), "Save");
     await tap($("#bottomNavToday"), "Today");
     await tapBar("Start Workout");
     const w = today().exercises.findIndex(x => x.name === "Test Calf Raise");
-    await tap($("#focusCloseBtn"), "✕");
     await exMenu(today().exercises[w].id); await pick("Start This Exercise");
-    await tap($("#focusOpenBtn"), "Focus");
+    await waitFor(() => visible($("#focusScreen")), "focus mode to open");
     const t = $("#focusNow .f-target");
     expect(/kg$/.test(t.textContent), `The target ends with kg (${t.textContent})`);
     const f = parseFloat(px(t, "fontSize"));
@@ -1486,9 +1688,7 @@
   });
   tc("REL-01", "Reload in normal mode", async () => {
     await tapBar("Start Workout");
-    await waitFor(() => visible($("#focusScreen")), "focus mode to open");
-    await tap($("#focusCloseBtn"), "✕");
-    await tapBar("Start Set 1");
+    await tapBar("Start Set 1"); await leaveFocus();
     await tapBar("Next Exercise");
     await tapBar("Start Set 1");
     await sleep(1100);
@@ -1677,6 +1877,7 @@
     const h0 = data("history_v1").length, q0 = data("queue_v1").length;
     await tap($("#bottomNavToday"), "Today");
     await tapBar("Start Workout");
+    await tapBar();
     await waitFor(() => visible($("#focusScreen")), "focus mode to open");
     for (let i = 0; i < 400 && $("#focusBtn").textContent.trim() !== "Finish Workout"; i++) await tapFocus();
     await tapFocus("Finish Workout");
